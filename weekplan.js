@@ -197,7 +197,7 @@ window.WKP_INIT = function (X) {
     panelItems().forEach((t, i) => { const dur = t.est_minutes || 60, s = freeSlot(occ, dur, tail); if (s < 0) return; occ.push([s, s + dur]); tail = s + dur; r.push({ t, s, d: dur, n: i + 1 }); });
     return r;
   }
-  function pFocus() { const c = W.pfc; if (!c) return; W.pfc = null; setTimeout(() => { const e = document.querySelector('.wp-pi[data-id="' + c.id + '"] .wp-rin[data-f="' + c.f + '"]'); if (e) { e.focus(); e.select(); } }, 30); }
+  function pFocus() { const c = W.pfc; if (!c) return; W.pfc = null; const go = () => { const e = document.querySelector('.wp-pi[data-id="' + c.id + '"] .wp-rin[data-f="' + c.f + '"]'); if (e && document.activeElement !== e) { e.focus(); e.select(); } }; go(); setTimeout(go, 30); }
   function edHTML() {
     if (W.shw) return shHTML();
     const t = W.ed && S.tasks[W.ed]; if (!t || !t.plan_start) return "";
@@ -395,14 +395,15 @@ window.WKP_INIT = function (X) {
     else if (k === "Enter") { stop(); W.inl = { id }; render(); }
   }, true);   // window + захват: общий hkKey (document, захват) иначе перехватывает Del раньше
   document.addEventListener("focusout", ev => { if (viewOn() && ev.target.classList && ev.target.classList.contains("wp-in")) setTimeout(() => { if (W.inl && document.activeElement !== document.querySelector(".wp-in")) inlCommit(); }, 0); });
+  function rinCommit(el) { const row = el.closest(".wp-pi"), id = row && row.dataset.id, t = S.tasks[id]; if (!t) return;
+    if (el.dataset.f === "d") { const m = pDur(el.value); if (!m) { toast("Не понял длительность — 90, 1:30 или 1,5"); render(); return; } upd(id, { est_minutes: clamp(m, 1, 960) }); }
+    else { const ids = panelItems().map(x => x.id).filter(x => x !== id), n = clamp(parseInt(el.value, 10) || 1, 1, ids.length + 1); ids.splice(n - 1, 0, id); W.ord = {}; ids.forEach((x, i) => { W.ord[x] = i; }); }
+    render(); }
   document.addEventListener("change", ev => {
     if (!viewOn()) return; const el = ev.target, c = el.classList; if (!c) return;
     if (el.id === "sh-names" || el.id === "sh-mode") { if (SH.token) { SH[el.id === "sh-names" ? "names" : "mode"] = el.value; shSave(); shPush(false); } return; }
     if (el.id === "wp-t0") { const v = el.value.trim(); W.t0 = v ? pTime(v) : null; if (v && W.t0 == null) toast("Не понял время — например 9:30 или 930"); render(); return; }
-    if (c.contains("wp-rin")) { const row = el.closest(".wp-pi"), id = row && row.dataset.id, t = S.tasks[id]; if (!t) return;
-      if (el.dataset.f === "d") { const m = pDur(el.value); if (!m) { toast("Не понял длительность — 90, 1:30 или 1,5"); render(); return; } upd(id, { est_minutes: clamp(m, 1, 960) }); }
-      else { const ids = panelItems().map(x => x.id).filter(x => x !== id), n = clamp(parseInt(el.value, 10) || 1, 1, ids.length + 1); ids.splice(n - 1, 0, id); W.ord = {}; ids.forEach((x, i) => { W.ord[x] = i; }); }
-      render(); return; }
+    if (c.contains("wp-rin")) { rinCommit(el); return; }
     if (c.contains("wp-tf")) { const nx = { s: "e", e: "d", d: "s" }; if (W.ef == null) W.ef = el.dataset.f; edCommit(el.dataset.f, el.value); }
     else if (c.contains("wp-tt")) { const t = S.tasks[W.ed]; if (t && el.value.trim() && el.value !== t.title) { upd(t.id, { title: el.value.trim() }); render(); } }
     else if (c.contains("wp-tn")) { const t = S.tasks[W.ed]; if (t && el.value !== (t.note || "")) upd(t.id, { note: el.value }); }
@@ -411,7 +412,7 @@ window.WKP_INIT = function (X) {
     if (viewOn() && ev.target.classList && ev.target.classList.contains("wp-rin") && (ev.key === "Enter" || ev.key === "Tab")) {
       ev.preventDefault(); const row = ev.target.closest(".wp-pi"), f = ev.target.dataset.f, rows = [...document.querySelectorAll(".wp-pi")], i = rows.indexOf(row), has = !!row.querySelector('[data-f="n"]');
       let nid = row.dataset.id, nf; if (ev.shiftKey && ev.key === "Tab") { if (f === "d" && has) nf = "n"; else { const r = rows[i - 1]; if (r) { nid = r.dataset.id; nf = "d"; } } } else if (f === "n" && ev.key === "Tab") nf = "d"; else { const r = rows[i + 1]; if (r) { nid = r.dataset.id; nf = f === "n" ? "n" : "d"; } }
-      if (nf) W.pfc = { id: nid, f: nf }; const same = ev.target.value; ev.target.blur(); if (!document.querySelector(".wp-rin:focus") && nf) { /* без изменений: change не сработал, фокус ставим сами */ setTimeout(() => { if (W.pfc) pFocus(); }, 40); } return; }
+      if (nf) W.pfc = { id: nid, f: nf }; const el = ev.target; if (el.value !== el.defaultValue) rinCommit(el); if (W.pfc) pFocus(); else if (!nf) el.blur(); return; }
     if (!viewOn() || !ev.target.classList || !ev.target.classList.contains("wp-tf")) return; const f = ev.target.dataset.f, nx = { s: "e", e: "d", d: "s" }, pv = { s: "d", e: "s", d: "e" };
     if (ev.key === "Enter") { ev.preventDefault(); W.ef = nx[f]; ev.target.blur(); if (W.ef) setTimeout(() => { const e = document.querySelector('.wp-tf[data-f="' + W.ef + '"]'); if (e) { e.focus(); e.select(); } W.ef = null; }, 60); }
     else if (ev.key === "Tab") { ev.preventDefault(); W.ef = ev.shiftKey ? pv[f] : nx[f]; ev.target.blur(); setTimeout(() => { const e = document.querySelector('.wp-tf[data-f="' + W.ef + '"]'); if (e) { e.focus(); e.select(); } W.ef = null; }, 60); }
