@@ -125,18 +125,30 @@
       if (s.per === "y") return [addDays(t, -364), "9999"]; if (s.per === "q") return [addDays(t, -89), "9999"]; if (s.per === "m") return [addDays(t, -29), "9999"]; if (s.per === "w") return [addDays(t, -6), "9999"];
       if (s.per === "c") return [s.from || "0000", s.to || "9999"]; return ["0000", "9999"];
     }
+    let SEM = null, semLoading = false;
+    const wordSet = (q, docs) => new Set(searchWords(parse(q), docs).items.map(r => r.l.id));
+    function loadSem(cb) {
+      if (SEM) return cb && cb();
+      if (semLoading) return; semLoading = true;
+      const ok = () => { try { SEM = window.JRSEM_INIT({ esc, norm, allDocs, wordSet, isMobile: X.isMobile, refreshOut: () => refresh(true), refreshStatus }); } catch (e) { console.error(e); toast("Не удалось подготовить смысловой поиск"); } semLoading = false; cb && cb(); };
+      if (window.JRSEM_INIT) return ok();
+      const sc = document.createElement("script"); sc.src = "jrsem/jrsem.js?v=1"; sc.onload = ok; sc.onerror = () => { semLoading = false; toast("Нет связи: смысловой поиск не загрузился"); }; document.head.appendChild(sc);
+    }
+    function refreshStatus() { const o = document.getElementById("jrs-semst"); if (o) o.innerHTML = semStatus(); }
+    const semStatus = () => { const s = st(); return s.mode !== "s" ? "" : SEM ? SEM.statusHTML(s) : '<div class="jrs-sem">Загружаю…</div>'; };
     let LAST = null;   // последний результат — для «Показать ещё» без пересчёта
     function run() {
       const s = st(), P = parse(s.q); const out = { P, s, items: [], partial: false, hasQ: !P.empty };
       if (P.empty) { LAST = out; return out; }
       const [a, b] = range(s), docs = allDocs().filter(o => { const d = jrDay(o.l); return d >= a && d <= b; });
       let r;
-      if (s.mode === "s" && X.sem && X.sem.ready()) r = X.sem.search(s.q, docs);
+      if (s.mode === "s") r = SEM && SEM.ready() ? SEM.search(s.q.trim(), docs) : { items: [], pending: true, sem: true };
       else r = searchWords(P, docs);
-      const items = r.items; out.partial = r.partial; out.sem = !!r.sem;
+      const items = r.items.slice(); out.partial = r.partial; out.sem = !!r.sem; out.pending = !!r.pending;
       const key = it => jrDay(it.l) + " " + (it.l.start_at || "");
-      if (s.sort === "date") items.sort((x, y) => key(y).localeCompare(key(x)));
-      else items.sort((x, y) => (y.got - x.got) || (y.sc - x.sc) || key(y).localeCompare(key(x)));
+      if (out.sem && s.sort !== "date") { /* порядок — по близости смысла, уже отсортирован */ }
+      else if (s.sort === "date") items.sort((x, y) => key(y).localeCompare(key(x)));
+      else if (!out.sem) items.sort((x, y) => (y.got - x.got) || (y.sc - x.sc) || key(y).localeCompare(key(x)));
       out.items = items; LAST = out; return out;
     }
 
@@ -179,7 +191,8 @@
         return '<div class="jrs-empty"><div class="jrs-ei">🔎</div>Набери слово или пару слов — найду, когда это было.<div class="jrs-hint">Ищу по словоформам и с опечатками: «согласование» найдёт «согласовывал». <code>"точная фраза"</code> — в кавычках, <code>-слово</code> — исключить.</div>' +
           (tw.length ? '<div class="jrs-hint" style="margin-top:12px">Часто встречается в журнале:</div><div class="jrs-tw">' + tw.map(w => '<button class="jr-chip" data-a="jrsw" data-w="' + esc(w) + '">' + esc(w) + "</button>").join("") + "</div>" : "") + "</div>";
       }
-      if (!r.items.length) return '<div class="jrs-empty"><div class="jrs-ei">🤷</div>Ничего не нашёл' + (s.per !== "all" ? ' за выбранный период<div style="margin-top:10px"><button class="btn ghost" data-a="jrsper" data-v="all">Искать за всё время</button></div>' : "") + '<div class="jrs-hint">Попробуй другое слово или короче (одну основу), либо ' + (X.sem ? "включи поиск по смыслу 🧠." : "убери лишние слова.") + "</div></div>";
+      if (r.pending && !r.items.length) return '<div class="jrs-empty"><div class="jrs-ei">🧠</div>' + (SEM && SEM.ready() ? "Думаю…" : "Смысловой поиск пока не готов") + "</div>";
+      if (!r.items.length) return '<div class="jrs-empty"><div class="jrs-ei">🤷</div>Ничего не нашёл' + (s.per !== "all" ? ' за выбранный период<div style="margin-top:10px"><button class="btn ghost" data-a="jrsper" data-v="all">Искать за всё время</button></div>' : "") + '<div class="jrs-hint">Попробуй другое слово или короче (одну основу), либо ' + (s.mode === "s" ? "переформулируй своими словами." : "включи поиск по смыслу 🧠.") + "</div></div>";
       const lim = s.lim, shown = r.items.slice(0, lim); let body = "", lastMo = "";
       shown.forEach(it => { if (s.sort === "date") { const mo = jrDay(it.l).slice(0, 7); if (mo !== lastMo) { lastMo = mo; body += '<div class="jrs-mo">' + MFULL[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "</div>"; } } body += itemHTML(it, r.P, r.sem); });
       return sumHTML(r) + (r.partial ? '<div class="jrs-note">Ни в одной записи нет всех слов сразу — показываю, где совпала часть.</div>' : "") + '<div class="jrs-list">' + body + "</div>" +
@@ -188,13 +201,14 @@
     function html() {
       const s = st(), chip = (v, t) => '<button class="jr-chip' + (s.per === v ? " on" : "") + '" data-a="jrsper" data-v="' + v + '">' + t + "</button>";
       return '<div class="jrs-box"><div class="jrs-qw"><input id="jrs-q" class="inp jrs-q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="' + (s.mode === "s" ? "Опиши смысл: когда я разбирался с…" : "Что искал? Слово или несколько слов") + '" value="' + esc(s.q) + '">' + (s.q ? '<button class="ibtn jrs-x" data-a="jrsclr" title="Очистить">✕</button>' : "") + "</div>" +
-        '<div class="jr-chips jrs-ch">' + (X.sem ? '<button class="jr-chip' + (s.mode === "w" ? " on" : "") + '" data-a="jrsmode" data-v="w">🔤 Слова</button><button class="jr-chip' + (s.mode === "s" ? " on" : "") + '" data-a="jrsmode" data-v="s">🧠 Смысл</button><span class="jrs-sp"></span>' : "") +
+        '<div class="jr-chips jrs-ch">' + '<button class="jr-chip' + (s.mode === "w" ? " on" : "") + '" data-a="jrsmode" data-v="w">🔤 Слова</button><button class="jr-chip' + (s.mode === "s" ? " on" : "") + '" data-a="jrsmode" data-v="s">🧠 Смысл</button><span class="jrs-sp"></span>' +
         chip("all", "Всё") + chip("y", "Год") + chip("q", "90 дн") + chip("m", "30 дн") + chip("w", "7 дн") + chip("c", "📅 Свой") + '<span class="jrs-sp"></span><button class="jr-chip" data-a="jrsort">' + (s.sort === "date" ? "↓ по дате" : "★ по релевантности") + "</button></div>" +
-        (s.per === "c" ? '<div class="jr-f jrs-rg"><input type="date" id="jrs-from" class="inp" value="' + esc(s.from) + '"><span>–</span><input type="date" id="jrs-to" class="inp" value="' + esc(s.to) + '"></div>' : "") + '<div id="jrs-semst">' + (X.sem ? X.sem.statusHTML(s) : "") + "</div></div>" +
+        (s.per === "c" ? '<div class="jr-f jrs-rg"><input type="date" id="jrs-from" class="inp" value="' + esc(s.from) + '"><span>–</span><input type="date" id="jrs-to" class="inp" value="' + esc(s.to) + '"></div>' : "") + '<div id="jrs-semst">' + semStatus() + "</div></div>" +
         '<div id="jrs-out">' + outHTML() + "</div>";
     }
     function refresh(keepLim) { const o = document.getElementById("jrs-out"); if (!keepLim) st().lim = 40; if (o) o.innerHTML = outHTML(); const q = document.getElementById("jrs-q"); }
 
+    const css = document.createElement("style"); css.textContent = ".jrs-sem{margin:8px 0;padding:10px 14px;border:1px solid var(--ln);border-radius:12px;background:var(--solid,transparent);font-size:calc(12.5px*var(--z,1));line-height:1.45}.jrs-sem.ok{padding:4px 2px;border:0;background:none;color:var(--sub);font-size:calc(11.5px*var(--z,1))}.jrs-sem.err{border-color:#d9534f}.jrs-sm{display:block;margin-top:4px;color:var(--sub);font-size:calc(11.5px*var(--z,1))}.jrs-pb{height:6px;border-radius:3px;background:var(--ln);margin-top:6px;overflow:hidden}.jrs-pb i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .25s}"; document.head.appendChild(css);
     /* ───────── события ───────── */
     let tm = 0;
     document.addEventListener("input", e => {
@@ -217,8 +231,10 @@
       jrsw(a) { const s = st(); s.q = (s.q ? s.q + " " : "") + a.dataset.w; render(); },
       jrsmo(a) { const s = st(), k = a.dataset.v, y = +k.slice(0, 4), m = +k.slice(5), last = new Date(y, m, 0).getDate(); s.per = "c"; s.from = k + "-01"; s.to = k + "-" + pad2(last); s.lim = 40; render(); },
       jrsgo(a) { goDay(a.dataset.day, a.dataset.id); },
-      jrsmode(a) { const s = st(); s.mode = a.dataset.v; if (X.sem) X.sem.onMode(s); render(); },
+      jrsmode(a) { const s = st(); s.mode = a.dataset.v; render(); if (s.mode === "s") loadSem(() => { SEM.onMode(s); refreshStatus(); refresh(true); }); },
+      jrsemgo() { loadSem(() => { SEM.ensure(); refreshStatus(); }); },
     });
-    return { html, refresh, run, norm, stem, match, parse, searchWords, docs: allDocs, goDay, st };
+    { const s0 = st(); if (s0.mode === "s") loadSem(() => { SEM.onMode(s0); refreshStatus(); }); }
+    return { html, refresh, loadSem, run, norm, stem, match, parse, searchWords, docs: allDocs, goDay, st };
   };
 })();

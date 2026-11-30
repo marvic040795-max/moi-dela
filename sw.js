@@ -8,7 +8,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html"]).then(() => Promise.all(SHELL.map(u => c.add(u).catch(() => {}))))));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "moidela-prefs" && k !== "moidela-asr" && k !== "moidela-asr-lib").map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "moidela-prefs" && k !== "moidela-asr" && k !== "moidela-asr-lib" && k !== "moidela-jrsem-lib").map(k => caches.delete(k)))));
   self.clients.claim();
 });
 // Chrome не разрешает отвечать на переход по ссылке ответом, который прошёл через редирект (Cloudflare Pages: /index.html → /): будет ERR_FAILED, то есть «This site can\'t be reached».
@@ -23,6 +23,10 @@ self.addEventListener("fetch", e => {
   if (url.origin !== location.origin) return;          // Supabase и всё чужое — мимо кэша, всегда напрямую
   if (url.pathname.endsWith("build.txt")) return;
   if (url.pathname.indexOf("/asr-model/") >= 0) return;   // модель расшифровки (≈225 МБ): только напрямую, в кэш оболочки не кладём
+  if (url.pathname.indexOf("/jrsem/") >= 0) {            // смысловой поиск журнала (движок wasm ≈14 МБ): свой долгий кэш, версия — в ?v=
+    e.respondWith(caches.open("moidela-jrsem-lib").then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
   if (url.pathname.indexOf("/asr/") >= 0) {               // библиотеки расшифровки (ONNX Runtime ≈15 МБ): сначала свой долгий кэш, версия — в ?v=
     e.respondWith(caches.open("moidela-asr-lib").then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
