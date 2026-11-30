@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 11:10";
+const BUILD = "30.11 11:23";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -790,6 +790,7 @@ async function loadAll() {
     const ls = await fetchAll("lists"), ts = await fetchAll("tasks", q => q.or("done.eq.false,parent_id.not.is.null,done_at.gte." + new Date(Date.now() - 2 * 864e5).toISOString()));   // выполненные старше 2 дней — только по запросу
     let lg = null; if (!isLite()) try { lg = await fetchAll("time_log"); } catch (e) { lg = null; }
     if (lg) { try { const pr = await sb.from("time_log").select("kind").limit(1); jxSet(!pr.error); } catch (e) {} }
+    if (lg && !JW) { try { const pr = await sb.from("time_log").select("wcat").limit(1); if (!pr.error) jwSet(true); } catch (e) {} }
     let nu = null;
     if (!isLite()) try { nu = { foods: await fetchAll("foods"), food_log: await fetchAll("food_log", q => q.gte("day", addDays(todayISO(), -120))), weight_log: await fetchAll("weight_log"), user_settings: await fetchAll("user_settings") }; nxSet(true); }
     catch (e) { nu = null; if (/relation|does not exist|schema cache|PGRST205|42P01/i.test((e && (e.message || e.code)) || "")) nxSet(false); }   // нет таблицы (SQL не выполнен) — остальное работает
@@ -6071,7 +6072,10 @@ const JX_SQL = "alter table public.time_log\n  add column if not exists cat  tex
 let JX = (() => { try { return localStorage.getItem("mytasks_jx") === "1"; } catch (e) { return false; } })();
 const JV_SQL = "alter table public.time_log add column if not exists val text;";
 let JV = (() => { try { return localStorage.getItem("mytasks_jv") === "1"; } catch (e) { return false; } })();
-function jrApplyCols() { COLS.time_log = GC.concat(JX ? JX_COLS : [], JV ? ["val"] : []); }
+const JW_SQL = "alter table public.time_log add column if not exists wcat text;";   // категория работы из справочника Excel (виджет «Сейчас по плану»)
+let JW = (() => { try { return localStorage.getItem("mytasks_jw") === "1"; } catch (e) { return false; } })();
+function jwSet(ok) { if (ok === JW) return; JW = ok; jrApplyCols(); try { localStorage.setItem("mytasks_jw", ok ? "1" : "0"); } catch (e) {} }
+function jrApplyCols() { COLS.time_log = GC.concat(JX ? JX_COLS : [], JV ? ["val"] : [], JW ? ["wcat"] : []); }
 jrApplyCols();
 function jvSet(ok) { if (ok === JV) return; JV = ok; jrApplyCols(); try { localStorage.setItem("mytasks_jv", ok ? "1" : "0"); } catch (e) {} }
 function jxSet(ok) { if (ok === JX) return; JX = ok; jrApplyCols(); try { localStorage.setItem("mytasks_jx", ok ? "1" : "0"); } catch (e) {} }
@@ -7590,7 +7594,7 @@ function loadHealth() {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js"; sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }
