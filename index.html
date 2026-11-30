@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 09:50";
+const BUILD = "30.11 09:53";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -5520,7 +5520,7 @@ function render() {
   const ae = document.activeElement, fid = ae && ae.id && app.contains(ae) ? ae.id : null;
   let rs = null; if (ae && ae.classList && ae.classList.contains("rte") && ae.id && app.contains(ae)) { try { rteFlush(); const sl = getSelection(); if (sl.rangeCount) { const r0 = sl.getRangeAt(0); rs = [ae.id, rteCount(ae, r0.startContainer, r0.startOffset), rteCount(ae, r0.endContainer, r0.endOffset), ae.scrollTop]; } } catch (e) {} }   // редактор заметки: сохраняем и позицию курсора
   let fv, fs, fe; if (fid) { fv = ae.value; try { fs = ae.selectionStart; fe = ae.selectionEnd; } catch (e) {} }
-  const sc = {}; ["lscroll", "list", "dscroll", "dayscroll"].forEach(id => { const e = $(id); if (e) sc[id] = e.scrollTop; });
+  const sc = {}; ["lscroll", "list", "dscroll", "dayscroll", "wp-gs", "wp-pal"].forEach(id => { const e = $(id); if (e) sc[id] = e.scrollTop; });
   today = todayISO();
   if (!selId) lastDetail = null; if (!ui.settings) lastSettings = false;
   if (pendingOpen && S.tasks[pendingOpen]) { selId = pendingOpen; pendingOpen = null; ui.left = false; }
