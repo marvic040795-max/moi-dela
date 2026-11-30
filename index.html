@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 08:45";
+const BUILD = "30.11 08:49";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1005,6 +1005,11 @@ function sortItems(arr) {
   let s = getSort(view); if (s.auto && arr.some(t => t.ord != null && !t.parent_id)) s = { by: "queue", dir: 1, auto: true };   // есть номера очереди и сортировку вручную не выбирали — идём по очереди на любом устройстве
   const c = SORTS[s.by].cmp;
   return arr.sort((a, b) => (c(a, b) * s.dir) || String(b.created_at).localeCompare(String(a.created_at)));
+}
+function sortForList(arr, lid) {   // порядок задач, как в самом списке (его сортировка или «Очередь»); для «Плана недели»
+  let s = PR.sort["list:" + lid]; if (!(s && SORTS[s.by])) s = { by: "created", dir: -1, auto: true };
+  if (s.auto && arr.some(t => t.ord != null && !t.parent_id)) s = { by: "queue", dir: 1, auto: true };
+  const c = SORTS[s.by].cmp; return arr.sort((a, b) => (c(a, b) * s.dir) || String(b.created_at).localeCompare(String(a.created_at)));
 }
 function groupItems(items) {
   const g = getGroup(view);
@@ -7547,7 +7552,7 @@ function loadHealth() {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js"; sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }
