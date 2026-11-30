@@ -24,7 +24,8 @@ window.WKP_INIT = function (X) {
   const fdur = d => Math.floor(d / 60) + ":" + pad2(Math.round(d % 60));
   function pTime(v) { v = String(v || "").trim().replace(/[.,\-\s]+/g, ":"); let m; if ((m = v.match(/^(\d{1,2}):(\d{1,2})$/))) return +m[1] * 60 + +m[2]; if ((m = v.match(/^(\d{3,4})$/))) return Math.floor(+m[1] / 100) * 60 + (+m[1] % 100); if ((m = v.match(/^(\d{1,2})$/))) return +m[1] * 60; return null; }
   function pDur(v) { v = String(v || "").trim().toLowerCase().replace(/\s*(мин|м|min)$/, "m").replace(/\s*(ч|час|h)$/, "h"); let m; if ((m = v.match(/^(\d+):(\d{1,2})$/))) return +m[1] * 60 + +m[2]; if ((m = v.match(/^(\d+(?:[.,]\d+)?)h$/))) return Math.round(parseFloat(m[1].replace(",", ".")) * 60); if ((m = v.match(/^(\d+)m$/))) return +m[1]; if ((m = v.match(/^\d+[.,]\d+$/))) return Math.round(parseFloat(v.replace(",", ".")) * 60); if (/^\d+$/.test(v)) return +v >= 15 ? +v : +v * 60; return null; }   // 90 → 90 мин, 2 → 2 ч, 1,5 → 1,5 ч, 1:30
-  const colorOf = t => PAL[hash(String(t.list_id || "—")) % PAL.length];
+  const nameKey = t => (String(t.title || "").split("__")[0].split("\n")[0].trim().toLowerCase()) || "—";
+  const colorOf = t => PAL[hash(t.title != null ? nameKey(t) : String(t.list_id || "—")) % PAL.length];   // один цвет на все задачи с одинаковым коротким названием (до «__»)
   const startMon = () => { const t = todayISO(), d = parseISO(t).getDay(); const m = wkMon(t); return d === 0 || d === 6 ? addDays(m, 7) : m; };
   const days = () => [0, 1, 2, 3, 4].map(i => addDays(W.mon, i));
   const curDay = () => { const ds = days(); if (W.day && ds.indexOf(W.day) >= 0) return W.day; const t = todayISO(); return ds.indexOf(t) >= 0 ? t : ds[0]; };
@@ -80,7 +81,7 @@ window.WKP_INIT = function (X) {
   function snapshot() {
     const mon = startMon(), ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), hide = SH.names === "hide";
     return { cur: todayISO(), mode: SH.mode || "both", factAt: W.xl && W.xl.at && W.xl.mtime ? hh(new Date(W.xl.at).getHours() * 60 + new Date(W.xl.at).getMinutes()) : "", days: ds.map((d, i) => { const pl = planOf(d), ln = lanes(pl.map(x => ({ t: x.t, s: x.s, e: x.e })));
-      return { d, label: DS[i] + " " + parseISO(d).getDate() + " " + MON[parseISO(d).getMonth()], plan: pl.map(x => { const l = ln.get(x.t.id) || { l: 0, n: 1 }; return { t: hide ? "Занято" : tName(x.t), s: x.s, e: x.e, done: !!x.t.done, c: x.t.list_id || "", l: l.l, n: l.n }; }),
+      return { d, label: DS[i] + " " + parseISO(d).getDate() + " " + MON[parseISO(d).getMonth()], plan: pl.map(x => { const l = ln.get(x.t.id) || { l: 0, n: 1 }; return { t: hide ? "Занято" : tName(x.t), s: x.s, e: x.e, done: !!x.t.done, c: nameKey(x.t), l: l.l, n: l.n }; }),
         fact: factOf(d).map(x => ({ t: hide ? (x.l.type || "Работа") : (x.l.title || ""), s: x.s, e: x.e })) }; }) };
   }
   let shBusy = 0;
