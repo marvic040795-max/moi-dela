@@ -372,7 +372,8 @@ window.WKP_INIT = function (X) {
     else if (ev.key === "Tab") { ev.preventDefault(); W.ef = ev.shiftKey ? pv[f] : nx[f]; ev.target.blur(); setTimeout(() => { const e = document.querySelector('.wp-tf[data-f="' + W.ef + '"]'); if (e) { e.focus(); e.select(); } W.ef = null; }, 60); }
     else if (ev.key === "Escape") { ev.preventDefault(); W.ed = null; edRefresh(); }
   });
-  document.addEventListener("focusin", ev => { const c = ev.target.classList; if (viewOn() && c && (c.contains("wp-tf") || c.contains("wp-rin") || ev.target.id === "wp-t0")) { ev.target.select(); setTimeout(() => { if (document.activeElement === ev.target) ev.target.select(); }, 0); } });   // поле целиком выделено — новое значение просто печатается поверх
+  document.addEventListener("mouseup", ev => { const c = ev.target.classList; if (viewOn() && c && (c.contains("wp-rin") || c.contains("wp-tf") || ev.target.id === "wp-t0") && ev.target.selectionStart === 0 && ev.target.selectionEnd === ev.target.value.length) ev.preventDefault(); });   // клик не снимает выделение
+  document.addEventListener("focusin", ev => { const c = ev.target.classList; if (viewOn() && c && (c.contains("wp-tf") || c.contains("wp-rin") || ev.target.id === "wp-t0")) { ev.target.select(); } });   // поле целиком выделено — новое значение просто печатается поверх
   document.addEventListener("input", ev => {
     if (!viewOn() || ev.target.id !== "wp-q") return; W.q = ev.target.value;
     const pl = document.querySelector(".wp-pl"); if (pl) pl.innerHTML = plRows(panelItems());   // только список, без полной перерисовки приложения
