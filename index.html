@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 09:52";
+const BUILD = "30.11 10:49";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2210,14 +2210,23 @@ body .pop.dtp .dtp-time .tb{min-width:44px;font-size:calc(14px*var(--z,1))}body 
 `;
 
 // ---- p8: удобство и визуал: свайпы, «Завтра» на просроченных, цвета категорий, значок-счётчик, анимация, любимое время ----
+const CATD_DEF = { "Обязательные": ["Планирование и АНР", "Координация", "Личные встречи с сотрудниками", "Проверка работ сотрудников", "Премиальные задачи", "Консультации с сотрудниками", "Проверка отчетов и Б24", "Встреча с сотрудниками недельная", "Проверка ЛД", "ИО. Итоги прошлой недели. Планы на текущую", "ИО. Итоги прошлой недели. Подготовка ко встрече"], "Резервные": ["Сотрудник", "Инструмент", "Развитие", "Найм", "Совещание", "Ежемесячные задачи", "Прочее"], "Обед": ["Обед"] };   // запасной справочник; настоящий читается из xlsm (лист «Служебное», «Тип_Задачи_РИО»)
+function catDict() { try { const o = JSON.parse(localStorage.getItem("mytasks_catd") || "null"); if (o && o.g && Object.keys(o.g).length) return o.g; } catch (e) {} return CATD_DEF; }
+function catdSave(g) { try { localStorage.setItem("mytasks_catd", JSON.stringify({ g, at: Date.now() })); } catch (e) {} }
+function catGroup(name) { const n = String(name || "").trim().toLowerCase(), g = catDict(); for (const k in g) if (g[k].some(x => String(x).toLowerCase() === n)) return k; return ""; }
+function catCanon(name) { const n = String(name || "").trim().toLowerCase(), g = catDict(); for (const k in g) { const f = g[k].find(x => String(x).toLowerCase() === n); if (f) return f; } return String(name || "").trim(); }
+function catMain(t) { const cs = String(t && t.category || "").split(",").map(x => x.trim()).filter(Boolean); for (const c of cs) { const g = catGroup(c); if (g) return { name: catCanon(c), grp: g }; } return null; }   // категория из справочника (одна на задачу) и её тип
+function catSet(id, name) { const t = S.tasks[id]; if (!t) return; const cs = String(t.category || "").split(",").map(x => x.trim()).filter(x => x && !catGroup(x)); if (name) cs.unshift(catCanon(name)); upd(id, { category: cs.join(", ") || null }); }
+const CAT_BASE = { "Обязательные": [205, 40], "Резервные": [18, 28], "Обед": [140, 10] };   // тон по умолчанию: обязательные — синие, резервные — оранжевые
 function catColor(name) {
   let h = 0; const s = String(name || "").toLowerCase();
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+  const ov = PR.catc && PR.catc[s]; if (ov != null && isFinite(ov)) return +ov;
+  const g = catGroup(s); if (g && CAT_BASE[g]) return (CAT_BASE[g][0] + h % CAT_BASE[g][1]) % 360;
   return h;
 }
 function catPill(name) {
-  const h = catColor(name);
-  return '<span class="mi cat" style="--ch:' + h + '">' + ic("tag", 12) + " " + esc(name) + "</span>";
+  return String(name || "").split(",").map(x => x.trim()).filter(Boolean).map(c => '<span class="mi cat" style="--ch:' + catColor(c) + '">' + ic("tag", 12) + " " + esc(c) + "</span>").join("");
 }
 function usualTimes() {
   const cnt = {};
@@ -4532,7 +4541,7 @@ function detailHTML(t) {
     row("repeat", t.repeat_rule ? esc(repeatText(t.repeat_rule)) : "Повтор", 'data-a="pop" data-p="repeat" data-id="' + id + '"', t.repeat_rule ? "act" : "", t.repeat_rule ? "clrrepeat" : "") +
     row("clock", t.plan_start ? "В плане дня: " + esc(fmtPlan(t.plan_start)) : "Запланировать по времени", 'data-a="tplan"', t.plan_start ? "act" : "", t.plan_start ? "clrplan" : "") +
     (PR.myday ? row("sun", mine ? "В «Мой день»" : "Добавить в «Мой день»", 'data-a="tmyday"', mine ? "act" : "", mine ? "tmyday" : "") : "") + "</div>" +
-    '<div class="dcard"><div class="drow dgrid">' + '<button type="button" class="ibtn" data-a="pop" data-p="cats" data-id="' + id + '" title="Выбрать из существующих категорий" style="width:auto;height:auto;background:none">' + ic("tag", 18) + '</button><input id="d-cat" placeholder="Категория" value="' + esc(t.category || "") + '">' + ic("list", 18) + lst + "</div>" +
+    '<div class="dcard"><div class="drow dgrid">' + '<button type="button" class="ibtn" data-a="pop" data-p="cats" data-id="' + id + '" title="Выбрать из существующих категорий" style="width:auto;height:auto;background:none">' + ic("tag", 18) + '</button><input id="d-cat" placeholder="Категория" value="' + esc(t.category || "") + '">' + ic("list", 18) + lst + "</div>" + ((wkLists().has(t.list_id) || catMain(t)) ? '<div class="drow dgrid">' + ic("tag", 18) + '<input id="d-catd" list="d-catdl" placeholder="Категория работы — начни вводить" autocomplete="off" value="' + esc((catMain(t) || {}).name || "") + '"><span style="font-size:12px;opacity:.65;white-space:nowrap">' + esc((catMain(t) || {}).grp || "") + '</span><datalist id="d-catdl">' + Object.keys(catDict()).filter(g => g !== "Обед").map(g => catDict()[g].map(c => '<option value="' + esc(c) + '">' + esc(g) + "</option>").join("")).join("") + "</datalist></div>" : "") +
     '<div class="drow" data-a="pop" data-p="estpick" data-id="' + id + '">' + ic("hourglass", 18) + '<span class="dtx">Сколько займёт</span><span class="estval ' + (t.est_minutes ? "on" : "") + '">' + (t.est_minutes ? fmtEst(t.est_minutes) : "—") + "</span></div></div>" +
     ((t.files || []).length ? '<div class="dcard">' + (t.files || []).map((f, i) => fileRowHTML(f, i)).join("") + "</div>" : "") +
     '<div class="dcard grow rtw">' + rteBar(false) + rteEd("d-note", t) + noteLinksHTML(t.note) + '<div class="nfoot"><span>Создано ' + esc(fmtShort(t.created_at)) + '</span>' + (ytUrl(t.note) ? '<button data-a="vsum" data-id="' + t.id + '">' + (VB[t.id] ? "⏳ Запрос идёт, до 2 мин…" : /Смысл видео ━━/.test(t.note || "") ? "🔄 Пересказать заново" : "🎬 Смысл видео") + '</button>' + (/Смысл видео ━━/.test(t.note || "") ? '<button data-a="vcopy" data-id="' + t.id + '" title="Скопировать весь текст и открыть режим ИИ Google">🤖 В ИИ Google</button><button data-a="vpdf" data-id="' + t.id + '" title="Сохранить пересказ как PDF — его можно загрузить в ИИ">📄 PDF</button>' : "") : "") + '<button data-a="notefull" title="Развернуть заметку на весь экран">⤢ Развернуть</button></div></div></div>' +
@@ -4605,8 +4614,9 @@ function popHTML() {
     case "tolist": h = '<div class="ptitle">Переместить в список</div>' + listRows(l => it("tolist", (l.icon ? esc(l.icon) + " " : "") + esc(l.name), idA + ' data-v="' + l.id + '"', t && t.list_id === l.id ? "cur" : ""), t && t.list_id); break;
     case "cats": {
       const cnt = {}; Object.values(S.tasks).forEach(x => String(x.category || "").split(",").forEach(c => { c = c.trim().toLowerCase(); if (c) cnt[c] = (cnt[c] || 0) + 1; }));
-      const cur = String(t && t.category || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean), names = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b));
-      h = '<div class="ptitle">Категории — отметь нужные</div>' + (names.length > 8 ? '<div class="pform lq"><input id="p-lq" placeholder="Найти…" autocomplete="off" style="flex:1"></div>' : "") + '<div class="lpick">' + (names.length ? names.map(c => it("cat_tog", (cur.indexOf(c) >= 0 ? "☑ " : "☐ ") + "#" + esc(c), idA + ' data-v="' + esc(c) + '"', "", cnt[c])).join("") : '<div class="ptext">Категорий пока нет — впиши первую в поле рядом</div>') + "</div>";
+      const cur = String(t && t.category || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean), names = Object.keys(cnt).filter(c => !catGroup(c)).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)), cd = catDict();
+      const cdh = Object.keys(cd).filter(g => g !== "Обед").map(g => '<div class="ptitle" style="font-size:12px">' + esc(g) + "</div>" + cd[g].map(c => it("cat_tog", (cur.indexOf(c.toLowerCase()) >= 0 ? "☑ " : "☐ ") + esc(c), idA + ' data-v="' + esc(c) + '"', "", cnt[c.toLowerCase()] || "")).join("")).join("");
+      h = '<div class="ptitle">Категории — отметь нужные</div>' + '<div class="pform lq"><input id="p-lq" placeholder="Найти…" autocomplete="off" style="flex:1"></div>' + '<div class="lpick">' + cdh + (names.length ? '<div class="ptitle" style="font-size:12px">Свои</div>' : "") + (names.length ? names.map(c => it("cat_tog", (cur.indexOf(c) >= 0 ? "☑ " : "☐ ") + "#" + esc(c), idA + ' data-v="' + esc(c) + '"', "", cnt[c])).join("") : '<div class="ptext">Категорий пока нет — впиши первую в поле рядом</div>') + "</div>";
       break;
     }
     case "ngroup": {
@@ -4661,6 +4671,7 @@ function settingsHTML() {
       R("Рабочих дней в неделе", "Определяет потолок лимита: 8 ч × число дней", sel("s-wd", PR.wdays || 5, [1, 2, 3, 4, 5, 6, 7].map(d => [d, d]))) +
       R("Лимит недели, часов (список «Работа»)", "Любое значение от 0 до " + 8 * (PR.wdays || 5) + " (0 = без лимита). При переполнении предупрежу и предложу ближайшую свободную неделю", '<input id="s-wl" class="inp" type="number" min="0" max="' + 8 * (PR.wdays || 5) + '" step="0.5" inputmode="decimal" value="' + (PR.wlim || 0) + '" style="width:90px">') +
       R("Резерв времени", "Запас на непредвиденное в плане дня", sel("s-rs", PR.reserve, [0, 10, 20, 25, 30, 40].map(p => [p, p + "%"])))) +
+    G("Цвета категорий (список «Работа»)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catColor(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--ch:' + hh + '">' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>")).join(""); })()) +
     G("План и напоминания",
       (isLite() ? "" : R("Утренний план", "Сам открывается при первом входе за день", TG("s-rit", !PR.ritOff && !PR.ritHide))) +
       R("Задачи без движения", "Напомнить, если задача долго не менялась", sel("s-stall", PR.stall === 0 ? 0 : (PR.stall || 3), [[0, "Не напоминать"], [2, "через 2 дня"], [3, "через 3 дня"], [5, "через 5 дней"], [7, "через неделю"]]))) +
@@ -5741,6 +5752,7 @@ const acts = {
   rail() { if (innerWidth <= 760) { ui.left = false; } else PR.rail = !PR.rail; savePrefs(); render(); },
   wkrefresh() { wkLoad(true); render(); },
   ltoggle() { PR.collapsed["§lists"] = !PR.collapsed["§lists"]; savePrefs(); render(); },
+  catc(a) { const n = String(a.dataset.n || "").toLowerCase(); PR.catc = PR.catc || {}; if (a.dataset.h === "") delete PR.catc[n]; else PR.catc[n] = +a.dataset.h; savePrefs(); render(); },
   stoggle(a) { const g = a.dataset.g; PR.collapsed[g] = !a.querySelector(".pv"); savePrefs(); render(); },   // .pv есть только у свёрнутого раздела
   gtoggle(a) { const g = a.dataset.g; PR.collapsed[g] = g === ARCH ? PR.collapsed[g] === false : !PR.collapsed[g]; savePrefs(); render(); },
   ggtoggle(a) { const k = a.dataset.k; ui.gcol[k] = !ui.gcol[k]; render(); },
@@ -5987,7 +5999,7 @@ const acts = {
       case "g_up": moveGroup(d.g, -1); break;
       case "g_down": moveGroup(d.g, 1); break;
       case "g_ungroup": renameGroup(d.g, null); break;
-      case "cat_tog": { if (!t) break; const cs = String(t.category || "").split(",").map(x => x.trim()).filter(Boolean), i = cs.findIndex(x => x.toLowerCase() === v); if (i >= 0) cs.splice(i, 1); else cs.push(v); upd(id, { category: cs.join(", ") || null }); render(); return; }
+      case "cat_tog": { if (!t) break; let cs = String(t.category || "").split(",").map(x => x.trim()).filter(Boolean); const i = cs.findIndex(x => x.toLowerCase() === String(v).toLowerCase()); if (i >= 0) cs.splice(i, 1); else { if (catGroup(v)) cs = cs.filter(x => !catGroup(x)); cs.push(catGroup(v) ? catCanon(v) : v); } upd(id, { category: cs.join(", ") || null }); render(); return; }
       case "ng_tog": { (ui.ng || (ui.ng = {}))[v] = !ui.ng[v]; render(); return; }
       case "ng_ok": {
         const nm = (($("p-gname") || {}).value || ui.ngName || "").trim(), ids = Object.keys(ui.ng || {}).filter(x => ui.ng[x] && S.lists[x]);
@@ -7286,6 +7298,9 @@ function nuAddWater(ml) { const N = NUN(), o = { id: uid(), day: N.day, t: nowHM
 
 const changes = {
   "d-title"(v) { if (v.trim()) { const t0 = S.tasks[selId], r = splitLinks(v.trim(), t0 && t0.note); upd(selId, r.note !== (t0 && t0.note || "") ? { title: r.title, note: r.note } : { title: r.title }); } renderSoon(); },
+  "d-catd"(v) { v = v.trim(); if (!v) { catSet(selId, ""); renderSoon(); return; } const all = []; Object.keys(catDict()).forEach(g => { if (g !== "Обед") catDict()[g].forEach(c => all.push(c)); }); const q = v.toLowerCase();
+    const hit = all.filter(c => c.toLowerCase() === q), m = hit.length ? hit : all.filter(c => c.toLowerCase().startsWith(q)), m2 = m.length ? m : all.filter(c => c.toLowerCase().indexOf(q) >= 0);
+    if (m2.length === 1) { catSet(selId, m2[0]); renderSoon(); } else toast(m2.length ? "Уточни: " + m2.slice(0, 4).join(", ") + (m2.length > 4 ? "…" : "") : "Нет такой категории в справочнике"); },
   "d-cat"(v) { upd(selId, { category: v.trim().replace(/^#/, "") || null }); renderSoon(); },
   "d-list"(v) { upd(selId, { list_id: v || null }); renderSoon(); },
   "d-note"(v) { const t = S.tasks[selId]; if (t) upd(selId, { note: noteSet(t, v) }); renderSoon(); },
@@ -7552,7 +7567,7 @@ function loadHealth() {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js"; sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }
