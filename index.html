@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 11:03";
+const BUILD = "30.11 11:10";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -3975,6 +3975,7 @@ const CSS = `
 .done .ttl{text-decoration:line-through;color:var(--sub)}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:1px 8px;color:var(--sub);font-size:calc(12px*var(--z,1));margin-top:3px}
 .mi{display:inline-flex;align-items:center;gap:4px}
+.mcats{margin-left:auto;display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 6px}
 .mi.od{color:#e0212a!important;font-weight:600} .mi.today{color:var(--tdy,var(--acc))}
 .mi + .mi::before{content:"•";margin-right:8px;color:var(--sub)}
 .star{color:var(--sub);padding:2px;flex-shrink:0;display:flex}
@@ -4479,7 +4480,7 @@ function metaHTML(t, showList, orphan) {
   if (t.files && t.files.length) m.push('<span class="mi">' + ic("clip", 13) + " " + t.files.length + "</span>");
   if (t.note) m.push('<span class="mi">' + ic("note", 13) + "</span>");
   if (t.est_minutes) m.push('<span class="mi">⏱ ' + fmtEst(t.est_minutes) + "</span>");
-  if (t.category) m.push(catPill(t.category));
+  if (t.category) m.push('<span class="mcats">' + catPill(t.category) + "</span>");   // категории — у правого края строки
   return m.length ? '<div class="meta">' + m.join("") + "</div>" : "";
 }
 function rowBase(t, showList, depth) {
