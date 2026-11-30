@@ -757,7 +757,7 @@ window.WKP_INIT = function (X) {
   const wgHM = ms => { const d = new Date(ms); return hh(d.getHours() * 60 + d.getMinutes()); };
   function wgTimer() {
     const m = wgMarkMs(); if (!m) return '<div class="tk"><span>⏱ отсчёт не идёт</span><button data-g="start">▶ Начать отсчёт</button></div>';
-    const el = (Date.now() - m) / 60000, late = WG.ask && el >= WG.ask;
+    const el = (Date.now() - m) / 60000, late = WG.ask && new Date().getHours() < 17 && el >= WG.ask;
     return '<div class="tk' + (late ? " late" : "") + '"><span>⏱ <b>' + wgDur(Math.floor(el) || 0) + "</b> с " + wgHM(m) + (late ? " · пора записать" : "") + '</span><button data-g="mark">● Засечка</button><button data-g="cm" title="Компактный вид">⤡</button></div>';
   }
   function wgRecent() { const r = [], seen = {}; Object.values(S.time_log).filter(l => l.wcat && l.end_at).sort((a, b) => (b.end_at > a.end_at ? 1 : -1)).forEach(l => { if (!seen[l.wcat] && r.length < 4) { seen[l.wcat] = 1; r.push(l.wcat); } }); return r; }
@@ -795,7 +795,7 @@ window.WKP_INIT = function (X) {
   function wgResolve(v) { v = String(v || "").trim(); if (!v) return null; const q = v.toLowerCase(), all = [], cd = catDict(); Object.keys(cd).forEach(k => { if (k !== "Обед") cd[k].forEach(c => all.push(c)); });
     const hit = all.filter(c => c.toLowerCase() === q), m = hit.length ? hit : all.filter(c => c.toLowerCase().startsWith(q)), m2 = m.length ? m : all.filter(c => c.toLowerCase().indexOf(q) >= 0); return m2.length === 1 ? m2[0] : (m2.length ? m2 : null); }
   const wgH = () => (WG.cm ? 84 : 300);
-  function wgCompact(st) { const c = st.cur, x = st.nxt, m = wgMarkMs(), el = m ? Math.floor((Date.now() - m) / 60000) : 0, late = m && WG.ask && el >= WG.ask;
+  function wgCompact(st) { const c = st.cur, x = st.nxt, m = wgMarkMs(), el = m ? Math.floor((Date.now() - m) / 60000) : 0, late = m && WG.ask && new Date().getHours() < 17 && el >= WG.ask;
     const nm = c ? tName(c.t) : (x ? "Дальше: " + tName(x.t) : "Свободно"), col = c ? colorOf(c.t) : "var(--sub)", rem = c ? "осталось " + wgDur(c.e - st.n) : (x ? "в " + hh(x.s) : "");
     return '<div class="cp"><div class="r1"><i style="background:' + col + '"></i><b title="' + esc(nm) + '">' + esc(nm) + '</b><button data-g="cm" title="Развернуть">⤢</button></div><div class="r2' + (late ? " late" : "") + '"><span>' + esc(rem) + (m ? (rem ? " · " : "") + "⏱ " + wgDur(el) : "") + '</span>' + (m ? '<button data-g="mark">● Засечка</button>' : '<button data-g="start">▶ Отсчёт</button>') + "</div></div>"; }
   function wgResize(h) { try { if (WGW.resizeTo) WGW.resizeTo(340, h); } catch (e) {} }
@@ -859,7 +859,7 @@ window.WKP_INIT = function (X) {
   function wgTick() {
     wgDraw(); if (!WG.on) return;
     const st = wgState(), n = st.n, c = st.cur, x = st.nxt;
-    if (WG.ask && !WGF) { const m = wgMarkMs(); if (m) { const base = Math.max(m, WG.lastAsk || 0); if (Date.now() - base >= WG.ask * 60000) { WG.lastAsk = Date.now(); wgNotify("Что делал?", "Прошло " + wgDur((Date.now() - m) / 60000) + " с " + wgHM(m) + ". Нажми «Засечка» в виджете.", "wg-a"); } } }
+    if (WG.ask && !WGF && new Date().getHours() < 17) { const m = wgMarkMs(); if (m) { const base = Math.max(m, WG.lastAsk || 0); if (Date.now() - base >= WG.ask * 60000) { WG.lastAsk = Date.now(); wgNotify("Что делал?", "Прошло " + wgDur((Date.now() - m) / 60000) + " с " + wgHM(m) + ". Нажми «Засечка» в виджете.", "wg-a"); } } }
     if (c) { const k = c.t.id + "@" + c.t.plan_start;
       if (WG.ns && n - c.s < 5 && wgOnce("s" + k)) wgNotify("Сейчас: " + tName(c.t), hh(c.s) + "–" + hh(c.e) + " · " + wgDur(c.e - c.s), "wg-s");
       if (WG.ne && c.e - n <= WG.ne && c.e - c.s > WG.ne && wgOnce("e" + k)) wgNotify("Пора заканчивать: " + tName(c.t), "Осталось " + wgDur(c.e - n) + " (до " + hh(c.e) + ")", "wg-e"); }
