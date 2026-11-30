@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 10:49";
+const BUILD = "30.11 10:58";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2228,6 +2228,15 @@ function catColor(name) {
 function catPill(name) {
   return String(name || "").split(",").map(x => x.trim()).filter(Boolean).map(c => '<span class="mi cat" style="--ch:' + catColor(c) + '">' + ic("tag", 12) + " " + esc(c) + "</span>").join("");
 }
+document.addEventListener("focusin", e => { const el = e.target; if (el && el.id === "d-catd" && !el.dataset.cleared) { el.dataset.old = el.value; el.dataset.cleared = "1"; if (el.value) el.placeholder = el.value + " — выбери или набери"; el.value = ""; } });   // поле пустое при фокусе: иначе список подсказок фильтруется по старому тексту
+document.addEventListener("focusout", e => { const el = e.target; if (el && el.id === "d-catd") { delete el.dataset.cleared; if (!el.value && el.dataset.old) el.value = el.dataset.old; } });
+function catqHTML(p, it, idA) {   // быстрый выбор категории: шаг 1 — тип, шаг 2 — список (для одной задачи и для выделенных)
+  const multi = !p.id, cd = catDict(), gs = Object.keys(cd).filter(g => g !== "Обед");
+  const item = (label, v) => multi ? '<div class="pi" data-a="mact" data-k="catset" data-v="' + esc(v) + '">' + label + "</div>" : it("cat_set", label, idA + ' data-v="' + esc(v) + '"');
+  if (!p.g || !cd[p.g]) return '<div class="ptitle">Категория работы' + (multi ? " · задач: " + mIds().length : "") + "</div>" + gs.map(g => '<div class="pi" data-a="catg" data-g="' + esc(g) + '">' + esc(g) + '<span class="r">' + cd[g].length + " ›</span></div>").join("") + '<div class="psep"></div>' + item("Без категории", "");
+  return '<div class="ptitle"><span data-a="catg" data-g="" style="cursor:pointer;padding:0 6px 0 0">‹</span>' + esc(p.g) + "</div>" + '<div class="lpick">' + cd[p.g].map(c => item(esc(c), c)).join("") + "</div>";
+}
+function catMenu(id, x, y) { ui.pop = { type: "catq", id, g: null, x, y }; render(); }
 function usualTimes() {
   const cnt = {};
   Object.values(S.tasks).forEach(t => { if (t.remind_at) { const d = new Date(t.remind_at); if (!isNaN(d)) { const k = pad(d.getHours()) + ":" + pad(d.getMinutes()); cnt[k] = (cnt[k] || 0) + 1; } } });
@@ -2458,6 +2467,7 @@ function mApply(k, a) {
     if (ok.length) toast("Подзадач добавлено: " + ok.length + (bad.length ? " · пропущено: " + bad.length : "") + " (Ctrl+Z — отмена)");
     else toast("Ничего не перенесено" + (bad.length ? ": выбранные уже со своими подзадачами" : ""));
     mClear(); closePop(); render(); return;
+  } else if (k === "catset") { const v = a.dataset.v; T.forEach(t => catSet(t.id, v)); toast((v ? "Категория «" + v + "»" : "Категория убрана") + " · " + noun + " (Ctrl+Z — отмена)");
   } else if (k === "del") {
     if (!confirm("Удалить " + noun + "?")) { ui.undo = null; return; }
     ids.forEach(deleteTask); toast("Удалено: " + noun + " (Ctrl+Z — вернуть)"); mClear();
@@ -2467,6 +2477,7 @@ function mApply(k, a) {
 }
 Object.assign(uxActs, {
   mact(a) { mApply(a.dataset.k, a); },
+  catg(a) { const p = ui.pop || {}; ui.pop = { type: "catq", id: p.id || "", g: a.dataset.g || null, x: p.x, y: p.y }; render(); },
   mpop(a) { const r = a.getBoundingClientRect(); ui.pop = { type: a.dataset.t, id: "", x: r.left, y: Math.max(10, r.top - 340) }; render(); },
   mclear() { mClear(); render(); },
   trgo() { const ids = visIds().filter(id => S.tasks[id] && !S.tasks[id].done); if (!ids.length) return toast("В этом виде нечего разбирать"); ui.trg = { ids, i: 0, n: 0, log: {} }; mClear(); render(); },
@@ -2491,7 +2502,7 @@ function multiPopHTML(type, mi) {
   if (type === "mctx") return (isMobile() ? '<div class="pi" data-a="mact" data-k="all">Выбрать все</div>' : "") + '<div class="ptitle">Выбрано задач: ' + n + "</div>" +
     item("today", "Сегодня", "", "", WDS[d1.getDay()]) + item("tom", "Завтра", "", "", WDS[d2.getDay()]) + item("week", "Следующая неделя", "", "", WDS[d3.getDay()] + ", " + d3.getDate() + " " + MONG[d3.getMonth()].slice(0, 3)) +
     '<div class="pi" data-a="mpop" data-t="mshift">Сдвинуть на N дней / выбрать дату…</div>' + item("clear", "Убрать срок") + '<div class="psep"></div>' +
-    (PR.myday ? item("myday", "В «Мой день» / убрать") : "") + item("star", "Важно: поставить / снять") + '<div class="pi" data-a="mpick">Переместить в список…</div>' + '<div class="pi" data-a="mpicksub">↳ Сделать подзадачами…</div>' +
+    (PR.myday ? item("myday", "В «Мой день» / убрать") : "") + item("star", "Важно: поставить / снять") + '<div class="pi" data-a="mpick">Переместить в список…</div>' + '<div class="pi" data-a="catg" data-g="">Категория работы…</div>' + '<div class="pi" data-a="mpicksub">↳ Сделать подзадачами…</div>' +
     item("copy", "Копировать") + item("done", "Отметить выполненными") + '<div class="psep"></div>' + item("del", "Удалить", "", "danger");
   if (type === "mtolist") return '<div class="ptitle">Переместить в список (' + n + ")</div>" + listRows(l => item("tolist", (l.icon ? esc(l.icon) + " " : "") + esc(l.name), 'data-v="' + l.id + '"'));
   const q = (n2, u, lab) => '<button type="button" class="dq" data-a="mact" data-k="shiftq" data-n="' + n2 + '" data-u="' + u + '">' + lab + "</button>";
@@ -4563,6 +4574,7 @@ function popHTML() {
     return it(k, "Сегодня", idA + ' data-v="today"', "", WDS[d1.getDay()]) + it(k, "Завтра", idA + ' data-v="tom"', "", WDS[d2.getDay()]) + it(k, "Следующая неделя", idA + ' data-v="week"', "", WDS[d3.getDay()] + ", " + d3.getDate() + " " + MONG[d3.getMonth()].slice(0, 3));
   };
   if (p.type === "filter") { h = filterPopHTML(); }
+  else if (p.type === "catq") { h = catqHTML(p, it, idA); }
   else if (p.type === "mctx" || p.type === "mshift" || p.type === "mtolist") { h = multiPopHTML(p.type, (k, label, extra, cls, r) => '<div class="pi ' + (cls || "") + '" data-a="mact" data-k="' + k + '" ' + (extra || "") + ">" + label + (r ? '<span class="r">' + r + "</span>" : "") + "</div>"); }
   else switch (p.type) {
     case "mmenu": {
@@ -4610,7 +4622,7 @@ function popHTML() {
       break;
     }
     case "gmenu": h = it("g_up", "Переместить выше", 'data-g="' + esc(p.g) + '"') + it("g_down", "Переместить ниже", 'data-g="' + esc(p.g) + '"') + it("g_rename", "Переименовать группу", 'data-g="' + esc(p.g) + '"') + it("g_ungroup", "Расформировать группу", 'data-g="' + esc(p.g) + '"', "danger"); break;
-    case "ctx": if (t && t.parent_id) { h = it("ttog", t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить подзадачу", idA, "danger"); break; } h = (PR.myday ? it("ctx_myday", t && inMyDay(t) ? "Убрать из «Мой день»" : "Добавить в «Мой день»", idA) : "") + it("ctx_sub", "Добавить подзадачу", idA) + (t && !t.done ? it("ctx_ord", ORK[p.id] ? "Убрать из очереди" : "В очередь", idA) : "") + it("star", t && t.starred ? "Снять отметку «Важно»" : "Отметить как важное", idA) + '<div class="psep"></div>' + dueQuick("due") + (t && t.due ? it("due", "Удалить срок", idA + ' data-v="clear"') : "") + '<div class="psep"></div>' + it("ctx_tolist", "Переместить в список…", idA) + "" + it("ttog", t && t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить задачу", idA, "danger"); break;
+    case "ctx": if (t && t.parent_id) { h = it("ttog", t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить подзадачу", idA, "danger"); break; } h = (PR.myday ? it("ctx_myday", t && inMyDay(t) ? "Убрать из «Мой день»" : "Добавить в «Мой день»", idA) : "") + it("ctx_sub", "Добавить подзадачу", idA) + (t && !t.done ? it("ctx_ord", ORK[p.id] ? "Убрать из очереди" : "В очередь", idA) : "") + it("star", t && t.starred ? "Снять отметку «Важно»" : "Отметить как важное", idA) + '<div class="psep"></div>' + dueQuick("due") + (t && t.due ? it("due", "Удалить срок", idA + ' data-v="clear"') : "") + '<div class="psep"></div>' + it("ctx_tolist", "Переместить в список…", idA) + ((t && (wkLists().has(t.list_id) || catMain(t))) ? it("ctx_cat", "Категория работы…", idA) : "") + "" + it("ttog", t && t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить задачу", idA, "danger"); break;
     case "tolist": h = '<div class="ptitle">Переместить в список</div>' + listRows(l => it("tolist", (l.icon ? esc(l.icon) + " " : "") + esc(l.name), idA + ' data-v="' + l.id + '"', t && t.list_id === l.id ? "cur" : ""), t && t.list_id); break;
     case "cats": {
       const cnt = {}; Object.values(S.tasks).forEach(x => String(x.category || "").split(",").forEach(c => { c = c.trim().toLowerCase(); if (c) cnt[c] = (cnt[c] || 0) + 1; }));
@@ -6011,6 +6023,8 @@ const acts = {
       case "ctx_myday": if (t) setMyDay(id, !inMyDay(t)); break;
       case "star": if (t) upd(id, { starred: !t.starred }); break;
       case "ctx_tolist": return sub("tolist");
+      case "ctx_cat": return sub("catq");
+      case "cat_set": catSet(id, v); break;
       case "tolist": upd(id, { list_id: v }); break;
       case "ttog": toggleDone(id); break;
       case "ctx_del": deleteTask(id); break;
@@ -7567,7 +7581,7 @@ function loadHealth() {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js"; sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }

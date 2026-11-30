@@ -1,7 +1,7 @@
 /* «План недели» — сетка Пн–Пт: плитки = задачи с plan_start/est_minutes (те же поля, что у «Дня по часам»), рядом полоска факта из журнала.
    Грузится лениво (как «Здоровье»). Отдельного хранилища нет: сдвиг плитки меняет саму задачу. Черновик v1. */
 window.WKP_INIT = function (X) {
-  const { S, PR, ic, esc, mtopHTML, upd, addTask, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast, render, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, sb } = X;
+  const { S, PR, ic, esc, mtopHTML, upd, addTask, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast, render, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, sb } = X;
   const W = { mon: null, day: null, sel: null, inl: null, drag: null, q: "", pf: "wk", lo: 8, hi: 18, md: "both", v: "wk", z: 112, xl: null, src: [], t0: null, shw: false, ed: null, ef: null, ord: {}, pw: 300, pfc: null };
   try { W.v = localStorage.getItem("mytasks_wpv") === "day" ? "day" : "wk"; W.z = Math.max(56, Math.min(300, +localStorage.getItem("mytasks_wpz") || 112)); } catch (e) {}
   try { W.pw = Math.max(260, +localStorage.getItem("mytasks_wppw") || 300); } catch (e) {}
@@ -437,6 +437,9 @@ window.WKP_INIT = function (X) {
     else if (ev.key === "Escape") { ev.preventDefault(); W.ed = null; edRefresh(); }
   });
   document.addEventListener("mouseup", ev => { const c = ev.target.classList; if (viewOn() && c && (c.contains("wp-rin") || c.contains("wp-tf") || ev.target.id === "wp-t0") && ev.target.selectionStart === 0 && ev.target.selectionEnd === ev.target.value.length) ev.preventDefault(); });   // клик не снимает выделение
+  document.addEventListener("contextmenu", ev => { if (!viewOn()) return; const r = ev.target.closest && ev.target.closest(".wp-t[data-id],.wp-pi[data-id]"); if (!r || !S.tasks[r.dataset.id]) return; ev.preventDefault(); ev.stopPropagation(); catMenu(r.dataset.id, ev.clientX, ev.clientY); }, true);   // правый клик по плитке или задаче панели: быстрая категория
+  document.addEventListener("focusin", ev => { const t = ev.target; if (viewOn() && t.classList && t.classList.contains("wp-tc") && !t.dataset.cleared) { t.dataset.old = t.value; t.dataset.cleared = "1"; if (t.value) t.placeholder = t.value + " — выбери или набери"; t.value = ""; } });
+  document.addEventListener("focusout", ev => { const t = ev.target; if (t.classList && t.classList.contains("wp-tc")) { delete t.dataset.cleared; if (!t.value && t.dataset.old) t.value = t.dataset.old; } });
   document.addEventListener("focusin", ev => { const c = ev.target.classList; if (viewOn() && c && (c.contains("wp-tf") || c.contains("wp-rin") || ev.target.id === "wp-t0")) { ev.target.select(); } });   // поле целиком выделено — новое значение просто печатается поверх
   document.addEventListener("input", ev => {
     if (!viewOn() || ev.target.id !== "wp-q") return; W.q = ev.target.value;
