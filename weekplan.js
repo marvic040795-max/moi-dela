@@ -2,13 +2,14 @@
    Грузится лениво (как «Здоровье»). Отдельного хранилища нет: сдвиг плитки меняет саму задачу. Черновик v1. */
 window.WKP_INIT = function (X) {
   const { S, PR, ic, esc, mtopHTML, upd, addTask, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast, render, sortForList, ARCH } = X;
-  const W = { mon: null, day: null, sel: null, inl: null, drag: null, q: "", pf: "wk", lo: 8, hi: 18, md: "both", xl: null, src: [], ed: null, ef: null, ord: {}, pw: 300, pfc: null };
+  const W = { mon: null, day: null, sel: null, inl: null, drag: null, q: "", pf: "wk", lo: 8, hi: 18, md: "both", v: "wk", z: 112, xl: null, src: [], ed: null, ef: null, ord: {}, pw: 300, pfc: null };
+  try { W.v = localStorage.getItem("mytasks_wpv") === "day" ? "day" : "wk"; W.z = Math.max(56, Math.min(300, +localStorage.getItem("mytasks_wpz") || 112)); } catch (e) {}
   try { W.pw = Math.max(260, +localStorage.getItem("mytasks_wppw") || 300); } catch (e) {}
   try { W.src = JSON.parse(localStorage.getItem("mytasks_wpsrc") || "[]") || []; } catch (e) {}
   try { W.md = localStorage.getItem("mytasks_wpmd") || "both"; } catch (e) {}
   const WS = () => (PR.dayStart || 8) * 60, WE = () => (PR.dayEnd || 17) * 60, LUNCH = [780, 840];   // рабочее окно — из настроек «Дня по часам»
   const capM = () => (PR.wlim && PR.wdays ? PR.wlim / PR.wdays : 8) * 60;                          // норма часов в день (из «горшочка»)
-  const HP = 56, PM = HP / 60, STEP = 15;
+  let HP = 56, PM = HP / 60, STEP = 15;
   const PAL = ["#2a78d6", "#eb6834", "#199e70", "#9085e9", "#c98500", "#e07a9d", "#3bb0c6", "#8a9a2b", "#b4533c", "#5c6bc0"];
   const DN = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"], DS = ["Пн", "Вт", "Ср", "Чт", "Пт"];
   const MON = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
@@ -96,7 +97,7 @@ window.WKP_INIT = function (X) {
     const q = W.q.trim().toLowerCase(), end = addDays(W.mon, 6), cd = curDay(), out = [];
     for (const id in S.tasks) { const t = S.tasks[id]; if (t.done || t.plan_start || t.parent_id || t.status === "someday") continue;
       const l = S.lists[t.list_id]; if (!q && l && l.group_name === ARCH) continue;
-      if (q) { if ((t.title || "").toLowerCase().indexOf(q) < 0) continue; } else if (W.pf === "nd") { if (t.due) continue; } else if (W.pf === "td") { if (!t.due || t.due > cd) continue; } else if (!t.due || t.due > end) continue;
+      if (q) { if ((t.title || "").toLowerCase().indexOf(q) < 0) continue; } else if (W.pf === "nd") { if (t.due) continue; } else if (W.pf === "all") { /* весь список */ } else if (W.pf === "td") { if (!t.due || t.due > cd) continue; } else if (!t.due || t.due > end) continue;
       out.push(t); }
     return out;
   }
@@ -104,8 +105,8 @@ window.WKP_INIT = function (X) {
   function panelItems() {
     let o = panelBase(); if (W.src.length && !W.q) o = o.filter(t => W.src.indexOf(t.list_id) >= 0);
     const by = {}; o.forEach(t => (by[t.list_id || ""] = by[t.list_id || ""] || []).push(t));
-    const r = Object.keys(by).sort((a, b) => lpos(a) - lpos(b)).reduce((r, k) => r.concat(sortForList(by[k], k)), []).slice(0, 80);
-    if (W.pf === "td") { const ix = new Map(r.map((t, i) => [t.id, i])); r.sort((a, b) => (W.ord[a.id] != null ? W.ord[a.id] : 1e4 + ix.get(a.id)) - (W.ord[b.id] != null ? W.ord[b.id] : 1e4 + ix.get(b.id))); }   // ручная очередность «дня» поверх порядка списков
+    const r = Object.keys(by).sort((a, b) => lpos(a) - lpos(b)).reduce((r, k) => { const a = sortForList(by[k], k), o = a.filter(t => t.ord != null).sort((x, y) => x.ord - y.ord); return r.concat(o, a.filter(t => t.ord == null)); }, [])   // номера очереди из списка (Пробел) — впереди.slice(0, 80);
+    if (W.pf === "td" || W.pf === "all") { const ix = new Map(r.map((t, i) => [t.id, i])); r.sort((a, b) => (W.ord[a.id] != null ? W.ord[a.id] : 1e4 + ix.get(a.id)) - (W.ord[b.id] != null ? W.ord[b.id] : 1e4 + ix.get(b.id))); }   // ручная очередность «дня» поверх порядка списков
     return r;   // по спискам, внутри — в порядке самого списка
   }
   function srcChips() {
@@ -116,13 +117,13 @@ window.WKP_INIT = function (X) {
   }
 
   /* --- рендер --- */
-  const css = '<style>.wp{display:flex;gap:12px;padding:6px 14px 20px;align-items:flex-start}.wp-main{flex:1;min-width:0}.wp-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}.wp-bar .lbl{font-weight:600;min-width:150px;text-align:center}.wp-bar .sp{flex:1}'
+  const css = '<style>.wp{display:flex;gap:12px;padding:6px 14px 20px;align-items:flex-start}.wp-main{flex:1;min-width:380px}.wp-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}.wp-bar .lbl{font-weight:600;min-width:150px;text-align:center}.wp-bar .sp{flex:1}'
     + '.wp-b{font:inherit;font-size:calc(13px*var(--z,1));padding:6px 12px;border:1px solid var(--ln);border-radius:16px;background:var(--card);color:var(--tx);cursor:pointer}.wp-b:hover{border-color:var(--acc)}'
     + '.wp-kpi{display:flex;gap:16px;flex-wrap:wrap;color:var(--sub);font-size:calc(13px*var(--z,1));margin:0 0 8px}.wp-kpi b{color:var(--tx)}'
     + '.wp-grid{background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden}.wp-head,.wp-body{display:flex}.wp-head{border-bottom:1px solid var(--ln)}'
     + '.wp-gut{width:38px;flex:none;position:relative}.wp-gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-6px)}'
     + '.wp-h{flex:1;min-width:0;padding:7px 8px;border-left:1px solid var(--ln);font-size:calc(13px*var(--z,1))}.wp-h.today b{color:var(--acc)}.wp-h em{display:block;font-style:normal;color:var(--sub);font-size:calc(11.5px*var(--z,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.wp-col{flex:1;min-width:0;position:relative;border-left:1px solid var(--ln);cursor:cell;background-image:linear-gradient(var(--ln) 1px,transparent 1px);background-size:100% ' + HP + 'px}.wp-col.today{background-color:rgba(0,120,212,.04)}'
+    + '.wp-col{flex:1;min-width:0;position:relative;border-left:1px solid var(--ln);cursor:cell;background-image:linear-gradient(var(--ln) 1px,transparent 1px);background-size:100% var(--hp)}.wp-col.today{background-color:rgba(0,120,212,.04)}'
     + '.wp-pa{position:absolute;left:0;right:30%;top:0;bottom:0}.wp-fl{position:absolute;right:0;width:28%;top:0;bottom:0;border-left:1px dashed var(--ln)}'
     + '.wp-t{position:absolute;box-sizing:border-box;border-radius:7px;padding:3px 6px;background:color-mix(in srgb,var(--c) 18%,var(--card));border-left:4px solid var(--c);overflow:hidden;font-size:calc(12px*var(--z,1));line-height:1.25;cursor:grab;touch-action:none;user-select:none}'
     + '.wp-t b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis}.wp-t span{color:var(--sub);font-size:calc(11px*var(--z,1))}.wp-t.sel{outline:2px solid var(--acc);z-index:3}.wp-t.dn{opacity:.55}.wp-t.dn b{text-decoration:line-through}'
@@ -146,9 +147,9 @@ window.WKP_INIT = function (X) {
     + '@media(max-width:759px){.wp{flex-direction:column;padding:4px 8px 20px}.wp-main{width:100%}.wp-pal{width:auto;align-self:stretch;position:static}.wp-tabs{display:flex;gap:6px;margin:0 0 8px;overflow:auto}.wp-tabs .wp-b.on{background:var(--acc);color:#fff;border-color:var(--acc)}}</style>';
 
   function plRows(pi) {
-    let lastL = null, n = 0; const td = W.pf === "td", multi = new Set(pi.map(t => t.list_id)).size > 1;
+    let lastL = null, n = 0; const td = W.pf === "td" || W.pf === "all", multi = new Set(pi.map(t => t.list_id)).size > 1;
     return pi.length ? pi.map(t => { const hd = multi && t.list_id !== lastL ? '<div class="wp-lh">' + esc((S.lists[t.list_id] || {}).name || "Без списка") + "</div>" : ""; lastL = t.list_id; n++; const ov = t.due && t.due < todayISO(); return hd + '<div class="wp-pi" data-id="' + t.id + '" tabindex="0" role="button" aria-label="' + esc((t.title || "") + ". Enter — поставить в план") + '">' + (td ? '<input class="wp-rin wp-n" data-f="n" value="' + n + '" inputmode="numeric" aria-label="Очередность" title="Номер в очереди дня">' : "") + '<i style="background:' + colorOf(t) + '"></i><span class="wp-nm" title="' + esc(t.title || "") + '">' + esc(tName(t)) + '</span><input class="wp-rin wp-d" data-f="d" value="' + fdur(t.est_minutes || 60) + '" inputmode="numeric" aria-label="Длительность" title="90 — минуты, 2 — часы, 1,5 или 1:30 — часы"><em' + (ov ? ' class="ov"' : "") + ">" + (t.due ? parseISO(t.due).getDate() + " " + MON[parseISO(t.due).getMonth()] : "") + "</em></div>"; }).join("")
-      : '<div style="color:var(--sub);font-size:13px;padding:6px">' + (W.q ? "Ничего не найдено" : W.pf === "nd" ? "Нет открытых задач без срока" : W.pf === "td" ? "На этот день задач со сроком нет" : "Нет неразмещённых задач со сроком на эту неделю") + "</div>";
+      : '<div style="color:var(--sub);font-size:13px;padding:6px">' + (W.q ? "Ничего не найдено" : W.pf === "nd" ? "Нет открытых задач без срока" : W.pf === "td" ? "На этот день задач со сроком нет" : W.pf === "all" ? "Нет открытых задач" : "Нет неразмещённых задач со сроком на эту неделю") + "</div>";
   }
   function previewDay(d) {   // как «Построить день» разложит показанные задачи: пунктирные плитки без записи
     const pl = planOf(d), occ = pl.map(x => [x.s, x.e]), now = new Date(), nowS = Math.ceil((now.getHours() * 60 + now.getMinutes()) / STEP) * STEP; let tail = d === todayISO() ? nowS : 0; const r = [];
@@ -174,6 +175,8 @@ window.WKP_INIT = function (X) {
     d = clamp(d, 5, 1440 - s); if (f === "s" && s + d > 1440) s = 1440 - d;
     upd(t.id, { plan_start: isoAt(day, s), est_minutes: d }); W.day = day; render();
   }
+  function viewBar() { const o = [["wk", "Неделя"], ["day", "День"]]; return '<span class="wp-seg" role="group" aria-label="Масштаб">' + o.map(x => '<button type="button" class="wp-b' + (W.v === x[0] ? " on" : "") + '" data-a="wpview" data-k="' + x[0] + '" aria-pressed="' + (W.v === x[0]) + '">' + x[1] + "</button>").join("") + "</span>"
+    + '<span class="wp-seg" style="' + (W.v === "day" ? "" : "visibility:hidden") + '" role="group" aria-label="Увеличение"><button type="button" class="wp-b" data-a="wpzoom" data-k="-1" aria-label="Мельче" title="Мельче">−</button><button type="button" class="wp-b" data-a="wpzoom" data-k="1" aria-label="Крупнее" title="Крупнее (до шага 5 мин)">+</button></span>'; }
   function modeBar() { const o = [["plan", "План"], ["both", "План и факт"], ["fact", "Факт"]]; return '<span class="wp-seg" role="group" aria-label="Что показывать">' + o.map(x => '<button type="button" class="wp-b' + (W.md === x[0] ? " on" : "") + '" data-a="wpmode" data-k="' + x[0] + '" aria-pressed="' + (W.md === x[0]) + '">' + x[1] + "</button>").join("") + "</span>"; }
   function xlBar() {   // кнопки всегда на своих местах: ненужные прячутся через visibility, а не исчезают
     const x = W.xl, need = !!(x && x.need);
@@ -183,20 +186,22 @@ window.WKP_INIT = function (X) {
   }
   function html(vi) {
     if (!W.mon) W.mon = startMon();
-    const ds = days(), today = todayISO(), nar = narrow(), cd = curDay(), show = nar ? [cd] : ds;
+    const dayV = W.v === "day"; HP = dayV ? W.z : 56; PM = HP / 60; STEP = dayV && W.z >= 112 ? 5 : 15;   // в «Дне» крупный масштаб и шаг 5 мин — для коротких отвлечений
+    const ds = days(), today = todayISO(), nar = narrow(), cd = curDay(), show = nar || dayV ? [cd] : ds;
     const P = {}, F = {}; let pm = 0, fm = 0, lo = Math.min(8, WS() / 60), hi = Math.max(17, WE() / 60);
     ds.forEach(d => { P[d] = planOf(d); F[d] = factOf(d); P[d].forEach(x => { lo = Math.min(lo, Math.floor(x.s / 60)); hi = Math.max(hi, Math.ceil(x.e / 60)); pm += x.d; }); F[d].forEach(x => { lo = Math.min(lo, Math.floor(x.s / 60)); hi = Math.max(hi, Math.ceil(x.e / 60)); fm += x.d; }); });
     W.lo = lo; W.hi = clamp(hi, lo + 4, 24); const H = (W.hi - lo) * HP, d0 = parseISO(ds[0]), d4 = parseISO(ds[4]);
     const lbl = d0.getDate() + (d0.getMonth() !== d4.getMonth() ? " " + MON[d0.getMonth()] : "") + " – " + d4.getDate() + " " + MON[d4.getMonth()] + " " + d4.getFullYear();
+    const dl = dayV ? DN[ds.indexOf(cd)] + ", " + parseISO(cd).getDate() + " " + MON[parseISO(cd).getMonth()] : lbl;
     const nowM = new Date().getHours() * 60 + new Date().getMinutes(), kf = kCoef(), kk = kf.k || 1;
     let late = 0, pastN = 0, pastK = 0; ds.forEach(d => { if (d <= today) P[d].forEach(x => { pastN++; if (x.t.done) pastK++; else if (d < today) late++; }); });
     let h = css + '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, "") + '<div class="scroll" id="list"><div class="wp"><div class="wp-main">';
-    h += '<div class="wp-bar"><button class="wp-b" data-a="wpprev">‹</button><div class="lbl">' + lbl + '</div><button class="wp-b" data-a="wpnext">›</button><button class="wp-b" data-a="wptoday">Сегодня</button><span class="sp"></span>' + modeBar() + xlBar() + '<span class="sp"></span><button class="wp-b" data-a="wpmove" style="' + (late ? "" : "visibility:hidden") + '" ' + (late ? "" : 'tabindex="-1" aria-hidden="true"') + ' title="Разложить несделанное из прошедших дней по свободным окнам с сегодняшнего дня">↪ Перенести несделанное (' + late + ")</button>" + "</div>";
+    h += '<div class="wp-bar"><button class="wp-b" data-a="wpprev">‹</button><div class="lbl">' + dl + '</div><button class="wp-b" data-a="wpnext">›</button><button class="wp-b" data-a="wptoday">Сегодня</button><span class="sp"></span>' + viewBar() + modeBar() + xlBar() + '<span class="sp"></span><button class="wp-b" data-a="wpmove" style="' + (late ? "" : "visibility:hidden") + '" ' + (late ? "" : 'tabindex="-1" aria-hidden="true"') + ' title="Разложить несделанное из прошедших дней по свободным окнам с сегодняшнего дня">↪ Перенести несделанное (' + late + ")</button>" + "</div>";
     h += '<div class="wp-kpi"><span>В плане <b>' + fh(pm) + '</b></span><span>' + (W.xl && W.xl.mtime ? 'Факт из ' + esc(W.xl.name || "Excel") + (W.xl.at ? " (" + hh(new Date(W.xl.at).getHours() * 60 + new Date(W.xl.at).getMinutes()) + ")" : "") : 'Факт по журналу') + ' <b>' + fh(fm) + '</b></span><span>Задач в плане <b>' + ds.reduce((n, d) => n + P[d].length, 0) + "</b></span>" + (pastN ? "<span>Выполнено из прошедшего <b>" + pastK + " из " + pastN + "</b></span>" : "") + (kf.k ? '<span>Твои оценки <b title="Медиана «факт / оценка» по ' + kf.n + ' закрытым задачам, у которых есть записи журнала. Нагрузка дня ниже считается с этой поправкой, длительность плиток не меняется">×' + fk(kf.k) + "</b></span>" : "") + "</div>";
-    if (nar) h += '<div class="wp-tabs">' + ds.map((d, i) => '<button class="wp-b' + (d === cd ? " on" : "") + '" data-a="wpday" data-d="' + d + '">' + DS[i] + " " + parseISO(d).getDate() + "</button>").join("") + "</div>";
+    if (nar || dayV) h += '<div class="wp-tabs">' + ds.map((d, i) => '<button class="wp-b' + (d === cd ? " on" : "") + '" data-a="wpday" data-d="' + d + '">' + DS[i] + " " + parseISO(d).getDate() + "</button>").join("") + "</div>";
     h += '<div class="wp-grid"><div class="wp-head"><div class="wp-gut"></div>';
     show.forEach(d => { const i = ds.indexOf(d), pl = P[d].reduce((s, x) => s + x.d, 0), fa = F[d].reduce((s, x) => s + x.d, 0); const cp = capM(), pk = Math.round(pl * kk); h += '<div class="wp-h' + (d === today ? " today" : "") + (d === cd ? " cur" : "") + '" data-a="wpday" data-d="' + d + '" style="cursor:pointer"><b>' + DN[i] + "</b> " + parseISO(d).getDate() + "<em title=\"" + esc("план " + fh(pl) + (kf.k && Math.abs(kk - 1) >= 0.1 && pl ? ", с поправкой на твои оценки ≈" + fh(pk) : "") + ", норма " + fh(cp) + (d <= today && fa ? ", факт " + fh(fa) : "")) + "\">план " + fh(pl) + (kf.k && Math.abs(kk - 1) >= 0.1 && pl ? " (≈" + fh(pk) + ")" : "") + (pl ? " из " + fh(cp) : "") + (d <= today && fa ? " · факт " + fh(fa) : "") + '</em><div class="wp-ld' + (pk > cp ? " ov" : "") + '" title="Загрузка дня' + (kf.k ? " с поправкой на твои оценки ×" + fk(kf.k) : "") + '"><i style="width:' + Math.min(100, Math.round(pk / cp * 100)) + '%"></i></div></div>'; });
-    h += '</div><div class="wp-body" style="height:' + H + 'px"><div class="wp-gut">';
+    h += '</div><div class="wp-body" style="height:' + H + 'px;--hp:' + HP + 'px"><div class="wp-gut">';
     for (let k = lo; k <= W.hi; k++) h += '<i style="top:' + (k - lo) * HP + 'px">' + k + ":00</i>";
     h += "</div>";
     show.forEach(d => {
@@ -210,7 +215,7 @@ window.WKP_INIT = function (X) {
           + (W.inl && W.inl.id === t.id ? '<input class="wp-in" value="' + esc(t.title || "") + '">' : "<b>" + esc(tName(t)) + "</b>")
           + "<span class=\"wp-tm\">" + hh(x.s) + "–" + hh(x.e) + " · " + fdur(x.d) + (ht > 30 && fa ? " · факт " + fh(fa) : "") + "</span>" + '<button type="button" class="wp-x" data-a="wpunplan" data-id="' + t.id + '" aria-label="Снять с плана" title="Снять с плана">✕</button><button type="button" class="wp-ck" data-a="wpdone" data-id="' + t.id + '" aria-pressed="' + !!t.done + '" aria-label="' + (t.done ? "Вернуть в работу" : "Отметить выполненной") + '" title="' + (t.done ? "Вернуть в работу" : "Выполнено") + '">' + (t.done ? "✓" : "") + '</button><i class="wp-rs"></i></div>';
       });
-      if (d === cd && W.pf === "td" && !W.q) { const pv = previewDay(d); pv.forEach(g => { const top = (g.s - lo * 60) * PM, ht = Math.max(16, g.d * PM - 2); h += '<div class="wp-t gh' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + 'px;left:0;width:calc(100% - 3px);--c:' + colorOf(g.t) + '"><b><em>' + g.n + "</em>" + esc(tName(g.t)) + '</b><span class="wp-tm">' + hh(g.s) + "–" + hh(g.s + g.d) + " · " + fdur(g.d) + "</span></div>"; }); }
+      if (d === cd && (W.pf === "td" || W.pf === "all") && !W.q) { const pv = previewDay(d); pv.forEach(g => { const top = (g.s - lo * 60) * PM, ht = Math.max(16, g.d * PM - 2); h += '<div class="wp-t gh' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + 'px;left:0;width:calc(100% - 3px);--c:' + colorOf(g.t) + '"><b><em>' + g.n + "</em>" + esc(tName(g.t)) + '</b><span class="wp-tm">' + hh(g.s) + "–" + hh(g.s + g.d) + " · " + fdur(g.d) + "</span></div>"; }); }
       if (W.inl && W.inl.d === d) h += '<div class="wp-t new" style="top:' + (W.inl.m - lo * 60) * PM + "px;height:" + (60 * PM - 2) + 'px;left:0;width:calc(100% - 3px);--c:#8b919b"><input class="wp-in" placeholder="Название задачи…"></div>';
       h += "</div>" + (showF ? '<div class="wp-fl' + (showP ? "" : " full") + '">' : "");
       if (showF) F[d].forEach(x => { const top = (x.s - lo * 60) * PM, ht = Math.max(3, x.d * PM - 1); h += '<div class="wp-f" style="top:' + top + "px;height:" + ht + 'px" title="' + esc(hh(x.s) + "–" + hh(x.e) + " " + (x.l.title || "")) + '">' + (ht > 13 ? esc(x.l.title || "") : "") + "</div>"; });
@@ -220,9 +225,9 @@ window.WKP_INIT = function (X) {
     });
     h += "</div></div></div>";   // grid, main
     const pi = panelItems();
-    h += '<div class="wp-rsz" id="wp-rsz" title="Потяни, чтобы изменить ширину панели" role="separator" aria-orientation="vertical"></div><aside class="wp-pal" style="width:' + W.pw + 'px;flex:none"><div class="wp-edh">' + edHTML() + '</div><div class="wp-ch"><button class="wp-b' + (W.pf === "td" ? " on" : "") + '" data-a="wppf" data-k="td" title="Задачи со сроком на выбранный день (' + DS[ds.indexOf(cd)] + " " + parseISO(cd).getDate() + ') и просроченные. День выбирается кликом по заголовку колонки">На день</button><button class="wp-b' + (W.pf === "wk" ? " on" : "") + '" data-a="wppf" data-k="wk">Срок на неделе</button><button class="wp-b' + (W.pf === "nd" ? " on" : "") + '" data-a="wppf" data-k="nd">Без срока</button></div>' + srcChips() + '<input id="wp-q" type="search" placeholder="Поиск по всем задачам…" value="' + esc(W.q) + '"><div class="wp-pl">'
+    h += '<div class="wp-rsz" id="wp-rsz" title="Потяни, чтобы изменить ширину панели" role="separator" aria-orientation="vertical"></div><aside class="wp-pal" style="width:' + W.pw + 'px;flex:none"><div class="wp-edh">' + edHTML() + '</div><div class="wp-ch"><button class="wp-b' + (W.pf === "td" ? " on" : "") + '" data-a="wppf" data-k="td" title="Задачи со сроком на выбранный день (' + DS[ds.indexOf(cd)] + " " + parseISO(cd).getDate() + ') и просроченные. День выбирается кликом по заголовку колонки">На день</button><button class="wp-b' + (W.pf === "wk" ? " on" : "") + '" data-a="wppf" data-k="wk">Срок на неделе</button><button class="wp-b' + (W.pf === "nd" ? " on" : "") + '" data-a="wppf" data-k="nd">Без срока</button><button class="wp-b' + (W.pf === "all" ? " on" : "") + '" data-a="wppf" data-k="all" title="Все открытые задачи выбранных списков, независимо от срока">Весь список</button><button class="wp-b" data-a="wpwide" title="Шире / уже" aria-label="Шире или уже">⇔</button></div>' + srcChips() + '<input id="wp-q" type="search" placeholder="Поиск по всем задачам…" value="' + esc(W.q) + '"><div class="wp-pl">'
       + plRows(pi)
-      + '</div>' + (pi.length && !W.q && W.pf === "td" ? '<button class="wp-b wp-auto" data-a="wpbuild" title="Поставить показанные задачи в выбранный день подряд, в порядке списка: с начала рабочего дня (или с текущего времени), мимо обеда и уже стоящих плиток, длительность из задачи (нет — 1 ч). Можно отменить">📋 Построить день</button>' : "") + (pi.length && !W.q && ds.some(d => d >= today) ? '<button class="wp-b wp-auto" data-a="wpauto" title="Разложить показанные задачи в первые свободные окна — по порядку сроков, с сегодняшнего дня, не больше нормы часов в день, мимо обеда 13–14. Можно отменить">✨ Разложить автоматически</button>' : "") + '<details class="wp-hint"><summary style="cursor:pointer">Подсказки</summary>Тяни задачу в нужный день и час или кликни — встанет в ближайшее свободное окно. Клик по пустому месту — новая задача на 1 ч. Двойной клик или Enter — переименовать. Края — длительность. Кружок — выполнено. Пунктир — не сделано в прошедший день. С клавиатуры: Tab к плитке, ↑↓ — время, ←→ — день, Shift+↑↓ — длительность, Пробел — выполнено, Del — снять.</details></aside>';
+      + '</div>' + (pi.length && !W.q && (W.pf === "td" || W.pf === "all") ? '<button class="wp-b wp-auto" data-a="wpbuild" title="Поставить показанные задачи в выбранный день подряд, в порядке списка: с начала рабочего дня (или с текущего времени), мимо обеда и уже стоящих плиток, длительность из задачи (нет — 1 ч). Можно отменить">📋 Построить день</button>' : "") + (pi.length && !W.q && ds.some(d => d >= today) ? '<button class="wp-b wp-auto" data-a="wpauto" title="Разложить показанные задачи в первые свободные окна — по порядку сроков, с сегодняшнего дня, не больше нормы часов в день, мимо обеда 13–14. Можно отменить">✨ Разложить автоматически</button>' : "") + '<details class="wp-hint"><summary style="cursor:pointer">Подсказки</summary>Тяни задачу в нужный день и час или кликни — встанет в ближайшее свободное окно. Клик по пустому месту — новая задача на 1 ч. Двойной клик или Enter — переименовать. Края — длительность. Кружок — выполнено. Пунктир — не сделано в прошедший день. С клавиатуры: Tab к плитке, ↑↓ — время, ←→ — день, Shift+↑↓ — длительность, Пробел — выполнено, Del — снять.</details></aside>';
     h += '</div></div></div><div id="wp-ghost" hidden></div>';
     pFocus();
     if (W.rf) { W.rf = false; setTimeout(() => { const e = document.querySelector('.wp-t[data-id="' + W.sel + '"]'); if (e) e.focus({ preventScroll: true }); }, 30); }
@@ -233,7 +238,11 @@ window.WKP_INIT = function (X) {
   /* --- действия --- */
   const go = mon => { W.mon = mon; W.inl = null; W.sel = null; render(); };
   Object.assign(acts, {
-    wpprev() { go(addDays(W.mon, -7)); }, wpnext() { go(addDays(W.mon, 7)); }, wptoday() { go(startMon()); },
+    dstep(n) { let d = addDays(curDay(), n); const w = parseISO(d).getDay(); if (w === 6) d = addDays(d, n > 0 ? 2 : -1); else if (w === 0) d = addDays(d, n > 0 ? 1 : -2); W.day = d; W.mon = wkMon(d); W.inl = null; W.sel = null; render(); },
+    wpprev() { if (W.v === "day") return acts.dstep(-1); go(addDays(W.mon, -7)); }, wpnext() { if (W.v === "day") return acts.dstep(1); go(addDays(W.mon, 7)); }, wptoday() { W.day = null; go(startMon()); },
+    wpview(a) { W.v = a.dataset.k; try { localStorage.setItem("mytasks_wpv", W.v); } catch (e) {} render(); },
+    wpzoom(a) { const z = [56, 84, 112, 160, 224, 300], i = Math.max(0, z.findIndex(x => x >= W.z)); W.z = z[clamp(i + +a.dataset.k, 0, z.length - 1)]; try { localStorage.setItem("mytasks_wpz", W.z); } catch (e) {} render(); },
+    wpwide() { W.pw = W.pw < 500 ? Math.round(Math.min(window.innerWidth * 0.4, 560)) : 300; try { localStorage.setItem("mytasks_wppw", W.pw); } catch (e) {} render(); },
     wpday(a) { W.day = a.dataset.d; render(); },
     wpdone(a, e) { if (e && e.stopPropagation) e.stopPropagation(); toggleDone(a.dataset.id); render(); },
     wped0() { W.ed = null; edRefresh(); },
