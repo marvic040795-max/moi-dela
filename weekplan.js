@@ -69,6 +69,9 @@ window.WKP_INIT = function (X) {
     return undefined;
   }
   const xGrp = v => { const l = String(v || "").trim().toLowerCase(); return l.indexOf("обяз") === 0 ? "Обязательные" : l.indexOf("резерв") === 0 ? "Резервные" : ""; };
+  function xFix(by) {   // данные, сохранённые старым разбором, где категория и тип были перепутаны: «Обязательные/Резервные» в категории → меняем местами
+    let n = 0; if (by) Object.keys(by).forEach(d => by[d].forEach(x => { if (xGrp(x.cat) && !xGrp(x.grp)) { const c = x.grp; x.grp = xGrp(x.cat); x.cat = c || ""; if (x.l) x.l.type = x.grp; n++; } })); return n;
+  }
   function xParse(buf) {
     const wb = XLSX.read(buf, { type: "array" }), ws = wb.Sheets["Руководитель"] || wb.Sheets[wb.SheetNames[0]];
     if (!ws || !ws["!ref"]) throw new Error("не нашёл лист «Руководитель»");
@@ -114,7 +117,7 @@ window.WKP_INIT = function (X) {
     try { if (await xHandle.queryPermission({ mode: "read" }) !== "granted") { if (W.xl && !W.xl.need) { W.xl.need = true; if (viewOn()) render(); } return; }
       const f = await xHandle.getFile(); if (!W.xl || f.lastModified !== W.xl.mtime) { await xRead(xHandle); if (W.xl) W.xl.need = false; if (viewOn()) render(); } } catch (e) {}
   }
-  (async () => { try { const hh0 = await idb.get("hist"); if (hh0) W.hist = hh0; const ed0 = await idb.get("edits"); if (ed0 && ed0.a) W.ed = ed0; const d = await idb.get("data"); if (d && d.by) W.xl = { by: d.by, name: d.name, mtime: d.mtime, at: d.at, info: d.info, need: true }; xHandle = await idb.get("handle") || null;
+  (async () => { try { const hh0 = await idb.get("hist"); if (hh0) { W.hist = hh0; if (xFix(W.hist)) idb.set("hist", W.hist); } const ed0 = await idb.get("edits"); if (ed0 && ed0.a) W.ed = ed0; const d = await idb.get("data"); if (d && d.by && xFix(d.by)) idb.set("data", d); if (d && d.by) W.xl = { by: d.by, name: d.name, mtime: d.mtime, at: d.at, info: d.info, need: true }; xHandle = await idb.get("handle") || null;
     if (xHandle) { if (!W.xl) W.xl = { by: {}, name: xHandle.name, mtime: 0, need: true }; if (await xHandle.queryPermission({ mode: "read" }) === "granted") await xPoll(); }
     if (viewOn()) render(); } catch (e) {} })();
   setInterval(() => { if (document.visibilityState === "visible" && viewOn()) xPoll(); }, 30000);
