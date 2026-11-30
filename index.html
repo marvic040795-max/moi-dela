@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 21:23";
+const BUILD = "30.11 21:26";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -3053,6 +3053,17 @@ const jrCSS = `
 .jr-t{min-width:0;overflow-wrap:anywhere}
 .jr-c{font-style:normal;font-size:calc(10.8px*var(--z,1));color:var(--sub);border:1px solid var(--ln);border-radius:9px;padding:1px 6px;margin:0;display:inline-flex;align-items:center;gap:3px;line-height:1.3}
 .jr-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 4px}
+.jrs-box{margin:2px 0 8px}.jrs-qw{position:relative;display:flex;align-items:center}.jrs-q{flex:1;min-width:0;font-size:calc(15px*var(--z,1));padding:11px 38px 11px 14px;border-radius:12px}.jrs-x{position:absolute;right:4px;width:32px;height:32px;opacity:.6}
+.jrs-ch{margin:8px 0 0;align-items:center}.jrs-sp{flex:1}.jrs-rg{margin-top:8px;gap:8px;align-items:center}.jrs-rg .inp{flex:1;min-width:0}
+.jrs-sum{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;padding:10px 14px;margin:8px 0;border:1px solid var(--ln);border-radius:12px;background:var(--solid,transparent);font-size:calc(12.5px*var(--z,1))}.jrs-k b{font-size:calc(17px*var(--z,1))}.jrs-r{color:var(--sub);margin-left:auto}
+.jrs-mb{flex:1 1 100%;display:flex;gap:3px;align-items:flex-end;height:74px;margin-top:6px;overflow-x:auto}.jrs-b{flex:1 0 22px;max-width:44px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border:0;background:none;padding:0;cursor:pointer;color:var(--sub);font-size:calc(9.5px*var(--z,1))}.jrs-b i{display:block;width:70%;background:var(--acc);border-radius:3px 3px 0 0;opacity:.75;min-height:3px}.jrs-b:hover i{opacity:1}
+.jrs-it{padding:10px 12px;margin:0 0 6px;border:1px solid var(--ln);border-radius:12px;cursor:pointer;background:var(--solid,transparent);transition:border-color .15s,box-shadow .15s}.jrs-it:hover,.jrs-it:focus{border-color:var(--acc);outline:0;box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 18%,transparent)}
+.jrs-d{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:calc(11.5px*var(--z,1));color:var(--sub);margin-bottom:3px}.jrs-d b{color:inherit;font-weight:600}.jrs-t{font-size:calc(13.5px*var(--z,1));line-height:1.4;word-break:break-word}.jrs-t mark{background:color-mix(in srgb,var(--acc) 28%,transparent);color:inherit;border-radius:3px;padding:0 1px}.jrs-nt{color:var(--sub)}.jrs-g{margin-top:4px;font-size:calc(11px*var(--z,1));color:var(--sub)}
+.jrs-mo{margin:12px 2px 6px;font-weight:700;text-transform:capitalize;font-size:calc(13px*var(--z,1))}.jrs-note{margin:4px 2px 8px;color:var(--sub);font-size:calc(12px*var(--z,1))}
+.jrs-empty{text-align:center;padding:34px 12px;color:var(--sub)}.jrs-ei{font-size:34px;margin-bottom:6px}.jrs-hint{margin-top:8px;font-size:calc(12px*var(--z,1));line-height:1.45}.jrs-hint code{background:var(--ln);border-radius:4px;padding:0 4px}.jrs-tw{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.jr-it.jrs-flash{animation:jrsfl 2.6s ease-out}@keyframes jrsfl{0%,35%{background:color-mix(in srgb,var(--acc) 26%,transparent)}100%{background:transparent}}
+@media(max-width:760px){.jr-tabs{flex-wrap:nowrap;gap:4px}.jr-tabs .jr-chip{padding:5px 8px;white-space:nowrap;flex:0 1 auto;font-size:calc(11.8px*var(--z,1))}.jrs-q{font-size:16px}.jrs-t{font-size:calc(15px*var(--z,1))}.jrs-d{font-size:calc(12.5px*var(--z,1))}.jrs-sum{font-size:calc(13.5px*var(--z,1))}}
+
 :root{--jd-u:#3aa76d;--jd-n:#9aa0a6;--jd-x:#d9534f}
 .jr-sug{min-height:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 0}.jr-sug:empty{display:none}.jr-sg{font-size:calc(12px*var(--z,1));color:var(--sub)}
 .jr-tgr{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid var(--ln)}.jr-tgr b{flex:0 1 auto}.jr-tgr>span{flex:1;color:var(--sub);font-size:calc(12.5px*var(--z,1))}.jr-tgr.rare{opacity:.62}
@@ -6275,7 +6286,7 @@ function journalMainHTML(vi) {
   const chips = [["r", "Недавние"], ["7", "7 дней"], ["30", "30 дней"], ["all", "Всё"]].map(o => '<button class="jr-chip' + (J.per === o[0] ? " on" : "") + '" data-a="jrper" data-v="' + o[0] + '">' + o[1] + "</button>").join("");
   return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, '<button class="ibtn" data-a="jrmenu" title="Меню журнала" style="font-size:22px;font-weight:700">⋯</button>') + '<div class="mhead mhide"><h1><span style="color:#8764b8;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span>' +
     '<button class="tool" data-a="jrmenu" title="Разметка, итоги, аналитика, история">⋯ Меню</button><button class="tool" data-a="jrxl" title="Выгрузить весь журнал в Excel">' + ic("dl", 16) + '<span class="tl"> Excel</span></button>' + (JX ? '<button class="tool" data-a="jrimp" title="Загрузить записи из файла .json">' + ic("fplus", 16) + '<span class="tl"> Импорт</span></button><input type="file" id="jr-file" accept=".json,application/json" hidden>' : "") + "</div>" +
-    '<div class="msub mhide-m">' + esc(vi.sub) + " · записей: " + all.length + '</div><div class="scroll" id="list">' + (J.menu ? jrMenuHTML() : "") + (J.mk ? jrMarkHTML() : J.sum ? '<div class="jr-chips"><button class="jr-chip" data-a="jrsum">← К дню</button></div>' + jrSummaryHTML() : J.an ? jrAnalyticsHTML() : J.tg ? '<div class="jr-chips"><button class="jr-chip" data-a="jrtags">← К дню</button></div>' + jrTagsHTML() : J.cz && !J.cz.sum ? jrCzHTML() : (J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">📈 Аналитика</button><label class="jr-chip jr-jmp">📅 Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" : jrTabsHTML() + nav) + setup + nudge + add + (J.hist ? "" : jrAutoBar()) + body + "") + "</div>" + wheel + "</div>";
+    '<div class="msub mhide-m">' + esc(vi.sub) + " · записей: " + all.length + '</div><div class="scroll" id="list">' + (J.menu ? jrMenuHTML() : "") + (J.mk ? jrMarkHTML() : J.sum ? '<div class="jr-chips"><button class="jr-chip" data-a="jrsum">← К дню</button></div>' + jrSummaryHTML() : J.an ? jrAnalyticsHTML() : J.tg ? '<div class="jr-chips"><button class="jr-chip" data-a="jrtags">← К дню</button></div>' + jrTagsHTML() : J.cz && !J.cz.sum ? jrCzHTML() : J.sr ? jrTabsHTML() + (JRSM ? JRSM.html() : '<div class="jr-empty">Загружаю поиск…</div>') : (J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">📈 Аналитика</button><label class="jr-chip jr-jmp">📅 Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" : jrTabsHTML() + nav) + setup + nudge + add + (J.hist ? "" : jrAutoBar()) + body + "") + "</div>" + wheel + "</div>";
 }
 function jrWheelHTML() {
   const w = ui.jr.wh, col = (id, n) => '<div class="jr-wcw"><div class="jr-wsq"></div><div class="jr-wc" id="' + id + '"><div class="jr-wp"></div>' + Array.from({ length: WC * n }, (_, i) => "<div>" + pad2(i % n) + "</div>").join("") + '<div class="jr-wp"></div></div></div>';
@@ -6283,7 +6294,8 @@ function jrWheelHTML() {
   return '<div class="jr-wov" data-a="jrwcancel"><div class="jr-wbox" data-a="jrnop"><div class="jr-wt">' + (w.k === "st" || w.k === "est" ? "Начало" : "Конец") + '</div><div class="jr-wl"><span id="jr-wl-h">часы</span><span id="jr-wl-m">минуты</span></div><div class="jr-wr">' + col("jr-wh-h", 24) + '<b>:</b>' + col("jr-wh-m", 60) + '</div><div class="jr-wb"><button class="btn ghost" data-a="jrwnow">Сейчас</button><span style="flex:1"></span><button class="btn ghost" data-a="jrwcancel">Отмена</button><button class="btn" data-a="jrwok">Готово</button></div></div></div>';
 }
 function jrTabsHTML() {   // заметные вкладки: день / итоги недели / итоги месяца (раньше были спрятаны в «⋯»)
-  return '<div class="jr-chips jr-tabs"><button class="jr-chip on">📅 День</button><button class="jr-chip" data-a="jrtab" data-v="w">📊 Неделя</button><button class="jr-chip" data-a="jrtab" data-v="m">🗓 Месяц</button></div>';
+  const sr = !!jrState().sr;
+  return '<div class="jr-chips jr-tabs"><button class="jr-chip' + (sr ? "" : " on") + '"' + (sr ? ' data-a="jrsr0"' : "") + '>📅 День</button><button class="jr-chip" data-a="jrtab" data-v="w">📊 Неделя</button><button class="jr-chip" data-a="jrtab" data-v="m">🗓 Месяц</button><button class="jr-chip' + (sr ? " on" : "") + '" data-a="jrsr">🔎 Поиск</button></div>';
 }
 function jrTagRename(from, to) {   // переименовать тему во всех записях; если новая уже есть — темы сольются
   to = jrCleanTag(to).split(",")[0].trim(); let n = 0;
@@ -6776,7 +6788,7 @@ Object.assign(acts, {
     J.wh = { k, h: +p[0], m: +p[1] }; render();
   },
   jrnop() {},
-  jrtab(a) { const J = jrState(); J.menu = false; J.mk = false; J.an = false; J.hist = false; J.cz = null; J.sum = true; J.ai = null;
+  jrtab(a) { const J = jrState(); J.sr = false; J.menu = false; J.mk = false; J.an = false; J.hist = false; J.cz = null; J.sum = true; J.ai = null;
     if (a.dataset.v === "m") { J.sp = "m"; J.sm = jrMonthShift(todayISO().slice(0, 8) + "01", -1); } else { J.sp = "w"; J.sw = addDays(jrMon(todayISO()), -7); }   // сразу прошлая завершённая неделя/месяц; стрелками можно к текущей
     render(); },
   jrsfv(a) { const J = jrState(); (J.sf || (J.sf = {})).val = a.dataset.v; render(); },
@@ -7591,6 +7603,18 @@ function loadHealth() {
   if (window.HEALTH_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "health.js"; sc.onload = ok; sc.onerror = () => { hlLoading = false; toast("Нет связи: «Здоровье» не загрузилось"); }; document.head.appendChild(sc);
 }
+let JRSM = null, jrsLoading = false;   // «Поиск по журналу» — лениво, отдельный файл jrsearch.js
+function loadJrs() {
+  if (jrsLoading || JRSM) return; jrsLoading = true;
+  const ok = () => { try { JRSM = window.JRS_INIT({ S, esc, render, toast, jrState, jrDay, jrKind, jrMinOf, fmtDurM, hm, minOf, MONS, WDS, MSH, MFULL, todayISO, addDays, parseISO, pad2, acts, isMobile }); } catch (e) { console.error(e); toast("Не удалось открыть поиск"); } jrsLoading = false; render(); };
+  if (window.JRS_INIT) return ok();
+  const sc = document.createElement("script"); sc.src = "jrsearch.js"; sc.onload = ok; sc.onerror = () => { jrsLoading = false; toast("Нет связи: поиск не загрузился"); }; document.head.appendChild(sc);
+}
+Object.assign(acts, {
+  jrsr() { const J = jrState(); J.sr = true; J.menu = false; J.mk = false; J.sum = false; J.an = false; J.tg = false; J.hist = false; J.cz = null; J.edit = null; loadJrs(); render(); setTimeout(() => { const q = $("jrs-q"); if (q) q.focus(); }, 30); },
+  jrsr0() { jrState().sr = false; render(); },
+});
+["jrmk", "jrsum", "jran", "jrtags", "jrhist"].forEach(k => { const f = acts[k]; if (f) acts[k] = function () { jrState().sr = false; return f.apply(this, arguments); }; });
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
