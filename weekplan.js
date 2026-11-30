@@ -7,7 +7,7 @@ window.WKP_INIT = function (X) {
   try { W.pw = Math.max(260, +localStorage.getItem("mytasks_wppw") || 300); } catch (e) {}
   try { W.src = JSON.parse(localStorage.getItem("mytasks_wpsrc") || "[]") || []; } catch (e) {}
   try { W.md = localStorage.getItem("mytasks_wpmd") || "both"; } catch (e) {}
-  const WS = () => (PR.dayStart || 8) * 60, WE = () => (PR.dayEnd || 17) * 60, LUNCH = [780, 840];   // рабочее окно — из настроек «Дня по часам»
+  const WS = () => (PR.dayStart || 8) * 60, WE = () => (PR.dayEnd || 17) * 60, LUNCH = [720, 780];   // рабочее окно — из настроек «Дня по часам»
   const capM = () => (PR.wlim && PR.wdays ? PR.wlim / PR.wdays : 8) * 60;                          // норма часов в день (из «горшочка»)
   let HP = 56, PM = HP / 60, STEP = 15;
   const PAL = ["#2a78d6", "#eb6834", "#199e70", "#9085e9", "#c98500", "#e07a9d", "#3bb0c6", "#8a9a2b", "#b4533c", "#5c6bc0"];
@@ -17,6 +17,13 @@ window.WKP_INIT = function (X) {
   const narrow = () => window.innerWidth < 760;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const snap = m => Math.round(m / STEP) * STEP;
+  /* «магнит»: плашка прилипает краем к краю соседей (и к обеду) в пределах ~10 px, иначе — сетка шага; работает при любой длительности */
+  function magnet(day, id, m, dur, both) {
+    const tol = Math.max(4, Math.round(10 / PM)), edges = [LUNCH[0], LUNCH[1]]; planOf(day).forEach(x => { if (x.t.id !== id) { edges.push(x.s, x.e); } });
+    let best = null, bd = tol + 1;
+    edges.forEach(e => { let d = Math.abs(m - e); if (d < bd) { bd = d; best = e; } if (both) { d = Math.abs(m + dur - e); if (d < bd) { bd = d; best = e - dur; } } });
+    return best === null ? snap(m) : best;
+  }
   const hh = m => { m = Math.round(m); return Math.floor(m / 60) + ":" + pad2(m % 60); };
   const fh = m => { const h = m / 60; return (Math.round(h * 10) / 10).toString().replace(".", ",") + " ч"; };
   const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
@@ -169,7 +176,7 @@ window.WKP_INIT = function (X) {
     + '.wp-b{font:inherit;font-size:calc(13px*var(--z,1));padding:6px 12px;border:1px solid var(--ln);border-radius:16px;background:var(--card);color:var(--tx);cursor:pointer}.wp-b:hover{border-color:var(--acc)}'
     + '.wp-kpi{display:flex;gap:16px;flex-wrap:wrap;color:var(--sub);font-size:calc(13px*var(--z,1));margin:0 0 8px}.wp-kpi b{color:var(--tx)}'
     + '.wp-grid{background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden}.wp-head,.wp-body{display:flex}.wp-head{border-bottom:1px solid var(--ln)}'
-    + '.wp-gut{width:38px;flex:none;position:relative}.wp-gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-6px)}'
+    + '.wp-ln{position:absolute;left:0;right:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(128,128,128,.10) 0 6px,transparent 6px 12px);border-top:1px dashed var(--ln);border-bottom:1px dashed var(--ln)}.wp-ln span{position:absolute;right:4px;top:1px;font-size:10px;color:var(--sub);opacity:.7}.wp-gut{width:38px;flex:none;position:relative}.wp-gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-6px)}'
     + '.wp-h{flex:1;min-width:0;padding:7px 8px;border-left:1px solid var(--ln);font-size:calc(13px*var(--z,1))}.wp-h.today b{color:var(--acc)}.wp-h em{display:block;font-style:normal;color:var(--sub);font-size:calc(11.5px*var(--z,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.wp-col{flex:1;min-width:0;position:relative;border-left:1px solid var(--ln);cursor:cell;background-image:linear-gradient(var(--ln) 1px,transparent 1px);background-size:100% var(--hp)}.wp-col.today{background-color:rgba(0,120,212,.04)}'
     + '.wp-pa{position:absolute;left:0;right:30%;top:0;bottom:0}.wp-fl{position:absolute;right:0;width:28%;top:0;bottom:0;border-left:1px dashed var(--ln)}'
@@ -246,7 +253,7 @@ window.WKP_INIT = function (X) {
     if (!W.mon) W.mon = startMon();
     const dayV = W.v === "day"; HP = dayV ? W.z : 56; PM = HP / 60; STEP = dayV && W.z >= 112 ? 5 : 15;   // в «Дне» крупный масштаб и шаг 5 мин — для коротких отвлечений
     const ds = days(), today = todayISO(), nar = narrow(), cd = curDay(), show = nar || dayV ? [cd] : ds;
-    const P = {}, F = {}; let pm = 0, fm = 0, lo = Math.min(8, WS() / 60), hi = Math.max(17, WE() / 60);
+    const P = {}, F = {}; let pm = 0, fm = 0, lo = Math.min(8, WS() / 60), hi = Math.max(21, WE() / 60);
     ds.forEach(d => { P[d] = planOf(d); F[d] = factOf(d); P[d].forEach(x => { lo = Math.min(lo, Math.floor(x.s / 60)); hi = Math.max(hi, Math.ceil(x.e / 60)); pm += x.d; }); F[d].forEach(x => { lo = Math.min(lo, Math.floor(x.s / 60)); hi = Math.max(hi, Math.ceil(x.e / 60)); fm += x.d; }); });
     W.lo = lo; W.hi = clamp(hi, lo + 4, 24); const H = (W.hi - lo) * HP, d0 = parseISO(ds[0]), d4 = parseISO(ds[4]);
     const gm = { "Обязательные": [0, 0], "Резервные": [0, 0], "": [0, 0] }; ds.forEach(d => { P[d].forEach(x => { const m = catMain(x.t); gm[m && gm[m.grp] ? m.grp : ""][0] += x.d; }); F[d].forEach(x => { if (x.grp && gm[x.grp]) gm[x.grp][1] += x.d; }); });
@@ -266,7 +273,7 @@ window.WKP_INIT = function (X) {
     show.forEach(d => {
       const pl = P[d], ln = lanes(pl.map(x => ({ t: x.t, s: x.s, e: x.e })));
       const showF = d <= today && W.md !== "plan", showP = W.md !== "fact";
-      h += '<div class="wp-col' + (d === today ? " today" : "") + '" data-d="' + d + '"><div class="wp-pa' + (showF && showP ? "" : " nf") + (showP ? "" : " hid") + '">';
+      h += '<div class="wp-col' + (d === today ? " today" : "") + '" data-d="' + d + '">' + (LUNCH[0] >= lo * 60 && LUNCH[1] <= W.hi * 60 ? '<div class="wp-ln" style="top:' + (LUNCH[0] - lo * 60) * PM + 'px;height:' + (LUNCH[1] - LUNCH[0]) * PM + 'px"><span>обед</span></div>' : "") + '<div class="wp-pa' + (showF && showP ? "" : " nf") + (showP ? "" : " hid") + '">';
       (showP ? pl : []).forEach(x => {
         const t = x.t, l = ln.get(t.id) || { l: 0, n: 1 }, w = 100 / l.n, top = (x.s - lo * 60) * PM, ht = Math.max(16, x.d * PM - 2);
         const fa = F[d].filter(f => f.l.task_id === t.id).reduce((s, f) => s + f.d, 0);
@@ -377,9 +384,9 @@ window.WKP_INIT = function (X) {
     if (!g.moved) { if (Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 4) return; g.moved = true; }
     if (g.mode === "rsz") { const a = document.querySelector(".wp-pal"); W.pw = clamp(g.w + g.sx - ev.clientX, 260, Math.round(window.innerWidth * 0.7)); if (a) a.style.width = W.pw + "px"; return; }
     if (g.mode === "pal") { const gh = document.getElementById("wp-ghost"); if (gh) { gh.hidden = false; gh.textContent = (S.tasks[g.id] || {}).title || ""; gh.style.left = ev.clientX + 14 + "px"; gh.style.top = ev.clientY + 10 + "px"; } return; }
-    if (g.mode === "mv") { const c = colAt(ev.clientX) || g.col, lo = W.lo * 60, hi = W.hi * 60; g.nd = c.dataset.d; g.nm = clamp(snap(minAt(c, ev.clientY) - g.off), lo, Math.max(lo, hi - g.dur));
+    if (g.mode === "mv") { const c = colAt(ev.clientX) || g.col, lo = W.lo * 60, hi = W.hi * 60; g.nd = c.dataset.d; g.nm = clamp(magnet(c.dataset.d, g.id, minAt(c, ev.clientY) - g.off, g.dur, true), lo, Math.max(lo, hi - g.dur));
       const pa = c.querySelector(".wp-pa"); if (g.el.parentNode !== pa) pa.appendChild(g.el); g.el.style.top = (g.nm - lo) * PM + "px"; g.el.style.left = "0"; g.el.style.width = "calc(100% - 3px)"; }
-    else if (g.mode === "rz") { g.ndur = clamp(snap(minAt(g.col, ev.clientY) - g.s), STEP, W.hi * 60 - g.s); g.el.style.height = Math.max(16, g.ndur * PM - 2) + "px"; }
+    else if (g.mode === "rz") { g.ndur = clamp(magnet(g.day, g.id, minAt(g.col, ev.clientY), 0, false) - g.s, 5, W.hi * 60 - g.s); g.el.style.height = Math.max(16, g.ndur * PM - 2) + "px"; }
   });
   window.addEventListener("pointerup", ev => {
     const g = W.drag; if (!g) return; W.drag = null;
