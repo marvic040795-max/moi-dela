@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 11:23";
+const BUILD = "30.11 09:27";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1996,7 +1996,7 @@ function mapPick(taskId) {
   };
   const doSearch = async () => {
     const q = document.getElementById("mp-q").value.trim(); if (!q) return say("Впиши адрес и нажми «Найти»"); if (!map) return say("Карта ещё грузится…");
-    say("Ищу…"); let g = await geo(q); if (!g && !/новосиб/i.test(q)) g = await geo(q + ", Новосибирск");
+    say("Ищу…"); let g = await geo(q); if (!g && !/алматы|almaty/i.test(q)) g = await geo(q + ", Алматы");
     if (!g) return say("Не нашёл «" + q + "». Попробуй иначе (улица, дом, город) или тапни по карте");
     map.setView([g[0], g[1]], 17); put(g[0], g[1]); const n = document.getElementById("mp-n"); if (!n.value) n.value = q.slice(0, 40);
   };
