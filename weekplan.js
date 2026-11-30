@@ -200,6 +200,7 @@ window.WKP_INIT = function (X) {
   function pFocus() { const c = W.pfc; if (!c) return; W.pfc = null; const go = () => { const e = document.querySelector('.wp-pi[data-id="' + c.id + '"] .wp-rin[data-f="' + c.f + '"]'); if (e && document.activeElement !== e) { e.focus(); e.select(); } }; go(); setTimeout(go, 30); }
   function edHTML() {
     if (W.shw) return shHTML();
+    if (W.wgs) return wgSetHTML();
     const t = W.ed && S.tasks[W.ed]; if (!t || !t.plan_start) return "";
     const s = minOf(t.plan_start), d = t.est_minutes || 30, e = Math.min(s + d, 1440);
     return '<div class="wp-ed"><div class="wp-edt"><b title="' + esc(t.title || "") + '">' + esc(tName(t)) + '</b><button type="button" data-a="wped0" aria-label="Закрыть карточку">✕</button></div>'
@@ -239,7 +240,7 @@ window.WKP_INIT = function (X) {
     const nowM = new Date().getHours() * 60 + new Date().getMinutes(), kf = kCoef(), kk = kf.k || 1;
     let late = 0, pastN = 0, pastK = 0; ds.forEach(d => { if (d <= today) P[d].forEach(x => { pastN++; if (x.t.done) pastK++; else if (d < today) late++; }); });
     let h = css + '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, "") + '<div class="scroll" id="list"><div class="wp"><div class="wp-main">';
-    h += '<div class="wp-bar"><button class="wp-b" data-a="wpprev">‹</button><div class="lbl">' + dl + '</div><button class="wp-b" data-a="wpnext">›</button><button class="wp-b" data-a="wptoday">Сегодня</button><span class="sp"></span>' + viewBar() + '</div><div class="wp-bar">' + modeBar() + '<button class="wp-b" data-a="wpshare" title="Ссылка на план для стороннего наблюдателя (по паролю, только просмотр)">🔗 Ссылка</button><button class="wp-b" data-a="wpprint" title="Печать / сохранить в PDF то, что на экране (неделя или день, выбранный режим «план / факт»)">🖨 PDF</button>' + xlBar() + '<button class="wp-b" data-a="wpmove" style="' + (late ? "" : "visibility:hidden") + '" ' + (late ? "" : 'tabindex="-1" aria-hidden="true"') + ' title="Разложить несделанное из прошедших дней по свободным окнам с сегодняшнего дня">↪ Перенести несделанное (' + late + ")</button>" + "</div>";
+    h += '<div class="wp-bar"><button class="wp-b" data-a="wpprev">‹</button><div class="lbl">' + dl + '</div><button class="wp-b" data-a="wpnext">›</button><button class="wp-b" data-a="wptoday">Сегодня</button><span class="sp"></span>' + viewBar() + '</div><div class="wp-bar">' + modeBar() + '<button class="wp-b" data-a="wpshare" title="Ссылка на план для стороннего наблюдателя (по паролю, только просмотр)">🔗 Ссылка</button><button class="wp-b" data-a="wpprint" title="Печать / сохранить в PDF то, что на экране (неделя или день, выбранный режим «план / факт»)">🖨 PDF</button><button class="wp-b" data-a="wgset" title="Плавающее окошко «Сейчас по плану» и напоминания о слотах">🪟 Виджет</button>' + xlBar() + '<button class="wp-b" data-a="wpmove" style="' + (late ? "" : "visibility:hidden") + '" ' + (late ? "" : 'tabindex="-1" aria-hidden="true"') + ' title="Разложить несделанное из прошедших дней по свободным окнам с сегодняшнего дня">↪ Перенести несделанное (' + late + ")</button>" + "</div>";
     h += '<div class="wp-kpi"><span>В плане <b>' + fh(pm) + '</b></span><span>' + (W.xl && W.xl.mtime ? 'Факт из ' + esc(W.xl.name || "Excel") + (W.xl.at ? " (" + hh(new Date(W.xl.at).getHours() * 60 + new Date(W.xl.at).getMinutes()) + ")" : "") : 'Факт по журналу') + ' <b>' + fh(fm) + '</b></span><span>Задач в плане <b>' + ds.reduce((n, d) => n + P[d].length, 0) + "</b></span>" + (pastN ? "<span>Выполнено из прошедшего <b>" + pastK + " из " + pastN + "</b></span>" : "") + (kf.k ? '<span>Твои оценки <b title="Медиана «факт / оценка» по ' + kf.n + ' закрытым задачам, у которых есть записи журнала. Нагрузка дня ниже считается с этой поправкой, длительность плиток не меняется">×' + fk(kf.k) + "</b></span>" : "") + "</div>";
     if (nar || dayV) h += '<div class="wp-tabs">' + ds.map((d, i) => '<button class="wp-b' + (d === cd ? " on" : "") + '" data-a="wpday" data-d="' + d + '">' + DS[i] + " " + parseISO(d).getDate() + "</button>").join("") + "</div>";
     h += '<div class="wp-grid"><div class="wp-head"><div class="wp-gut"></div>';
@@ -285,7 +286,7 @@ window.WKP_INIT = function (X) {
     wpprev() { if (W.v === "day") return acts.dstep(-1); go(addDays(W.mon, -7)); }, wpnext() { if (W.v === "day") return acts.dstep(1); go(addDays(W.mon, 7)); }, wptoday() { W.day = null; go(startMon()); },
     wpview(a) { W.v = a.dataset.k; try { localStorage.setItem("mytasks_wpv", W.v); } catch (e) {} render(); },
     wpzoom(a) { const z = [56, 84, 112, 160, 224, 300], i = Math.max(0, z.findIndex(x => x >= W.z)); W.z = z[clamp(i + +a.dataset.k, 0, z.length - 1)]; try { localStorage.setItem("mytasks_wpz", W.z); } catch (e) {} render(); },
-    wpprint() { printPlan(); }, wpshare() { W.shw = !W.shw; edRefresh(); },
+    wpprint() { printPlan(); }, wpshare() { W.shw = !W.shw; if (W.shw) W.wgs = false; edRefresh(); }, wgset() { W.wgs = !W.wgs; if (W.wgs) W.shw = false; edRefresh(); }, wgopen() { wgOpen(); }, wgtest() { wgNotify("Проверка", "Так будут выглядеть напоминания", "wg-t"); },
     wpshmk() { shMake(); }, wpshpush() { const pw = (document.getElementById("sh-pw") || {}).value; if (pw) shMake(); else shPush(false); },
     wpshcp() { const u = shUrl(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast("Ссылка скопирована"), () => { const e = document.getElementById("sh-url"); if (e) { e.select(); document.execCommand("copy"); toast("Ссылка скопирована"); } }); },
     wpshoff() { shOff(); },
@@ -402,6 +403,7 @@ window.WKP_INIT = function (X) {
   document.addEventListener("change", ev => {
     if (!viewOn()) return; const el = ev.target, c = el.classList; if (!c) return;
     if (el.id === "sh-names" || el.id === "sh-mode") { if (SH.token) { SH[el.id === "sh-names" ? "names" : "mode"] = el.value; shSave(); shPush(false); } return; }
+    if (el.id && el.id.indexOf("wg-") === 0) { wgRead(); return; }
     if (el.id === "wp-t0") { const v = el.value.trim(); W.t0 = v ? pTime(v) : null; if (v && W.t0 == null) toast("Не понял время — например 9:30 или 930"); render(); return; }
     if (c.contains("wp-rin")) { rinCommit(el); return; }
     if (c.contains("wp-tf")) { const nx = { s: "e", e: "d", d: "s" }; if (W.ef == null) W.ef = el.dataset.f; edCommit(el.dataset.f, el.value); }
@@ -424,5 +426,91 @@ window.WKP_INIT = function (X) {
     if (!viewOn() || ev.target.id !== "wp-q") return; W.q = ev.target.value;
     const pl = document.querySelector(".wp-pl"); if (pl) pl.innerHTML = plRows(panelItems());   // только список, без полной перерисовки приложения
   });
+  /* ===== Виджет «Сейчас по плану»: плавающее окошко (Document Picture-in-Picture) + напоминания о слотах ===== */
+  const WG = Object.assign({ on: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free" }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
+  const wgSave = () => { try { localStorage.setItem("mytasks_wpwg", JSON.stringify(WG)); } catch (e) {} };
+  let WGW = null, WGH = "";
+  const wgOpened = () => !!(WGW && !WGW.closed);
+  const wgNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+  function wgState() {
+    const td = todayISO(), n = wgNow(); let cur = null, nxt = null;
+    for (const id in S.tasks) { const t = S.tasks[id]; if (t.done || !t.plan_start || dayOf(t.plan_start) !== td) continue;
+      const s = minOf(t.plan_start), e = Math.min(s + (t.est_minutes || 30), 1440);
+      if (s <= n && n < e) { if (!cur || s > cur.s) cur = { t, s, e }; } else if (s > n) { if (!nxt || s < nxt.s) nxt = { t, s, e }; } }
+    return { cur, nxt, n };
+  }
+  const wgDur = m => { m = Math.max(0, Math.ceil(m)); return m >= 60 ? Math.floor(m / 60) + " ч" + (m % 60 ? " " + m % 60 + " мин" : "") : m + " мин"; };
+  function wgBody(st) {
+    const c = st.cur, x = st.nxt, nxl = x ? '<div class="nx">Дальше: <b>' + hh(x.s) + "</b> " + esc(tName(x.t)) + "</div>" : '<div class="nx">Дальше задач на сегодня нет</div>';
+    if (c) { const tot = c.e - c.s, pc = Math.min(100, Math.max(0, Math.round((st.n - c.s) / tot * 100))), col = colorOf(c.t);
+      return '<div class="lb" style="color:' + col + '">СЕЙЧАС</div><div class="ti" title="' + esc(c.t.title || "") + '">' + esc(tName(c.t)) + '</div><div class="tm">' + hh(c.s) + "–" + hh(c.e) + " · осталось <b>" + wgDur(c.e - st.n) + '</b></div><div class="bar"><i style="width:' + pc + "%;background:" + col + '"></i></div>' + nxl
+        + '<div class="bt"><button data-g="done">✓ Готово</button><button data-g="plus">+15 мин</button></div>'; }
+    if (WG.idle === "next" && x) return '<div class="lb">ДАЛЬШЕ</div><div class="ti">' + esc(tName(x.t)) + '</div><div class="tm">в <b>' + hh(x.s) + "</b> · через " + wgDur(x.s - st.n) + " · " + wgDur(x.e - x.s) + "</div>";
+    if (WG.idle === "none") return '<div class="lb">СЕЙЧАС</div><div class="ti">—</div>';
+    return '<div class="lb">СВОБОДНО</div><div class="ti">' + (x ? "до " + hh(x.s) + " (" + wgDur(x.s - st.n) + ")" : "на сегодня задач в плане больше нет") + "</div>" + (x ? nxl : "");
+  }
+  function wgDraw() {
+    if (!wgOpened()) { WGW = null; return; }
+    const root = WGW.document.getElementById("wg"); if (!root) return; const h = wgBody(wgState());
+    if (h !== WGH) { WGH = h; root.innerHTML = h; }
+  }
+  async function wgOpen() {
+    if (wgOpened()) { try { WGW.close(); } catch (e) {} WGW = null; edRefresh(); return; }
+    try { WGW = window.documentPictureInPicture ? await window.documentPictureInPicture.requestWindow({ width: 330, height: 200 }) : window.open("", "wpwg", "popup,width=330,height=200"); }
+    catch (e) { toast("Не удалось открыть окошко: " + (e && e.message || e)); return; }
+    if (!WGW) { toast("Браузер не открыл окно — разреши для сайта всплывающие окна"); return; }
+    const d = WGW.document, cs = getComputedStyle(document.getElementById("app") || document.documentElement), v = (n, f) => cs.getPropertyValue(n).trim() || f;
+    d.title = "Сейчас по плану";
+    d.head.innerHTML = '<meta charset="utf-8"><style>:root{--bg:' + v("--card", v("--bg", "#fff")) + ";--tx:" + v("--tx", "#1d1d1f") + ";--sub:" + v("--sub", "#777") + ";--ln:" + v("--ln", "#ddd") + ";--acc:" + v("--acc", "#2a78d6") + "}"
+      + "html,body{margin:0;height:100%}body{background:var(--bg);color:var(--tx);font:14px/1.35 system-ui,Segoe UI,Roboto,sans-serif}#wg{padding:12px 14px;box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:3px}"
+      + ".lb{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--sub)}.ti{font-size:19px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.tm{color:var(--sub)}.tm b{color:var(--tx)}"
+      + ".bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden;margin:4px 0}.bar i{display:block;height:100%}.nx{font-size:12.5px;color:var(--sub);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.nx b{color:var(--tx)}"
+      + ".bt{display:flex;gap:8px;margin-top:auto;padding-top:6px}.bt button{flex:1;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);cursor:pointer}.bt button:first-child{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}</style>";
+    d.body.innerHTML = '<div id="wg"></div>'; WGH = "";
+    d.getElementById("wg").addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; const c = wgState().cur; if (!c) return;
+      if (b.dataset.g === "done") toggleDone(c.t.id); else upd(c.t.id, { est_minutes: Math.min(960, (c.t.est_minutes || 30) + 15) });
+      WGH = ""; render(); wgDraw(); });
+    WGW.addEventListener("pagehide", () => { WGW = null; WGH = ""; edRefresh(); });
+    wgDraw(); edRefresh();
+  }
+  let AC = null;
+  function wgBeep() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.25); } catch (e) {} }
+  function wgNotify(title, body, tag) {
+    let shown = false;
+    try { if ("Notification" in window && Notification.permission === "granted") { shown = true; const o = { body, tag, renotify: true };
+      (navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null)).then(r => r ? r.showNotification(title, o) : new Notification(title, o)).catch(() => { try { new Notification(title, o); } catch (e) {} }); } } catch (e) {}
+    if (!shown) toast(title + " — " + body, { ms: 8000 });
+    if (WG.snd) wgBeep();
+    if (WG.spk) try { const u = new SpeechSynthesisUtterance(title + ". " + body); u.lang = "ru-RU"; speechSynthesis.speak(u); } catch (e) {}
+  }
+  const wgSent = (() => { try { const o = JSON.parse(localStorage.getItem("mytasks_wpwg_sent") || "{}"); if (o.d === todayISO() && o.k) return o; } catch (e) {} return { d: todayISO(), k: {} }; })();
+  function wgOnce(key) { if (wgSent.d !== todayISO()) { wgSent.d = todayISO(); wgSent.k = {}; } if (wgSent.k[key]) return false; wgSent.k[key] = 1; try { localStorage.setItem("mytasks_wpwg_sent", JSON.stringify(wgSent)); } catch (e) {} return true; }
+  function wgTick() {
+    wgDraw(); if (!WG.on) return;
+    const st = wgState(), n = st.n, c = st.cur, x = st.nxt;
+    if (c) { const k = c.t.id + "@" + c.t.plan_start;
+      if (WG.ns && n - c.s < 5 && wgOnce("s" + k)) wgNotify("Сейчас: " + tName(c.t), hh(c.s) + "–" + hh(c.e) + " · " + wgDur(c.e - c.s), "wg-s");
+      if (WG.ne && c.e - n <= WG.ne && c.e - c.s > WG.ne && wgOnce("e" + k)) wgNotify("Пора заканчивать: " + tName(c.t), "Осталось " + wgDur(c.e - n) + " (до " + hh(c.e) + ")", "wg-e"); }
+    if (WG.pre && x && x.s - n <= WG.pre && wgOnce("p" + x.t.id + "@" + x.t.plan_start)) wgNotify("Через " + wgDur(Math.max(1, x.s - n)) + ": " + tName(x.t), hh(x.s) + "–" + hh(x.e), "wg-p");
+  }
+  setInterval(wgTick, 10000); setTimeout(wgTick, 3000);
+  function wgSetHTML() {
+    const ck = (id, v, t) => '<label class="wp-lb" style="flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--tx)"><input type="checkbox" id="' + id + '"' + (v ? " checked" : "") + "> " + t + "</label>";
+    const sel = (id, v, o, t) => '<label class="wp-lb">' + t + '<select id="' + id + '">' + o.map(x => '<option value="' + x[0] + '"' + (String(x[0]) === String(v) ? " selected" : "") + ">" + x[1] + "</option>").join("") + "</select></label>";
+    const mins = a => [[0, "выкл"]].concat(a.map(m => [m, m + " мин"]));
+    return '<div class="wp-ed"><div class="wp-edt"><b>🪟 Виджет «Сейчас по плану»</b><button type="button" data-a="wgset" aria-label="Закрыть">✕</button></div>'
+      + '<div class="wp-edb" style="margin:0 0 8px"><button type="button" class="wp-b on" data-a="wgopen">' + (wgOpened() ? "Закрыть окошко" : "🪟 Открыть окошко") + '</button><button type="button" class="wp-b" data-a="wgtest">Проверить уведомление</button></div>'
+      + ck("wg-on", WG.on, "Напоминания о слотах (пока открыт «Мои дела»)") + ck("wg-ns", WG.ns, "В начале слота: «Сейчас: …»")
+      + sel("wg-pre", WG.pre, mins([3, 5, 10, 15]), "За сколько предупреждать о следующей задаче") + sel("wg-ne", WG.ne, mins([3, 5, 10, 15]), "«Пора заканчивать» — за сколько до конца слота")
+      + ck("wg-snd", WG.snd, "Звуковой сигнал") + ck("wg-spk", WG.spk, "Говорить голосом")
+      + sel("wg-idle", WG.idle, [["free", "«Свободно до …»"], ["next", "Ближайшая следующая задача"], ["none", "Ничего"]], "Когда сейчас слота нет, окошко показывает")
+      + '<div class="wp-hint">Окошко всегда поверх остальных (Chrome / Edge, окно сайта должно быть открыто, можно свёрнутым). Если браузер скрыт долго, напоминание может прийти с задержкой до минуты. Слот берётся из «Плана недели»: сегодняшние невыполненные задачи с началом и длительностью.</div></div>';
+  }
+  function wgRead() {
+    const g = id => document.getElementById(id); if (!g("wg-on")) return; const was = WG.on;
+    WG.on = g("wg-on").checked; WG.ns = g("wg-ns").checked; WG.pre = +g("wg-pre").value; WG.ne = +g("wg-ne").value; WG.snd = g("wg-snd").checked; WG.spk = g("wg-spk").checked; WG.idle = g("wg-idle").value; wgSave();
+    if (WG.on && !was) { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(p => { if (p !== "granted") toast("Без разрешения браузера напоминания будут только внутри приложения"); }); else toast("Напоминания включены"); }
+    WGH = ""; wgDraw();
+  }
   return { html };
 };

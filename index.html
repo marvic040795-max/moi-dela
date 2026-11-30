@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 09:45";
+const BUILD = "30.11 09:52";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -7559,6 +7559,7 @@ function loadWkplan() {
 const KNM = window.KNOW_INIT ? window.KNOW_INIT({ S, ic, esc, $, render, toast, mtopHTML, uid, nowISO, acts, sb: () => sb, view: () => view }) : null;
 const NTM = window.NOTES_INIT ? window.NOTES_INIT({ S, ic, esc, $, render, toast, addTask, micToggle, micOK, mtopHTML, uid, nowISO, todayISO, addDays, parseISO, pad2, WDS, goView, acts, zipStore, utf8, mdOk, rec: () => !!VR, sb: () => sb, view: () => view, sel: id => { selId = id; } }) : null;
 init();
+try { if ((JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}).on) setTimeout(loadWkplan, 2500); } catch (e) {}   // напоминания «Сейчас по плану» работают и вне раздела «План недели»
 
 })();
 </script>
