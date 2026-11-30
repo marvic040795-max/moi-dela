@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 09:26";
+const BUILD = "30.11 09:27";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -7552,7 +7552,7 @@ function loadHealth() {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js"; sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }

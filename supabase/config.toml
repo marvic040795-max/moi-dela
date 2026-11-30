@@ -14,3 +14,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.team-notify]
 verify_jwt = false
+[functions.plan-share]
+verify_jwt = false

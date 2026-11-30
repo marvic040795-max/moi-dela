@@ -1,8 +1,8 @@
 /* «План недели» — сетка Пн–Пт: плитки = задачи с plan_start/est_minutes (те же поля, что у «Дня по часам»), рядом полоска факта из журнала.
    Грузится лениво (как «Здоровье»). Отдельного хранилища нет: сдвиг плитки меняет саму задачу. Черновик v1. */
 window.WKP_INIT = function (X) {
-  const { S, PR, ic, esc, mtopHTML, upd, addTask, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast, render, sortForList, ARCH } = X;
-  const W = { mon: null, day: null, sel: null, inl: null, drag: null, q: "", pf: "wk", lo: 8, hi: 18, md: "both", v: "wk", z: 112, xl: null, src: [], t0: null, ed: null, ef: null, ord: {}, pw: 300, pfc: null };
+  const { S, PR, ic, esc, mtopHTML, upd, addTask, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast, render, sortForList, ARCH, sb } = X;
+  const W = { mon: null, day: null, sel: null, inl: null, drag: null, q: "", pf: "wk", lo: 8, hi: 18, md: "both", v: "wk", z: 112, xl: null, src: [], t0: null, shw: false, ed: null, ef: null, ord: {}, pw: 300, pfc: null };
   try { W.v = localStorage.getItem("mytasks_wpv") === "day" ? "day" : "wk"; W.z = Math.max(56, Math.min(300, +localStorage.getItem("mytasks_wpz") || 112)); } catch (e) {}
   try { W.pw = Math.max(260, +localStorage.getItem("mytasks_wppw") || 300); } catch (e) {}
   try { W.src = JSON.parse(localStorage.getItem("mytasks_wpsrc") || "[]") || []; } catch (e) {}
@@ -70,6 +70,45 @@ window.WKP_INIT = function (X) {
     if (xHandle) { if (!W.xl) W.xl = { by: {}, name: xHandle.name, mtime: 0, need: true }; if (await xHandle.queryPermission({ mode: "read" }) === "granted") await xPoll(); }
     if (viewOn()) render(); } catch (e) {} })();
   setInterval(() => { if (document.visibilityState === "visible" && viewOn()) xPoll(); }, 30000);
+
+
+  /* --- ссылка для стороннего наблюдателя: снимок плана/факта в таблице plan_shares (миграция v32), читает функция plan-share по паролю --- */
+  let SH = {}; try { SH = JSON.parse(localStorage.getItem("mytasks_wpshare") || "{}") || {}; } catch (e) {}
+  const shSave = () => { try { localStorage.setItem("mytasks_wpshare", JSON.stringify(SH)); } catch (e) {} };
+  const b64u = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  async function shHash(pass, salt) { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]); const b = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100000 }, k, 256); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+  function snapshot() {
+    const mon = startMon(), ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), hide = SH.names === "hide";
+    return { cur: todayISO(), mode: SH.mode || "both", factAt: W.xl && W.xl.at && W.xl.mtime ? hh(new Date(W.xl.at).getHours() * 60 + new Date(W.xl.at).getMinutes()) : "", days: ds.map((d, i) => { const pl = planOf(d), ln = lanes(pl.map(x => ({ t: x.t, s: x.s, e: x.e })));
+      return { d, label: DS[i] + " " + parseISO(d).getDate() + " " + MON[parseISO(d).getMonth()], plan: pl.map(x => { const l = ln.get(x.t.id) || { l: 0, n: 1 }; return { t: hide ? "Занято" : tName(x.t), s: x.s, e: x.e, done: !!x.t.done, c: x.t.list_id || "", l: l.l, n: l.n }; }),
+        fact: factOf(d).map(x => ({ t: hide ? (x.l.type || "Работа") : (x.l.title || ""), s: x.s, e: x.e })) }; }) };
+  }
+  let shBusy = 0;
+  async function shPush(quiet) {
+    if (!SH.token || Date.now() - shBusy < 15000 && quiet) return; shBusy = Date.now();
+    try { const r = await sb().from("plan_shares").update({ snapshot: snapshot(), updated_at: new Date().toISOString(), names: SH.names || "short", mode: SH.mode || "both" }).eq("token", SH.token); if (r.error) throw r.error; SH.at = Date.now(); shSave(); if (!quiet) toast("Снимок отправлен"); const e = document.querySelector(".wp-shat"); if (e) e.textContent = "отправлен " + hh(new Date().getHours() * 60 + new Date().getMinutes()); }
+    catch (e) { if (!quiet) toast("Не отправилось: " + (e.message || e) + (/relation|plan_shares/.test(String(e.message || e)) ? " — выполни migration_v32.sql" : "")); }
+  }
+  async function shMake() {
+    const pw = (document.getElementById("sh-pw") || {}).value || ""; if (pw.length < 4) { toast("Пароль — хотя бы 4 символа"); return; }
+    const names = (document.getElementById("sh-names") || {}).value || "short", mode = (document.getElementById("sh-mode") || {}).value || "both", salt = b64u(12), token = SH.token || b64u(24);
+    try { const row = { token, salt, pass_hash: await shHash(pw, salt), names, mode, snapshot: null, revoked: false, updated_at: new Date().toISOString() };
+      const r = SH.token ? await sb().from("plan_shares").update({ salt, pass_hash: row.pass_hash, names, mode, revoked: false }).eq("token", token) : await sb().from("plan_shares").insert(row); if (r.error) throw r.error;
+      SH = { token, names, mode }; shSave(); await shPush(false); edRefresh(); toast("Ссылка готова — скопируй и отправь вместе с паролем"); }
+    catch (e) { toast("Не получилось: " + (e.message || e) + (/relation|plan_shares/.test(String(e.message || e)) ? " — выполни migration_v32.sql в Supabase" : "")); }
+  }
+  async function shOff() { if (!SH.token || !confirm("Отозвать ссылку? Наблюдатель сразу потеряет доступ.")) return; try { await sb().from("plan_shares").delete().eq("token", SH.token); } catch (e) {} SH = {}; shSave(); edRefresh(); toast("Ссылка отозвана"); }
+  const shUrl = () => location.origin + "/share.html#" + SH.token;
+  function shHTML() {
+    const sel = (id, v, o) => '<select id="' + id + '">' + o.map(x => '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + ">" + x[1] + "</option>").join("") + "</select>";
+    const nm = sel("sh-names", SH.names || "short", [["short", "Короткие названия задач"], ["hide", "Скрыть названия («Занято»)"]]), md = sel("sh-mode", SH.mode || W.md, [["both", "План и факт"], ["plan", "Только план"], ["fact", "Только факт"]]);
+    return '<div class="wp-ed"><div class="wp-edt"><b>🔗 Ссылка для наблюдателя</b><button type="button" data-a="wpshare" aria-label="Закрыть">✕</button></div>'
+      + (SH.token ? '<label class="wp-lb">Ссылка<input id="sh-url" readonly value="' + esc(shUrl()) + '" style="width:100%"></label><label class="wp-lb">Что видно' + md + '</label><label class="wp-lb">Названия' + nm + '</label><label class="wp-lb">Новый пароль (если нужно сменить)<input id="sh-pw" type="text" autocomplete="off" placeholder="оставь пустым — пароль прежний"></label>'
+        + '<div class="wp-edb"><button type="button" class="wp-b" data-a="wpshcp">Копировать</button><button type="button" class="wp-b" data-a="wpshpush">Отправить снимок</button><button type="button" class="wp-b" data-a="wpshoff">Отозвать</button></div><div class="wp-hint wp-shat">' + (SH.at ? "отправлен " + hh(new Date(SH.at).getHours() * 60 + new Date(SH.at).getMinutes()) : "") + '</div>'
+        : '<label class="wp-lb">Пароль для наблюдателя (придумай сам)<input id="sh-pw" type="text" autocomplete="off"></label><label class="wp-lb">Что видно' + md + '</label><label class="wp-lb">Названия' + nm + '</label><div class="wp-edb"><button type="button" class="wp-b on" data-a="wpshmk">Создать ссылку</button></div>')
+      + '<div class="wp-hint">Только просмотр, текущая неделя. План обновляется, пока приложение открыто (раз в минуту). Факт из Excel — пока твой компьютер включён и вкладка открыта.</div></div>';
+  }
+  setInterval(() => { if (SH.token && document.visibilityState === "visible" && viewOn()) shPush(true); }, 60000);
 
   /* --- данные недели --- */
   function planOf(day) { const r = []; for (const id in S.tasks) { const t = S.tasks[id]; if (t.plan_start && dayOf(t.plan_start) === day) { const s = minOf(t.plan_start), d = t.est_minutes || 30; r.push({ t, s, e: Math.min(s + d, 1440), d }); } } return r.sort((a, b) => a.s - b.s); }
@@ -159,6 +198,7 @@ window.WKP_INIT = function (X) {
   }
   function pFocus() { const c = W.pfc; if (!c) return; W.pfc = null; setTimeout(() => { const e = document.querySelector('.wp-pi[data-id="' + c.id + '"] .wp-rin[data-f="' + c.f + '"]'); if (e) { e.focus(); e.select(); } }, 30); }
   function edHTML() {
+    if (W.shw) return shHTML();
     const t = W.ed && S.tasks[W.ed]; if (!t || !t.plan_start) return "";
     const s = minOf(t.plan_start), d = t.est_minutes || 30, e = Math.min(s + d, 1440);
     return '<div class="wp-ed"><div class="wp-edt"><b title="' + esc(t.title || "") + '">' + esc(tName(t)) + '</b><button type="button" data-a="wped0" aria-label="Закрыть карточку">✕</button></div>'
@@ -198,7 +238,7 @@ window.WKP_INIT = function (X) {
     const nowM = new Date().getHours() * 60 + new Date().getMinutes(), kf = kCoef(), kk = kf.k || 1;
     let late = 0, pastN = 0, pastK = 0; ds.forEach(d => { if (d <= today) P[d].forEach(x => { pastN++; if (x.t.done) pastK++; else if (d < today) late++; }); });
     let h = css + '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, "") + '<div class="scroll" id="list"><div class="wp"><div class="wp-main">';
-    h += '<div class="wp-bar"><button class="wp-b" data-a="wpprev">‹</button><div class="lbl">' + dl + '</div><button class="wp-b" data-a="wpnext">›</button><button class="wp-b" data-a="wptoday">Сегодня</button><span class="sp"></span>' + viewBar() + modeBar() + xlBar() + '<span class="sp"></span><button class="wp-b" data-a="wpprint" title="Печать / сохранить в PDF то, что на экране (неделя или день, выбранный режим «план / факт»)">🖨 PDF</button><button class="wp-b" data-a="wpmove" style="' + (late ? "" : "visibility:hidden") + '" ' + (late ? "" : 'tabindex="-1" aria-hidden="true"') + ' title="Разложить несделанное из прошедших дней по свободным окнам с сегодняшнего дня">↪ Перенести несделанное (' + late + ")</button>" + "</div>";
+    h += '<div class="wp-bar"><button class="wp-b" data-a="wpprev">‹</button><div class="lbl">' + dl + '</div><button class="wp-b" data-a="wpnext">›</button><button class="wp-b" data-a="wptoday">Сегодня</button><span class="sp"></span>' + viewBar() + modeBar() + xlBar() + '<span class="sp"></span><button class="wp-b" data-a="wpshare" title="Ссылка на план для стороннего наблюдателя (по паролю, только просмотр)">🔗 Ссылка</button><button class="wp-b" data-a="wpprint" title="Печать / сохранить в PDF то, что на экране (неделя или день, выбранный режим «план / факт»)">🖨 PDF</button><button class="wp-b" data-a="wpmove" style="' + (late ? "" : "visibility:hidden") + '" ' + (late ? "" : 'tabindex="-1" aria-hidden="true"') + ' title="Разложить несделанное из прошедших дней по свободным окнам с сегодняшнего дня">↪ Перенести несделанное (' + late + ")</button>" + "</div>";
     h += '<div class="wp-kpi"><span>В плане <b>' + fh(pm) + '</b></span><span>' + (W.xl && W.xl.mtime ? 'Факт из ' + esc(W.xl.name || "Excel") + (W.xl.at ? " (" + hh(new Date(W.xl.at).getHours() * 60 + new Date(W.xl.at).getMinutes()) + ")" : "") : 'Факт по журналу') + ' <b>' + fh(fm) + '</b></span><span>Задач в плане <b>' + ds.reduce((n, d) => n + P[d].length, 0) + "</b></span>" + (pastN ? "<span>Выполнено из прошедшего <b>" + pastK + " из " + pastN + "</b></span>" : "") + (kf.k ? '<span>Твои оценки <b title="Медиана «факт / оценка» по ' + kf.n + ' закрытым задачам, у которых есть записи журнала. Нагрузка дня ниже считается с этой поправкой, длительность плиток не меняется">×' + fk(kf.k) + "</b></span>" : "") + "</div>";
     if (nar || dayV) h += '<div class="wp-tabs">' + ds.map((d, i) => '<button class="wp-b' + (d === cd ? " on" : "") + '" data-a="wpday" data-d="' + d + '">' + DS[i] + " " + parseISO(d).getDate() + "</button>").join("") + "</div>";
     h += '<div class="wp-grid"><div class="wp-head"><div class="wp-gut"></div>';
@@ -244,7 +284,10 @@ window.WKP_INIT = function (X) {
     wpprev() { if (W.v === "day") return acts.dstep(-1); go(addDays(W.mon, -7)); }, wpnext() { if (W.v === "day") return acts.dstep(1); go(addDays(W.mon, 7)); }, wptoday() { W.day = null; go(startMon()); },
     wpview(a) { W.v = a.dataset.k; try { localStorage.setItem("mytasks_wpv", W.v); } catch (e) {} render(); },
     wpzoom(a) { const z = [56, 84, 112, 160, 224, 300], i = Math.max(0, z.findIndex(x => x >= W.z)); W.z = z[clamp(i + +a.dataset.k, 0, z.length - 1)]; try { localStorage.setItem("mytasks_wpz", W.z); } catch (e) {} render(); },
-    wpprint() { printPlan(); },
+    wpprint() { printPlan(); }, wpshare() { W.shw = !W.shw; edRefresh(); },
+    wpshmk() { shMake(); }, wpshpush() { const pw = (document.getElementById("sh-pw") || {}).value; if (pw) shMake(); else shPush(false); },
+    wpshcp() { const u = shUrl(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast("Ссылка скопирована"), () => { const e = document.getElementById("sh-url"); if (e) { e.select(); document.execCommand("copy"); toast("Ссылка скопирована"); } }); },
+    wpshoff() { shOff(); },
     wpwide() { W.pw = W.pw < 500 ? Math.round(Math.min(window.innerWidth * 0.4, 560)) : 300; try { localStorage.setItem("mytasks_wppw", W.pw); } catch (e) {} render(); },
     wpday(a) { W.day = a.dataset.d; render(); },
     wpdone(a, e) { if (e && e.stopPropagation) e.stopPropagation(); toggleDone(a.dataset.id); render(); },
@@ -326,7 +369,7 @@ window.WKP_INIT = function (X) {
     const gh = document.getElementById("wp-ghost"); if (gh) gh.hidden = true;
     if (g.mode === "rsz") { try { localStorage.setItem("mytasks_wppw", W.pw); } catch (e) {} const z = document.getElementById("wp-rsz"); if (z) z.classList.remove("on"); return; }
     if (g.mode === "pal") { if (!g.moved) { quick(g.id); return; } const c = colAt(ev.clientX); const r = document.querySelector(".wp-body"); if (c && r) { const rb = r.getBoundingClientRect(); if (ev.clientY >= rb.top && ev.clientY <= rb.bottom) { const dur = (S.tasks[g.id] || {}).est_minutes || 60; place(g.id, c.dataset.d, clamp(snap(minAt(c, ev.clientY) - dur / 2), W.lo * 60, Math.max(W.lo * 60, W.hi * 60 - dur)), dur); } } return; }
-    if (g.mode === "mv" && !g.moved) { W.ed = g.id; edRefresh(); return; }
+    if (g.mode === "mv" && !g.moved) { W.ed = g.id; W.shw = false; edRefresh(); return; }
     if (g.mode === "mv") { if (g.moved && (g.nd !== g.day || g.nm !== g.s)) { upd(g.id, { plan_start: isoAt(g.nd, g.nm) }); W.day = g.nd; render(); } else if (g.moved) render(); return; }
     if (g.mode === "rz") { if (g.moved && g.ndur !== g.dur) { upd(g.id, { est_minutes: g.ndur }); render(); } else if (g.moved) render(); return; }
     if (g.mode === "new") { W.inl = { d: g.d, m: g.m }; render(); }
@@ -353,6 +396,7 @@ window.WKP_INIT = function (X) {
   document.addEventListener("focusout", ev => { if (viewOn() && ev.target.classList && ev.target.classList.contains("wp-in")) setTimeout(() => { if (W.inl && document.activeElement !== document.querySelector(".wp-in")) inlCommit(); }, 0); });
   document.addEventListener("change", ev => {
     if (!viewOn()) return; const el = ev.target, c = el.classList; if (!c) return;
+    if (el.id === "sh-names" || el.id === "sh-mode") { if (SH.token) { SH[el.id === "sh-names" ? "names" : "mode"] = el.value; shSave(); shPush(false); } return; }
     if (el.id === "wp-t0") { const v = el.value.trim(); W.t0 = v ? pTime(v) : null; if (v && W.t0 == null) toast("Не понял время — например 9:30 или 930"); render(); return; }
     if (c.contains("wp-rin")) { const row = el.closest(".wp-pi"), id = row && row.dataset.id, t = S.tasks[id]; if (!t) return;
       if (el.dataset.f === "d") { const m = pDur(el.value); if (!m) { toast("Не понял длительность — 90, 1:30 или 1,5"); render(); return; } upd(id, { est_minutes: clamp(m, 1, 960) }); }

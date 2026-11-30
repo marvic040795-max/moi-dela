@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>План недели</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1f2430;--sub:#6b7280;--ln:#e3e6ec;--acc:#2564cf}
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:0 0 4px}.sub{color:var(--sub);font-size:13px}
+.lock{max-width:340px;margin:12vh auto;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:20px}
+.lock input{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--ln);border-radius:9px;margin:10px 0}
+button{font:inherit;padding:8px 14px;border:none;border-radius:9px;background:var(--acc);color:#fff;cursor:pointer}
+.err{color:#c0392b;font-size:13px;min-height:18px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.bar .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:9px;overflow:hidden}.seg button{background:var(--card);color:var(--tx);border-radius:0;padding:5px 12px}.seg button.on{background:var(--acc);color:#fff}
+.grid{display:flex;background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+.gut{width:44px;flex:none;position:relative;border-right:1px solid var(--ln)}.gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-50%)}
+.col{flex:1;min-width:0;border-left:1px solid var(--ln);position:relative}.col:first-of-type{border-left:none}
+.ch{padding:6px 8px;border-bottom:1px solid var(--ln);font-weight:600;font-size:13px}.ch small{font-weight:400;color:var(--sub);display:block}
+.body{position:relative;background-image:linear-gradient(var(--ln) 1px,transparent 1px);background-size:100% var(--hp)}
+.t{position:absolute;border-radius:6px;padding:2px 5px;font-size:12px;line-height:1.25;overflow:hidden;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 18%,#fff)}
+.t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}.t span{color:var(--sub);font-size:11px}.t.dn{opacity:.55}.t.dn b{text-decoration:line-through}
+.f{position:absolute;border-radius:4px;background:#9aa1ad55;border:1px solid #9aa1ad;font-size:11px;padding:0 3px;overflow:hidden}
+.now{position:absolute;left:0;right:0;border-top:2px solid #e5484d;z-index:2}
+.pa{position:absolute;left:0;right:0;top:0;bottom:0}.pa.both{right:34%}.fl{position:absolute;right:0;top:0;bottom:0;width:34%;border-left:1px dashed var(--ln)}.fl.full{left:0;width:auto;border-left:none}
+@media(max-width:700px){.gut{width:34px}.t{font-size:11px}}
+</style></head><body>
+<div id="app"></div>
+<script>
+var API="https://rjiuialimbrnbriqafjl.supabase.co/functions/v1/plan-share",T=location.hash.replace(/^#/,""),HP=56,PM=HP/60,view="wk",D=null,timer=null,PAL=["#2a78d6","#eb6834","#199e70","#9085e9","#c98500","#e07a9d","#3bb0c6","#8a9a2b","#b4533c","#5c6bc0"];
+var $=function(i){return document.getElementById(i)},esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var hh=function(m){m=Math.round(m);return Math.floor(m/60)+":"+("0"+m%60).slice(-2)};
+function lock(msg){$("app").innerHTML='<div class="lock"><h1>План недели</h1><div class="sub">Введите пароль, который вам сообщили</div><input id="pw" type="password" autocomplete="current-password" autofocus><div class="err" id="er">'+esc(msg||"")+'</div><button id="go">Открыть</button></div>';
+  $("go").onclick=function(){try{sessionStorage.setItem("pp"+T,$("pw").value)}catch(e){}load()};$("pw").onkeydown=function(e){if(e.key==="Enter")$("go").click()}}
+function load(){var p="";try{p=sessionStorage.getItem("pp"+T)||""}catch(e){}if(!T||!p)return lock();
+  fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t:T,p:p})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){
+    if(x.s!==200){try{sessionStorage.removeItem("pp"+T)}catch(e){}clearInterval(timer);return lock(x.s===403?"Неверный пароль или ссылка отозвана":"Ошибка, попробуйте позже")}
+    D=x.j;draw();clearInterval(timer);timer=setInterval(load,45000)}).catch(function(){var e=$("er");if(e)e.textContent="Нет связи"})}
+function colorOf(k){var h=0,s=String(k||"");for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return PAL[h%PAL.length]}
+function draw(){var S=D.snapshot||{days:[]},md=S.mode||D.mode||"both",days=S.days||[];if(view==="day"&&!S.cur){}
+  var show=view==="day"?days.filter(function(d){return d.d===(S.cur||days[0].d)}):days;if(!show.length)show=days;
+  var lo=8,hi=17;days.forEach(function(d){(d.plan||[]).concat(d.fact||[]).forEach(function(x){lo=Math.min(lo,Math.floor(x.s/60));hi=Math.max(hi,Math.ceil(x.e/60))})});hi=Math.max(hi,lo+4);
+  HP=view==="day"?112:56;PM=HP/60;var H=(hi-lo)*HP,now=new Date(),nm=now.getHours()*60+now.getMinutes(),td=now.getFullYear()+"-"+("0"+(now.getMonth()+1)).slice(-2)+"-"+("0"+now.getDate()).slice(-2);
+  var upd=D.updated_at?new Date(D.updated_at):null,h='<div class="wrap"><div class="bar"><div><h1>План недели'+(S.title?': '+esc(S.title):'')+'</h1><div class="sub">Обновлено '+(upd?upd.toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}):"—")+(S.factAt?'; факт на '+esc(S.factAt):'')+'</div></div><span class="sp"></span><span class="seg"><button class="'+(view==="wk"?"on":"")+'" data-v="wk">Неделя</button><button class="'+(view==="day"?"on":"")+'" data-v="day">День</button></span></div>';
+  h+='<div class="grid"><div class="gut"><div class="ch">&nbsp;<small>&nbsp;</small></div><div style="position:relative;height:'+H+'px">';for(var k=lo;k<=hi;k++)h+='<i style="top:'+(k-lo)*HP+'px">'+k+':00</i>';h+='</div></div>';
+  show.forEach(function(d){var dn=d.d===td;h+='<div class="col"><div class="ch">'+esc(d.label)+'<small>'+(dn?"сегодня":"&nbsp;")+'</small></div><div class="body" style="height:'+H+'px;--hp:'+HP+'px">';
+    var sp=md==="both"&&d.d<=td;h+='<div class="pa'+(md==="both"?" both":"")+'" style="'+(md==="fact"?"display:none":"")+(md==="both"&&d.d>td?";right:0":"")+'">';
+    if(md!=="fact")(d.plan||[]).forEach(function(x){var ht=Math.max(16,(x.e-x.s)*PM-2);h+='<div class="t'+(x.done?" dn":"")+'" style="top:'+(x.s-lo*60)*PM+'px;height:'+ht+'px;left:'+(x.l||0)*(100/(x.n||1))+'%;width:calc('+100/(x.n||1)+'% - 3px);--c:'+colorOf(x.c)+'"><b>'+esc(x.t||"")+'</b>'+(ht>28?'<span>'+hh(x.s)+'–'+hh(x.e)+'</span>':'')+'</div>'});
+    h+='</div>';
+    if(md!=="plan"&&d.d<=td){h+='<div class="fl'+(md==="fact"?" full":"")+'">';(d.fact||[]).forEach(function(x){h+='<div class="f" style="top:'+(x.s-lo*60)*PM+'px;height:'+Math.max(3,(x.e-x.s)*PM-1)+'px" title="'+esc(hh(x.s)+'–'+hh(x.e)+' '+(x.t||""))+'">'+((x.e-x.s)*PM>13?esc(x.t||""):"")+'</div>'});h+='</div>'}
+    if(dn&&nm>=lo*60&&nm<=hi*60)h+='<div class="now" style="top:'+(nm-lo*60)*PM+'px"></div>';h+='</div></div>'});
+  h+='</div><div class="sub" style="margin-top:8px">Страница обновляется сама. Только просмотр.</div></div>';$("app").innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-v]"),function(b){b.onclick=function(){view=b.getAttribute("data-v");draw()}})}
+load();
+</script></body></html>
