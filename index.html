@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "30.11 10:58";
+const BUILD = "30.11 11:03";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2230,10 +2230,17 @@ function catPill(name) {
 }
 document.addEventListener("focusin", e => { const el = e.target; if (el && el.id === "d-catd" && !el.dataset.cleared) { el.dataset.old = el.value; el.dataset.cleared = "1"; if (el.value) el.placeholder = el.value + " — выбери или набери"; el.value = ""; } });   // поле пустое при фокусе: иначе список подсказок фильтруется по старому тексту
 document.addEventListener("focusout", e => { const el = e.target; if (el && el.id === "d-catd") { delete el.dataset.cleared; if (!el.value && el.dataset.old) el.value = el.dataset.old; } });
-function catqHTML(p, it, idA) {   // быстрый выбор категории: шаг 1 — тип, шаг 2 — список (для одной задачи и для выделенных)
-  const multi = !p.id, cd = catDict(), gs = Object.keys(cd).filter(g => g !== "Обед");
+function catqRows(multi, it, idA, left) {   // строки «Обязательные ›», «Резервные ›»: список категорий открывается при наведении (на телефоне — по нажатию)
+  const cd = catDict(), gs = Object.keys(cd).filter(g => g !== "Обед");
   const item = (label, v) => multi ? '<div class="pi" data-a="mact" data-k="catset" data-v="' + esc(v) + '">' + label + "</div>" : it("cat_set", label, idA + ' data-v="' + esc(v) + '"');
-  if (!p.g || !cd[p.g]) return '<div class="ptitle">Категория работы' + (multi ? " · задач: " + mIds().length : "") + "</div>" + gs.map(g => '<div class="pi" data-a="catg" data-g="' + esc(g) + '">' + esc(g) + '<span class="r">' + cd[g].length + " ›</span></div>").join("") + '<div class="psep"></div>' + item("Без категории", "");
+  const none = item("Без категории", "");
+  if (isMobile()) return gs.map(g => '<div class="pi" data-a="catg" data-g="' + esc(g) + '">' + ic("tag", 16) + " " + esc(g) + '<span class="r">' + cd[g].length + " ›</span></div>").join("") + none;
+  return gs.map(g => '<div class="pi cqg" data-a="catg" data-g="' + esc(g) + '">' + ic("tag", 16) + " " + esc(g) + '<span class="r">›</span><div class="cqs' + (left ? " cql" : "") + '">' + cd[g].map(c => item(esc(c), c)).join("") + "</div></div>").join("") + none;
+}
+function catqHTML(p, it, idA) {   // меню «Категория работы» (план недели, телефон): шаг 1 — типы, шаг 2 — список
+  const multi = !p.id, cd = catDict();
+  const item = (label, v) => multi ? '<div class="pi" data-a="mact" data-k="catset" data-v="' + esc(v) + '">' + label + "</div>" : it("cat_set", label, idA + ' data-v="' + esc(v) + '"');
+  if (!p.g || !cd[p.g]) return '<div class="ptitle">Категория работы' + (multi ? " · задач: " + mIds().length : "") + "</div>" + catqRows(multi, it, idA, (p.x || 0) > innerWidth - 600);
   return '<div class="ptitle"><span data-a="catg" data-g="" style="cursor:pointer;padding:0 6px 0 0">‹</span>' + esc(p.g) + "</div>" + '<div class="lpick">' + cd[p.g].map(c => item(esc(c), c)).join("") + "</div>";
 }
 function catMenu(id, x, y) { ui.pop = { type: "catq", id, g: null, x, y }; render(); }
@@ -2499,10 +2506,10 @@ function multiBarHTML() {
 function multiPopHTML(type, mi) {
   const d1 = parseISO(today), d2 = parseISO(addDays(today, 1)), d3 = parseISO(nextMonday()), n = mIds().length;
   const item = (k, label, extra, cls, r) => mi(k, label, extra, cls, r);
-  if (type === "mctx") return (isMobile() ? '<div class="pi" data-a="mact" data-k="all">Выбрать все</div>' : "") + '<div class="ptitle">Выбрано задач: ' + n + "</div>" +
+  if (type === "mctx") return (isMobile() ? '<div class="pi" data-a="mact" data-k="all">Выбрать все</div>' : "") + '<div class="ptitle">Выбрано задач: ' + n + "</div>" + catqRows(true, null, "", ((ui.pop || {}).x || 0) > innerWidth - 600) + '<div class="psep"></div>' +
     item("today", "Сегодня", "", "", WDS[d1.getDay()]) + item("tom", "Завтра", "", "", WDS[d2.getDay()]) + item("week", "Следующая неделя", "", "", WDS[d3.getDay()] + ", " + d3.getDate() + " " + MONG[d3.getMonth()].slice(0, 3)) +
     '<div class="pi" data-a="mpop" data-t="mshift">Сдвинуть на N дней / выбрать дату…</div>' + item("clear", "Убрать срок") + '<div class="psep"></div>' +
-    (PR.myday ? item("myday", "В «Мой день» / убрать") : "") + item("star", "Важно: поставить / снять") + '<div class="pi" data-a="mpick">Переместить в список…</div>' + '<div class="pi" data-a="catg" data-g="">Категория работы…</div>' + '<div class="pi" data-a="mpicksub">↳ Сделать подзадачами…</div>' +
+    (PR.myday ? item("myday", "В «Мой день» / убрать") : "") + item("star", "Важно: поставить / снять") + '<div class="pi" data-a="mpick">Переместить в список…</div>' + '' + '<div class="pi" data-a="mpicksub">↳ Сделать подзадачами…</div>' +
     item("copy", "Копировать") + item("done", "Отметить выполненными") + '<div class="psep"></div>' + item("del", "Удалить", "", "danger");
   if (type === "mtolist") return '<div class="ptitle">Переместить в список (' + n + ")</div>" + listRows(l => item("tolist", (l.icon ? esc(l.icon) + " " : "") + esc(l.name), 'data-v="' + l.id + '"'));
   const q = (n2, u, lab) => '<button type="button" class="dq" data-a="mact" data-k="shiftq" data-n="' + n2 + '" data-u="' + u + '">' + lab + "</button>";
@@ -4030,6 +4037,7 @@ div.rte{white-space:pre-wrap;word-break:break-word;overflow-y:auto;outline:0;cur
 .dfoot .sp{flex:1;text-align:center}
 .pop{position:fixed;z-index:60;background:var(--solid);color:var(--tx);border:1px solid var(--ln);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.28);min-width:230px;max-width:min(330px,94vw);max-height:72vh;overflow:auto;padding:6px 0}
 .pi{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;font-size:calc(14px*var(--z,1))}
+.pop:has(.cqg){overflow:visible}.cqg{position:relative}.cqs{display:none;position:absolute;left:100%;top:-6px;min-width:270px;max-width:360px;background:var(--solid);border:1px solid var(--ln);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:6px 0;z-index:70;cursor:default;color:var(--tx)}.cqs.cql{left:auto;right:100%}.cqg:hover>.cqs{display:block}.cqs .pi{white-space:normal}.cqg .r{margin-left:auto}
 .pi:hover{background:var(--hov)} .pi .r{margin-left:auto;color:var(--sub);font-size:calc(12px*var(--z,1));padding-left:12px}
 .pi.danger{color:#d13438} .pi.cur{font-weight:600;color:var(--acc)}
 .psep{height:1px;background:var(--ln);margin:4px 0}
@@ -4622,7 +4630,7 @@ function popHTML() {
       break;
     }
     case "gmenu": h = it("g_up", "Переместить выше", 'data-g="' + esc(p.g) + '"') + it("g_down", "Переместить ниже", 'data-g="' + esc(p.g) + '"') + it("g_rename", "Переименовать группу", 'data-g="' + esc(p.g) + '"') + it("g_ungroup", "Расформировать группу", 'data-g="' + esc(p.g) + '"', "danger"); break;
-    case "ctx": if (t && t.parent_id) { h = it("ttog", t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить подзадачу", idA, "danger"); break; } h = (PR.myday ? it("ctx_myday", t && inMyDay(t) ? "Убрать из «Мой день»" : "Добавить в «Мой день»", idA) : "") + it("ctx_sub", "Добавить подзадачу", idA) + (t && !t.done ? it("ctx_ord", ORK[p.id] ? "Убрать из очереди" : "В очередь", idA) : "") + it("star", t && t.starred ? "Снять отметку «Важно»" : "Отметить как важное", idA) + '<div class="psep"></div>' + dueQuick("due") + (t && t.due ? it("due", "Удалить срок", idA + ' data-v="clear"') : "") + '<div class="psep"></div>' + it("ctx_tolist", "Переместить в список…", idA) + ((t && (wkLists().has(t.list_id) || catMain(t))) ? it("ctx_cat", "Категория работы…", idA) : "") + "" + it("ttog", t && t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить задачу", idA, "danger"); break;
+    case "ctx": if (t && t.parent_id) { h = it("ttog", t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить подзадачу", idA, "danger"); break; } h = ((t && (wkLists().has(t.list_id) || catMain(t))) ? catqRows(false, it, idA, p.x > innerWidth - 600) + '<div class="psep"></div>' : "") + (PR.myday ? it("ctx_myday", t && inMyDay(t) ? "Убрать из «Мой день»" : "Добавить в «Мой день»", idA) : "") + it("ctx_sub", "Добавить подзадачу", idA) + (t && !t.done ? it("ctx_ord", ORK[p.id] ? "Убрать из очереди" : "В очередь", idA) : "") + it("star", t && t.starred ? "Снять отметку «Важно»" : "Отметить как важное", idA) + '<div class="psep"></div>' + dueQuick("due") + (t && t.due ? it("due", "Удалить срок", idA + ' data-v="clear"') : "") + '<div class="psep"></div>' + it("ctx_tolist", "Переместить в список…", idA) + "" + "" + it("ttog", t && t.done ? "Вернуть в работу" : "Отметить выполненной", idA) + it("ctx_del", "Удалить задачу", idA, "danger"); break;
     case "tolist": h = '<div class="ptitle">Переместить в список</div>' + listRows(l => it("tolist", (l.icon ? esc(l.icon) + " " : "") + esc(l.name), idA + ' data-v="' + l.id + '"', t && t.list_id === l.id ? "cur" : ""), t && t.list_id); break;
     case "cats": {
       const cnt = {}; Object.values(S.tasks).forEach(x => String(x.category || "").split(",").forEach(c => { c = c.trim().toLowerCase(); if (c) cnt[c] = (cnt[c] || 0) + 1; }));
