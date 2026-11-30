@@ -446,7 +446,7 @@ window.WKP_INIT = function (X) {
     const pl = document.querySelector(".wp-pl"); if (pl) pl.innerHTML = plRows(panelItems());   // только список, без полной перерисовки приложения
   });
   /* ===== Виджет «Сейчас по плану»: плавающее окошко (Document Picture-in-Picture) + напоминания о слотах ===== */
-  const WG = Object.assign({ on: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free", ask: 15 }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
+  const WG = Object.assign({ on: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free", ask: 15, cm: false }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
   const wgSave = () => { try { localStorage.setItem("mytasks_wpwg", JSON.stringify(WG)); } catch (e) {} };
   let WGW = null, WGH = "";
   const wgOpened = () => !!(WGW && !WGW.closed);
@@ -480,7 +480,7 @@ window.WKP_INIT = function (X) {
   function wgTimer() {
     const m = wgMarkMs(); if (!m) return '<div class="tk"><span>⏱ отсчёт не идёт</span><button data-g="start">▶ Начать отсчёт</button></div>';
     const el = (Date.now() - m) / 60000, late = WG.ask && el >= WG.ask;
-    return '<div class="tk' + (late ? " late" : "") + '"><span>⏱ <b>' + wgDur(Math.floor(el) || 0) + "</b> с " + wgHM(m) + (late ? " · пора записать" : "") + '</span><button data-g="mark">● Засечка</button></div>';
+    return '<div class="tk' + (late ? " late" : "") + '"><span>⏱ <b>' + wgDur(Math.floor(el) || 0) + "</b> с " + wgHM(m) + (late ? " · пора записать" : "") + '</span><button data-g="mark">● Засечка</button><button data-g="cm" title="Компактный вид">⤡</button></div>';
   }
   function wgRecent() { const r = [], seen = {}; Object.values(S.time_log).filter(l => l.wcat && l.end_at).sort((a, b) => (b.end_at > a.end_at ? 1 : -1)).forEach(l => { if (!seen[l.wcat] && r.length < 4) { seen[l.wcat] = 1; r.push(l.wcat); } }); return r; }
   function wgFormHTML() {
@@ -494,24 +494,28 @@ window.WKP_INIT = function (X) {
   }
   function wgResolve(v) { v = String(v || "").trim(); if (!v) return null; const q = v.toLowerCase(), all = [], cd = catDict(); Object.keys(cd).forEach(k => { if (k !== "Обед") cd[k].forEach(c => all.push(c)); });
     const hit = all.filter(c => c.toLowerCase() === q), m = hit.length ? hit : all.filter(c => c.toLowerCase().startsWith(q)), m2 = m.length ? m : all.filter(c => c.toLowerCase().indexOf(q) >= 0); return m2.length === 1 ? m2[0] : (m2.length ? m2 : null); }
+  const wgH = () => (WG.cm ? 84 : 300);
+  function wgCompact(st) { const c = st.cur, x = st.nxt, m = wgMarkMs(), el = m ? Math.floor((Date.now() - m) / 60000) : 0, late = m && WG.ask && el >= WG.ask;
+    const nm = c ? tName(c.t) : (x ? "Дальше: " + tName(x.t) : "Свободно"), col = c ? colorOf(c.t) : "var(--sub)", rem = c ? "осталось " + wgDur(c.e - st.n) : (x ? "в " + hh(x.s) : "");
+    return '<div class="cp"><div class="r1"><i style="background:' + col + '"></i><b title="' + esc(nm) + '">' + esc(nm) + '</b><button data-g="cm" title="Развернуть">⤢</button></div><div class="r2' + (late ? " late" : "") + '"><span>' + esc(rem) + (m ? (rem ? " · " : "") + "⏱ " + wgDur(el) : "") + '</span>' + (m ? '<button data-g="mark">● Засечка</button>' : '<button data-g="start">▶ Отсчёт</button>') + "</div></div>"; }
   function wgResize(h) { try { if (WGW.resizeTo) WGW.resizeTo(340, h); } catch (e) {} }
   function wgForm(open) { if (!wgOpened()) return; const root = WGW.document.getElementById("wg"); if (!root) return;
-    if (open) { const m = wgMarkMs(); if (!m) return; WGF = { start: m, end: Date.now(), cat: "", d: "", tid: null }; wgResize(380); } else { WGF = null; wgResize(300); }
+    if (open) { const m = wgMarkMs(); if (!m) return; WGF = { start: m, end: Date.now(), cat: "", d: "", tid: null }; wgResize(380); } else { WGF = null; wgResize(wgH()); }
     WGH = ""; if (WGF) { root.innerHTML = wgFormHTML(); const e = WGW.document.getElementById("wf-c"); if (e) e.focus(); } else wgDraw(); }
   function wgSaveForm() { const d = WGW.document, f = WGF; if (!f) return; const er = d.getElementById("wf-er"), cv = d.getElementById("wf-c").value, dv = d.getElementById("wf-d").value.trim(), r = wgResolve(cv);
     if (!r || Array.isArray(r)) { if (er) er.textContent = r ? "Уточни: " + r.slice(0, 3).join(", ") : "Выбери категорию из справочника"; d.getElementById("wf-c").focus(); return; }
     if (f.end - f.start < 30000) { if (er) er.textContent = "Слишком короткий отрезок"; return; }
     addLog({ title: dv, note: "", start_at: new Date(f.start).toISOString(), end_at: new Date(f.end).toISOString(), wcat: r, task_id: f.tid || null });
-    wgMarkSet(f.end); WGF = null; WGH = ""; wgResize(300); toast("Записано: " + r + " · " + wgDur((f.end - f.start) / 60000)); render(); wgDraw(); }
+    wgMarkSet(f.end); WGF = null; WGH = ""; wgResize(wgH()); toast("Записано: " + r + " · " + wgDur((f.end - f.start) / 60000)); render(); wgDraw(); }
   function wgDraw() {
     if (WGF) return;
     if (!wgOpened()) { WGW = null; return; }
-    const root = WGW.document.getElementById("wg"); if (!root) return; const h = wgBody(wgState()) + wgTimer();
+    const root = WGW.document.getElementById("wg"); if (!root) return; const st0 = wgState(), h = WG.cm ? wgCompact(st0) : wgBody(st0) + wgTimer();
     if (h !== WGH) { WGH = h; root.innerHTML = h; }
   }
   async function wgOpen() {
     if (wgOpened()) { try { WGW.close(); } catch (e) {} WGW = null; edRefresh(); return; }
-    try { WGW = window.documentPictureInPicture ? await window.documentPictureInPicture.requestWindow({ width: 340, height: 300 }) : window.open("", "wpwg", "popup,width=340,height=300"); }
+    try { WGW = window.documentPictureInPicture ? await window.documentPictureInPicture.requestWindow({ width: 340, height: wgH() }) : window.open("", "wpwg", "popup,width=340,height=" + wgH() + ""); }
     catch (e) { toast("Не удалось открыть окошко: " + (e && e.message || e)); return; }
     if (!WGW) { toast("Браузер не открыл окно — разреши для сайта всплывающие окна"); return; }
     const d = WGW.document, cs = getComputedStyle(document.getElementById("app") || document.documentElement), v = (n, f) => cs.getPropertyValue(n).trim() || f;
@@ -519,11 +523,11 @@ window.WKP_INIT = function (X) {
     d.head.innerHTML = '<meta charset="utf-8"><style>:root{--bg:' + v("--card", v("--bg", "#fff")) + ";--tx:" + v("--tx", "#1d1d1f") + ";--sub:" + v("--sub", "#777") + ";--ln:" + v("--ln", "#ddd") + ";--acc:" + v("--acc", "#2a78d6") + "}"
       + "html,body{margin:0;height:100%}body{background:var(--bg);color:var(--tx);font:14px/1.35 system-ui,Segoe UI,Roboto,sans-serif}#wg{padding:12px 14px;box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:3px}"
       + ".lb{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--sub)}.ti{font-size:19px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.tm{color:var(--sub)}.tm b{color:var(--tx)}"
-      + ".dt{font-size:13px;line-height:1.35;margin:3px 0;overflow:auto;max-height:84px;white-space:pre-wrap}.bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden;margin:4px 0}.bar i{display:block;height:100%}.ct{font-size:13px;color:var(--sub)}.ct b{color:var(--tx)}.ak{font:11.5px/1.3 ui-monospace,Consolas,monospace;color:var(--sub);background:color-mix(in srgb,var(--ln) 40%,transparent);border-radius:6px;padding:3px 6px;margin:2px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}.tk{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid var(--ln);font-size:12.5px;color:var(--sub)}.tk b{color:var(--tx)}.tk.late{color:#c98500}.tk button{font:inherit;font-size:12.5px;padding:4px 10px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);cursor:pointer;white-space:nowrap}.tk.late button{background:#c98500;border-color:#c98500;color:#fff}input#wf-c,input#wf-d{font:inherit;font-size:13px;padding:6px 8px;margin-top:5px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);width:100%;box-sizing:border-box}.rc,.pl{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--sub);align-items:center}.rc button,.pl button{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--ln);border-radius:12px;background:transparent;color:var(--tx);cursor:pointer}.er{color:#d9534f;font-size:12px;min-height:14px;margin-top:3px}.nx{font-size:12.5px;color:var(--sub);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.nx b{color:var(--tx)}"
+      + ".cp{display:flex;flex-direction:column;gap:6px;justify-content:center;height:100%}.cp .r1,.cp .r2{display:flex;align-items:center;gap:8px;min-width:0}.cp .r1 i{width:10px;height:10px;border-radius:50%;flex:none}.cp .r1 b{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cp .r2{justify-content:space-between;font-size:12.5px;color:var(--sub)}.cp .r2.late{color:#c98500}.cp button{font:inherit;font-size:12.5px;padding:3px 9px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);cursor:pointer;white-space:nowrap}.dt{font-size:13px;line-height:1.35;margin:3px 0;overflow:auto;max-height:84px;white-space:pre-wrap}.bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden;margin:4px 0}.bar i{display:block;height:100%}.ct{font-size:13px;color:var(--sub)}.ct b{color:var(--tx)}.ak{font:11.5px/1.3 ui-monospace,Consolas,monospace;color:var(--sub);background:color-mix(in srgb,var(--ln) 40%,transparent);border-radius:6px;padding:3px 6px;margin:2px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}.tk{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid var(--ln);font-size:12.5px;color:var(--sub)}.tk b{color:var(--tx)}.tk.late{color:#c98500}.tk button{font:inherit;font-size:12.5px;padding:4px 10px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);cursor:pointer;white-space:nowrap}.tk.late button{background:#c98500;border-color:#c98500;color:#fff}input#wf-c,input#wf-d{font:inherit;font-size:13px;padding:6px 8px;margin-top:5px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);width:100%;box-sizing:border-box}.rc,.pl{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--sub);align-items:center}.rc button,.pl button{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--ln);border-radius:12px;background:transparent;color:var(--tx);cursor:pointer}.er{color:#d9534f;font-size:12px;min-height:14px;margin-top:3px}.nx{font-size:12.5px;color:var(--sub);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.nx b{color:var(--tx)}"
       + ".bt{display:flex;gap:8px;margin-top:auto;padding-top:6px}.bt button{flex:1;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);cursor:pointer}.bt button:first-child{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}</style>";
     d.body.innerHTML = '<div id="wg"></div>'; WGH = "";
     d.getElementById("wg").addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; const g0 = b.dataset.g;
-      if (g0 === "start") { wgMarkSet(Date.now()); WGH = ""; wgDraw(); return; } if (g0 === "mark") { wgForm(true); return; } if (g0 === "cancel") { wgForm(false); return; } if (g0 === "save") { wgSaveForm(); return; }
+      if (g0 === "cm") { WG.cm = !WG.cm; wgSave(); wgResize(wgH()); WGH = ""; wgDraw(); return; } if (g0 === "start") { wgMarkSet(Date.now()); WGH = ""; wgDraw(); return; } if (g0 === "mark") { wgForm(true); return; } if (g0 === "cancel") { wgForm(false); return; } if (g0 === "save") { wgSaveForm(); return; }
       if (g0 === "pickc") { WGW.document.getElementById("wf-c").value = b.dataset.v; WGW.document.getElementById("wf-d").focus(); return; }
       if (g0 === "plan") { const t = S.tasks[b.dataset.id]; if (t && WGF) { const m = catMain(t); WGW.document.getElementById("wf-c").value = m ? m.name : ""; WGW.document.getElementById("wf-d").value = t.title || ""; WGF.tid = t.id; WGW.document.getElementById("wf-d").focus(); } return; }
       const c = wgState().cur; if (!c) return;
