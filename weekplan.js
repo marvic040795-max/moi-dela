@@ -1066,7 +1066,7 @@ window.WKP_INIT = function (X) {
       if (!t.value.trim()) { const rc = wgRecent()[0]; if (rc) t.value = rc; } const r = wgResolve(t.value); if (r && !Array.isArray(r)) t.value = r; wgFCommit(false); });
     d.getElementById("wg").addEventListener("input", ev => { if (!WGF) return; if (ev.target.id === "wf-d") { WGF.tid = null; WGF.si = 0; WGF.catAuto = true; wgSugDraw(); } else if (ev.target.id === "wf-c") WGF.catAuto = false; });
     wgCsInit(d);
-    W0.addEventListener("pagehide", () => { if (WGENT) { if (W0 === WGPOP) { wgEnd(); return; } if (W0 === WGPIP) { WGPIP = null; return; } } WGE = null; WGW = null; WGH = ""; wgRepAcc(); WGF = null; edRefresh(); });
+    W0.addEventListener("pagehide", () => { if (!WGENT && W0 !== WGW) return; if (WGENT) { if (W0 === WGPOP) { wgEnd(); return; } if (W0 === WGPIP) { WGPIP = null; return; } } WGE = null; WGW = null; WGH = ""; wgRepAcc(); WGF = null; edRefresh(); });
     wgDraw(); edRefresh();
   }
   let AC = null;
