@@ -907,9 +907,19 @@ window.WKP_INIT = function (X) {
   const wgRepSet = o => { try { localStorage.setItem("mytasks_wprep", JSON.stringify(o)); } catch (e) {} };
   const wgRepAcc = () => { const f = WGF; if (f && f.t0) { const o = wgRep(); o.ms += Date.now() - f.t0; o.t0 = 0; wgRepSet(o); f.t0 = 0; } };
   const wgFtTxt = () => { const o = wgRep(), cur = WGF && WGF.t0 ? Date.now() - WGF.t0 : 0; return "📝 На отчёты сегодня: " + Math.floor((o.ms + cur) / 60000) + " мин · это окно: " + Math.floor(cur / 1000) + " с"; };
+  /* обед: если отрезок захватывает 12:00–13:00, он вписывается сам (можно поправить или убрать), дела раскладываются вокруг него */
+  const wgLunchCat = () => { const c = catDict()["Обед"]; return c && c[0] ? c[0] : "Обед"; };
+  function wgFLunch(f) { const a = Math.max(f.start, wgMs(LUNCH[0])), b = Math.min(f.end, wgMs(LUNCH[1])); if (b - a < 15 * 60000) return null;
+    const td = todayISO(); for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind !== "p" && l.wcat && l.end_at && dayOf(l.end_at) === td && catGroup(l.wcat) === "Обед") return null; } return { s: a, e: b }; }
+  function wgFFree(f) { const L = f.lunch, a = L ? Math.max(f.start, L.s) : 0, b = L ? Math.min(f.end, L.e) : 0; if (!L || b <= a) return [[f.start, f.end]]; const o = []; if (a > f.start) o.push([f.start, a]); if (f.end > b) o.push([b, f.end]); return o; }
+  const wgFFreeMs = f => wgFFree(f).reduce((q, x) => q + x[1] - x[0], 0);
+  function wgFTl(f, rows) { const fr = wgFFree(f), out = [], L = f.lunch; let k = 0;
+    if (L) { const a = Math.max(f.start, L.s), b = Math.min(f.end, L.e); if (b > a) out.push({ st: a, en: b, lunch: 1 }); }
+    rows.forEach((r, i) => { let need = r.min * 60000; while (need > 0 && k < fr.length) { const iv = fr[k], av = iv[1] - iv[0]; if (av <= 0) { k++; continue; } const t = Math.min(av, need); out.push({ st: iv[0], en: iv[0] + t, r, i }); iv[0] += t; need -= t; if (iv[1] - iv[0] <= 0) k++; } });
+    return out.sort((x, y) => x.st - y.st); }
   function wgFormHTML() {
     const f = WGF;
-    return '<div class="lb">ЗАСЕЧКА</div><div class="hn" id="wf-inf"></div><div class="hr2 st"><span>Начало</span><input id="wf-t0" value="' + wgHM(f.start) + '" size="5" title="Можно поправить"><span>конец</span><input id="wf-t1" value="' + wgHM(f.end) + '" size="5"></div>'
+    return '<div class="lb">ЗАСЕЧКА</div><div class="hn" id="wf-inf"></div><div class="hr2 st" id="wf-lu"></div><div class="hr2 st"><span>Начало</span><input id="wf-t0" value="' + wgHM(f.start) + '" size="5" title="Можно поправить"><span>конец</span><input id="wf-t1" value="' + wgHM(f.end) + '" size="5"></div>'
       + '<div class="mr"><input id="wf-d" placeholder="Что делал? Подскажу" autocomplete="off"><input id="wf-m" placeholder="мин" inputmode="numeric" autocomplete="off" title="Сколько минут. Пусто: всё оставшееся время"></div><div id="wf-s" class="sg"></div>'
       + '<input id="wf-c" placeholder="Категория: набери часть названия, ↑↓, Enter" autocomplete="off">'
       + '<div class="bl" id="wf-rows"></div><div class="er" id="wf-er"></div>'
@@ -917,10 +927,12 @@ window.WKP_INIT = function (X) {
   }
   function wgFInfo() {
     const d = WGW && WGW.document, f = WGF; if (!d || !f) return;
-    const tot = (f.end - f.start) / 60000, used = f.rows.reduce((q, r) => q + r.min, 0), inf = d.getElementById("wf-inf");
-    if (inf) inf.textContent = "Отрезок " + wgHM(f.start) + " – " + wgHM(f.end) + " (" + wgDur(tot) + ")" + (f.rows.length ? " · осталось " + wgDur(Math.max(0, tot - used)) : " · без минут: всё время в одно дело");
-    let cur = f.start; const rw = d.getElementById("wf-rows");
-    if (rw) rw.innerHTML = f.rows.map((r, i) => { const en = cur + r.min * 60000, h = '<div class="br"><span class="t">' + wgHM(cur) + "–" + wgHM(en) + '</span><span class="d">' + wgDur(r.min) + '</span><span class="x"><b>' + esc(r.cat) + "</b> " + esc(r.d) + '</span><button type="button" data-g="fdel" data-i="' + i + '" title="Убрать">✕</button></div>'; cur = en; return h; }).join("");
+    const tot = wgFFreeMs(f) / 60000, used = f.rows.reduce((q, r) => q + r.min, 0), inf = d.getElementById("wf-inf");
+    if (inf) inf.textContent = "Отрезок " + wgHM(f.start) + " – " + wgHM(f.end) + " (" + wgDur((f.end - f.start) / 60000) + ")" + (f.rows.length ? " · осталось " + wgDur(Math.max(0, tot - used)) : " · без минут: всё время в одно дело");
+    const lu = d.getElementById("wf-lu"), sig = f.lunch ? wgHM(f.lunch.s) + wgHM(f.lunch.e) : "";
+    if (lu && lu.dataset.s !== sig) { lu.dataset.s = sig; lu.innerHTML = f.lunch ? '<span>Обед</span><input id="wf-l0" value="' + wgHM(f.lunch.s) + '" size="5"><span>–</span><input id="wf-l1" value="' + wgHM(f.lunch.e) + '" size="5"><button type="button" data-g="ludel" title="Не обедал">✕</button>' : ""; }
+    const rw = d.getElementById("wf-rows");
+    if (rw) rw.innerHTML = wgFTl(f, f.rows).map(x => '<div class="br"><span class="t">' + wgHM(x.st) + "–" + wgHM(x.en) + '</span><span class="d">' + wgDur((x.en - x.st) / 60000) + '</span><span class="x"><b>' + esc(x.lunch ? wgLunchCat() : x.r.cat) + "</b> " + (x.lunch ? "" : esc(x.r.d)) + "</span>" + (x.lunch ? "" : '<button type="button" data-g="fdel" data-i="' + x.i + '" title="Убрать">✕</button>') + "</div>").join("");
     const ft = d.getElementById("wf-ft"); if (ft) ft.textContent = wgFtTxt();
   }
   function wgSugDraw() {
@@ -973,7 +985,7 @@ window.WKP_INIT = function (X) {
   }
   function wgCsPick(i) { const x = WGC.items[i], inp = WGC.inp; if (!x || !inp) return false; inp.value = x.c; if (inp.id === "wf-c" && WGF) WGF.catAuto = false; wgCsHide(); inp.focus(); return true; }
   function wgCsInit(d) {
-    d.addEventListener("change", ev => { const f = WGF, id = ev.target.id; if (!f || (id !== "wf-t0" && id !== "wf-t1")) return; const k = id === "wf-t0" ? "start" : "end", m = wgTm(ev.target.value); if (m != null) f[k] = wgMs(m); else ev.target.value = wgHM(f[k]); wgFInfo(); });
+    d.addEventListener("change", ev => { const f = WGF, id = ev.target.id; if (!f) return; if (id === "wf-l0" || id === "wf-l1") { const m = wgTm(ev.target.value), k = id === "wf-l0" ? "s" : "e"; if (m != null && f.lunch) { const o = f.lunch[k]; f.lunch[k] = wgMs(m); if (f.lunch.e <= f.lunch.s) { f.lunch[k] = o; ev.target.value = wgHM(o); } else f.lunchEd = 1; } else if (f.lunch) ev.target.value = wgHM(f.lunch[k]); wgFInfo(); return; } if (id !== "wf-t0" && id !== "wf-t1") return; const k = id === "wf-t0" ? "start" : "end", m = wgTm(ev.target.value); if (m != null) f[k] = wgMs(m); else ev.target.value = wgHM(f[k]); if (!f.lunchEd && !f.lunchOff) f.lunch = wgFLunch(f); wgFInfo(); });
     d.addEventListener("focusin", ev => { if (wgCatIds[ev.target.id]) wgCsDraw(ev.target); else wgCsHide(); });
     d.addEventListener("input", ev => { if (wgCatIds[ev.target.id]) wgCsDraw(ev.target); });
     d.addEventListener("mousedown", ev => { const c = ev.target.closest && ev.target.closest(".cs"); if (c) { ev.preventDefault(); wgCsPick(+c.dataset.i); } });
@@ -999,7 +1011,7 @@ window.WKP_INIT = function (X) {
     if (center) { if (!WGPOS) WGPOS = { x: WGW.screenX, y: WGW.screenY }; const sc = WGW.screen || screen, L = sc.availLeft || 0, T = sc.availTop || 0, w = 340 + 16, hh2 = h + 40; WGW.moveTo(Math.round(L + (sc.availWidth - w) / 2), Math.round(T + (sc.availHeight - hh2) / 2)); try { WGW.focus(); } catch (e) {} }
     else if (WGPOS) { const q = WGPOS; WGPOS = null; WGW.moveTo(q.x, q.y); } } catch (e) {} }
   function wgForm(open) { if (!wgOpened()) return; if (open && !WGENT && wgEnter(() => wgForm(true))) return; const root = WGW.document.getElementById("wg"); if (!root) return;
-    if (open) { WGF = { start: wgMarkMs(), end: Date.now(), rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() }; wgResize(430, true); } else { wgRepAcc(); WGF = null; if (WGENT) { wgEnd(); return; } wgResize(wgH()); }
+    if (open) { WGF = { start: wgMarkMs(), end: Date.now(), rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() }; WGF.lunch = wgFLunch(WGF); wgResize(430, true); } else { wgRepAcc(); WGF = null; if (WGENT) { wgEnd(); return; } wgResize(wgH()); }
     WGH = ""; if (WGF) { root.innerHTML = wgFormHTML(); wgFInfo(); wgSugDraw(); const e = WGW.document.getElementById("wf-d"); if (e) e.focus(); } else wgDraw(); }
   /* Enter / «Записать»: final = закончить. Минуты меньше остатка и не final — дело добавляется, форма ждёт следующее. Без минут — дело забирает весь остаток отрезка */
   function wgFCommit(final) {
@@ -1009,7 +1021,7 @@ window.WKP_INIT = function (X) {
     let row = null;
     if (tx || mv.trim() || cv) { const r = wgResolve(cv); if (!r || Array.isArray(r)) return say(r ? "Уточни: " + r.slice(0, 3).join(", ") : "Выбери категорию из справочника", "wf-c"); row = { d: tx, min: mn, cat: r, tid: f.tid || null }; }
     else if (!f.rows.length) return say("Напиши, что делал", "wf-d");
-    const rest = f.end - f.start - f.rows.reduce((q, r) => q + r.min, 0) * 60000;
+    const rest = wgFFreeMs(f) - f.rows.reduce((q, r) => q + r.min, 0) * 60000;
     if (row && row.min) {
       if (row.min * 60000 > rest + 30000) return say("Больше остатка отрезка (" + wgDur(Math.max(0, rest / 60000)) + ")", "wf-m");
       if (!final && row.min * 60000 < rest - 30000) { f.rows.push(row); f.tid = null; f.si = 0; f.catAuto = true; ["wf-d", "wf-m", "wf-c"].forEach(i => { d.getElementById(i).value = ""; }); wgFInfo(); wgSugDraw(); d.getElementById("wf-d").focus(); return true; }
@@ -1018,10 +1030,10 @@ window.WKP_INIT = function (X) {
     if (row) f.rows.push(row);
     wgSaveForm(); return true;
   }
-  function wgSaveForm() { const f = WGF; if (!f || !f.rows.length) return; let cur = f.start;
-    f.rows.forEach(r => { const en = cur + r.min * 60000; addLog({ title: r.d, note: "", start_at: new Date(cur).toISOString(), end_at: new Date(en).toISOString(), wcat: r.cat, task_id: r.tid || null }); cur = en; });
+  function wgSaveForm() { const f = WGF; if (!f || !f.rows.length) return; const tl = wgFTl(f, f.rows); let mark = f.start;
+    tl.forEach(x => { addLog({ title: x.lunch ? "Обед" : x.r.d, note: "", start_at: new Date(x.st).toISOString(), end_at: new Date(x.en).toISOString(), wcat: x.lunch ? wgLunchCat() : x.r.cat, task_id: x.lunch ? null : x.r.tid || null }); if (!x.lunch && x.en > mark) mark = x.en; });
     const n = f.rows.length, tot = f.rows.reduce((q, r) => q + r.min, 0), c1 = f.rows[0].cat;
-    wgMarkSet(cur); wgRepAcc(); WGF = null; WGH = ""; toast("Записано: " + (n > 1 ? n + " дел · " : c1 + " · ") + wgDur(tot)); render(); if (WGENT) wgEnd(); else { wgResize(wgH()); wgDraw(); } }
+    wgMarkSet(mark); wgRepAcc(); WGF = null; WGH = ""; toast("Записано: " + (n > 1 ? n + " дел · " : c1 + " · ") + wgDur(tot)); render(); if (WGENT) wgEnd(); else { wgResize(wgH()); wgDraw(); } }
   function wgDraw() {
     if (WGF || WGE) return;
     if (!wgOpened()) { WGW = null; return; }
@@ -1047,7 +1059,7 @@ window.WKP_INIT = function (X) {
     d.body.innerHTML = '<div id="wg"></div>'; WGH = "";
     d.getElementById("wg").addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; const g0 = b.dataset.g;
       if (g0 === "cm") { WG.cm = !WG.cm; wgSave(); wgResize(wgH()); WGH = ""; wgDraw(); return; } if (g0 === "mark") { wgForm(true); return; } if (g0 === "cancel") { wgForm(false); return; } if (g0 === "save") { wgFCommit(true); return; }
-      if (g0 === "fdel") { if (WGF) { WGF.rows.splice(+b.dataset.i, 1); wgFInfo(); } return; }
+      if (g0 === "ludel") { if (WGF) { WGF.lunch = null; WGF.lunchOff = 1; wgFInfo(); } return; } if (g0 === "fdel") { if (WGF) { WGF.rows.splice(+b.dataset.i, 1); wgFInfo(); } return; }
       if (g0 === "ed") { WGE = { id: b.dataset.id }; const r = WGW.document.getElementById("wg"); WGH = ""; WGE0 = 1; r.innerHTML = wgBody(wgState()) + wgTimer() + wgListHTML(); return; } if (g0 === "ecancel") { WGE = null; WGH = ""; wgDraw(); return; } if (g0 === "esave") { wgEditSave(); return; }
       if (g0 === "edel") { if (!WGE) return; if (!WGE.del) { WGE.del = 1; WGW.document.getElementById("wg").innerHTML = wgBody(wgState()) + wgTimer() + wgListHTML(); return; } const id = WGE.id; WGE = null; delLog(id); WGH = ""; toast("Запись удалена"); render(); wgDraw(); return; }
       if (g0 === "sg") { wgPick(+b.dataset.i); return; } if (g0 === "pickc") { WGW.document.getElementById("wf-c").value = b.dataset.v; WGW.document.getElementById("wf-d").focus(); return; }
