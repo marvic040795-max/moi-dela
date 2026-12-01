@@ -912,7 +912,7 @@ window.WKP_INIT = function (X) {
       + '<div class="er" id="wb-er"></div><div class="bt"><button type="button" data-g="badd">＋ Добавить</button><button type="button" data-g="bsave">Записать все (' + b.rows.length + ')</button><button type="button" data-g="bcancel">Отмена</button></div>';
     return h;
   }
-  function wgBatchOpen() { if (!wgOpened()) return; WGB = { start: wgMarkMs() || Date.now() - 30 * 60000, rows: [], cat: true }; wgResize(520); WGH = ""; WGW.document.getElementById("wg").innerHTML = wgBatchHTML(); const e = WGW.document.getElementById("wb-d"); if (e) e.focus(); }
+  function wgBatchOpen() { if (!wgOpened()) return; WGB = { start: wgMarkMs() || Date.now() - 30 * 60000, rows: [], cat: true }; wgResize(520, true); WGH = ""; WGW.document.getElementById("wg").innerHTML = wgBatchHTML(); const e = WGW.document.getElementById("wb-d"); if (e) e.focus(); }
   function wgBatchRedraw(keep) { const d = WGW.document, v = keep ? ["wb-d", "wb-m", "wb-c"].map(i => d.getElementById(i).value) : ["", "", ""]; d.getElementById("wg").innerHTML = wgBatchHTML(); ["wb-d", "wb-m", "wb-c"].forEach((i, k) => { d.getElementById(i).value = v[k]; }); WGB.cat = !v[2]; d.getElementById("wb-d").focus(); }
   function wgBatchAdd() { const d = WGW.document, b = WGB, er = d.getElementById("wb-er"), tx = d.getElementById("wb-d").value.trim(), mn = Math.round(parseFloat(String(d.getElementById("wb-m").value).replace(",", "."))), cv = d.getElementById("wb-c").value.trim();
     if (!mn || mn < 1 || mn > 600) { er.textContent = "Укажи минуты: число от 1"; d.getElementById("wb-m").focus(); return false; }
@@ -942,9 +942,12 @@ window.WKP_INIT = function (X) {
     const nm = c ? tName(c.t) : "Свободно: нет слота", col = c ? colorOf(c.t) : "var(--sub)", rem = c ? "осталось " + wgDur(c.e - st.n) : (x ? "через " + wgDur(x.s - st.n) : "");
     const nxt = x ? "Дальше: " + hh(x.s) + " " + tName(x.t) : "Дальше задач нет";
     return '<div class="cp"><div class="r1"><i style="background:' + col + '"></i><b title="' + esc(nm) + '">' + esc(nm) + '</b><button data-g="cm" title="Развернуть">⤢</button></div><div class="r3" title="' + esc(nxt) + '">' + esc(nxt) + '</div><div class="r2' + (late ? " late" : "") + '"><span>' + esc(rem) + (m ? (rem ? " · " : "") + "⏱ " + wgDur(el) : "") + '</span><span class="rg"><button data-g="rep" class="rpb' + (wgRep().t0 ? " run" : "") + '" title="Таймер: внесение отчётов за сегодня">📝 ' + wgRepTxt() + (wgRep().t0 ? " ⏸" : " ▶") + "</button>" + (m ? '<button data-g="mark">● Засечка</button>' : '<button data-g="start">▶ Отсчёт</button>') + "</span></div></div>"; }
-  function wgResize(h) { try { if (WGW.resizeTo) WGW.resizeTo(340, h); } catch (e) {} }
+  let WGPOS = null;   // где окошко стояло до засечки: на время ввода оно уходит в центр экрана, потом возвращается
+  function wgResize(h, center) { try { if (!WGW.resizeTo) return; WGW.resizeTo(340, h);
+    if (center) { if (!WGPOS) WGPOS = { x: WGW.screenX, y: WGW.screenY }; const sc = WGW.screen || screen, L = sc.availLeft || 0, T = sc.availTop || 0, w = 340 + 16, hh2 = h + 40; WGW.moveTo(Math.round(L + (sc.availWidth - w) / 2), Math.round(T + (sc.availHeight - hh2) / 2)); try { WGW.focus(); } catch (e) {} }
+    else if (WGPOS) { const q = WGPOS; WGPOS = null; WGW.moveTo(q.x, q.y); } } catch (e) {} }
   function wgForm(open) { if (!wgOpened()) return; const root = WGW.document.getElementById("wg"); if (!root) return;
-    if (open) { const m = wgMarkMs(); if (!m) return; WGF = { start: m, end: Date.now(), cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true }; wgResize(400); } else { WGF = null; wgResize(wgH()); }
+    if (open) { const m = wgMarkMs(); if (!m) return; WGF = { start: m, end: Date.now(), cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true }; wgResize(400, true); } else { WGF = null; wgResize(wgH()); }
     WGH = ""; if (WGF) { root.innerHTML = wgFormHTML(); wgSugDraw(); const e = WGW.document.getElementById("wf-d"); if (e) e.focus(); } else wgDraw(); }
   function wgSaveForm() { const d = WGW.document, f = WGF; if (!f) return; const er = d.getElementById("wf-er"), cv = d.getElementById("wf-c").value, dv = d.getElementById("wf-d").value.trim(), r = wgResolve(cv);
     if (!r || Array.isArray(r)) { if (er) er.textContent = r ? "Уточни: " + r.slice(0, 3).join(", ") : "Выбери категорию из справочника"; d.getElementById("wf-c").focus(); return; }
