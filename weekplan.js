@@ -881,14 +881,14 @@ window.WKP_INIT = function (X) {
     return { cur, nxt, n };
   }
   const wgDur = m => { m = Math.max(0, Math.ceil(m)); return m >= 60 ? Math.floor(m / 60) + " ч" + (m % 60 ? " " + m % 60 + " мин" : "") : m + " мин"; };
-  function wgCat(t) { const m = catMain(t); return m ? '<div class="ct"><b>' + esc(m.name) + "</b> · " + esc(m.grp) + '</div><div class="ak" title="Для AHK — нажми, чтобы скопировать" data-g="ahk">' + esc(wgAhk(t)) + "</div>" : '<div class="ct" style="color:#c98500">⚠ без категории (выбери в карточке задачи)</div>'; }
+  function wgCat(t) { const m = catMain(t); return m ? '<div class="ct"><b>' + esc(m.name) + "</b> · " + esc(m.grp) + '</div>' : '<div class="ct" style="color:#c98500">⚠ без категории (выбери в карточке задачи)</div>'; }
   const wgAhk = t => { const m = catMain(t); return m ? m.name + " | " + m.grp + " | " + (t.title || "") : ""; };   // как в Excel: «Задача | Тип задачи | описание»
   function wgDet(t) { const x = String(t.title || ""), i = x.indexOf("__"); let d = i > 0 ? x.slice(i + 2) : x.split("\n").slice(1).join(" "); d = d.replace(/^_+/, "").replace(/\s+/g, " ").trim(); const n = String(t.note || "").replace(/\s+/g, " ").trim(); if (n) d = d ? d + " — " + n : n; return d; }
   function wgBody(st) {
     const c = st.cur, x = st.nxt, nxl = x ? '<div class="nx">Дальше: <b>' + hh(x.s) + "</b> " + esc(tName(x.t)) + "</div>" : '<div class="nx">Дальше задач на сегодня нет</div>';
     if (c) { const tot = c.e - c.s, pc = Math.min(100, Math.max(0, Math.round((st.n - c.s) / tot * 100))), col = colorOf(c.t);
       return '<div class="lb" style="color:' + col + '">СЕЙЧАС</div><div class="ti" title="' + esc(c.t.title || "") + '">' + esc(tName(c.t)) + '</div><div class="tm">' + hh(c.s) + "–" + hh(c.e) + " · осталось <b>" + wgDur(c.e - st.n) + '</b></div>' + wgCat(c.t) + (wgDet(c.t) ? '<div class="dt" title="' + esc(wgDet(c.t)) + '">' + esc(wgDet(c.t)) + "</div>" : "") + '<div class="bar"><i style="width:' + pc + "%;background:" + col + '"></i></div>' + nxl
-        + '<div class="bt"><button data-g="done">✓ Готово</button><button data-g="plus">+15 мин</button>' + (wgAhk(c.t) ? '<button data-g="ahk" title="Скопировать для AHK">⧉ AHK</button>' : "") + "</div>"; }
+        + '<div class="bt"><button data-g="done">✓ Готово</button></div>'; }
     if (WG.idle === "next" && x) return '<div class="lb">ДАЛЬШЕ</div><div class="ti">' + esc(tName(x.t)) + '</div><div class="tm">в <b>' + hh(x.s) + "</b> · через " + wgDur(x.s - st.n) + " · " + wgDur(x.e - x.s) + "</div>";
     if (WG.idle === "none") return '<div class="lb">СЕЙЧАС</div><div class="ti">—</div>' + nxl;
     return '<div class="lb">СВОБОДНО</div><div class="ti">' + (x ? "до " + hh(x.s) + " (" + wgDur(x.s - st.n) + ")" : "на сегодня задач в плане больше нет") + "</div>" + (x ? nxl : "");
