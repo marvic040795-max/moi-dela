@@ -868,7 +868,7 @@ window.WKP_INIT = function (X) {
     const pl = document.querySelector(".wp-pl"); if (pl) pl.innerHTML = plRows(panelItems());   // только список, без полной перерисовки приложения
   });
   /* ===== Виджет «Сейчас по плану»: плавающее окошко (Document Picture-in-Picture) + напоминания о слотах ===== */
-  const WG = Object.assign({ on: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free", ask: 15, cm: false }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
+  const WG = Object.assign({ on: false, want: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free", ask: 15, cm: false }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
   const wgSave = () => { try { localStorage.setItem("mytasks_wpwg", JSON.stringify(WG)); } catch (e) {} };
   let WGW = null, WGH = "";
   const wgOpened = () => !!(WGW && !WGW.closed);
@@ -1063,12 +1063,26 @@ window.WKP_INIT = function (X) {
     if (h !== WGH) { WGH = h; root.innerHTML = h; }
   }
   async function wgOpen() {
-    if (wgOpened()) { try { WGW.close(); } catch (e) {} WGW = null; edRefresh(); return; }
+    if (wgOpened()) { WG.want = false; wgSave(); wgBnr(); try { WGW.close(); } catch (e) {} WGW = null; edRefresh(); return; }
     try { WGW = window.documentPictureInPicture ? await window.documentPictureInPicture.requestWindow({ width: 340, height: wgH() }) : window.open("", "wpwg", "popup,width=340,height=" + wgH() + ""); }
     catch (e) { toast("Не удалось открыть окошко: " + (e && e.message || e)); return; }
     if (!WGW) { toast("Браузер не открыл окно — разреши для сайта всплывающие окна"); return; }
-    wgSetup();
+    WG.want = true; wgSave(); wgBnr(); wgSetup();
   }
+  /* после перезагрузки страницы/браузера окно виджета пропадает, а открыть его без клика Chrome не даёт — показываем кнопку «Вернуть виджет» */
+  let wgUnl = false; window.addEventListener("beforeunload", () => { wgUnl = true; }); window.addEventListener("pagehide", () => { wgUnl = true; });
+  function wgBnr() {
+    let b = document.getElementById("wg-back"); const need = WG.want && !wgOpened();
+    if (!need) { if (b) b.remove(); return; }
+    if (b) return; b = document.createElement("div"); b.id = "wg-back";
+    b.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;gap:6px;align-items:center;background:var(--solid,#fff);color:inherit;border:1px solid rgba(0,0,0,.2);border-radius:12px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.28);font:14px system-ui,sans-serif";
+    b.innerHTML = '<button type="button" id="wg-back-go" style="font:inherit;font-weight:600;padding:8px 14px;border-radius:9px;border:0;background:#2a78d6;color:#fff;cursor:pointer">🪟 Вернуть виджет</button><button type="button" id="wg-back-x" title="Не нужен" aria-label="Не возвращать виджет" style="font:inherit;padding:6px 9px;border:0;background:transparent;color:inherit;cursor:pointer;opacity:.6">✕</button>';
+    document.body.appendChild(b);
+    b.querySelector("#wg-back-go").onclick = () => { b.remove(); wgOpen(); };
+    b.querySelector("#wg-back-x").onclick = () => { WG.want = false; wgSave(); b.remove(); };
+  }
+  setTimeout(wgBnr, 300); setInterval(wgBnr, 3000);
+  window.__wgBusy = () => wgOpened();
   /* оформление виджета: правый клик → панель «Оформление» (темы, цвета, размер и шрифт); хранится в WG.ap, действует и на окно ввода */
   const WGAP_TH = [["Светлая", { bg: "#ffffff", tx: "#1d1d1f", acc: "#2a78d6" }], ["Тёмная", { bg: "#1e1f22", tx: "#e8e8ea", acc: "#4aa3ff" }], ["Контраст", { bg: "#000000", tx: "#f5d90a", acc: "#f5d90a" }], ["Мята", { bg: "#0f2a1f", tx: "#d7ffe6", acc: "#2ecc71" }], ["Тепло", { bg: "#f5f1e6", tx: "#3b2f1e", acc: "#eb6834" }], ["Сумерки", { bg: "#2a1a3a", tx: "#f1e6ff", acc: "#b388ff" }]];
   const WGAP_SW = { bg: ["#ffffff", "#f5f1e6", "#e8eef7", "#1e1f22", "#141414", "#0f2a1f", "#2a1a3a", "#000000"], tx: ["#1d1d1f", "#ffffff", "#f5d90a", "#7cfc9a", "#ff6b6b", "#4aa3ff", "#cfcfcf", "#5a3e00"], acc: ["#2a78d6", "#2f9e5f", "#eb6834", "#d6336c", "#7c4dff", "#f0b400", "#00a6a6", "#8b919b"] };
@@ -1132,7 +1146,7 @@ window.WKP_INIT = function (X) {
       if (!t.value.trim()) { const rc = wgRecent()[0]; if (rc) t.value = rc; } const r = wgResolve(t.value); if (r && !Array.isArray(r)) t.value = r; wgFCommit(false); });
     d.getElementById("wg").addEventListener("input", ev => { if (!WGF) return; if (ev.target.id === "wf-d") { WGF.tid = null; WGF.si = 0; WGF.catAuto = true; wgSugDraw(); } else if (ev.target.id === "wf-c") WGF.catAuto = false; });
     wgCsInit(d); wgApInit(d);
-    W0.addEventListener("pagehide", () => { if (!WGENT && W0 !== WGW) return; if (WGENT) { if (W0 === WGPOP) { wgEnd(); return; } if (W0 === WGPIP) { WGPIP = null; return; } } WGE = null; WGW = null; WGH = ""; wgRepAcc(); WGF = null; edRefresh(); });
+    W0.addEventListener("pagehide", () => { if (!WGENT && W0 === WGW && !wgUnl) { WG.want = false; wgSave(); } if (!WGENT && W0 !== WGW) return; if (WGENT) { if (W0 === WGPOP) { wgEnd(); return; } if (W0 === WGPIP) { WGPIP = null; return; } } WGE = null; WGW = null; WGH = ""; wgRepAcc(); WGF = null; edRefresh(); });
     wgDraw(); edRefresh();
   }
   let AC = null;
