@@ -1,7 +1,7 @@
 /* «План недели» — сетка Пн–Пт: плитки = задачи с plan_start/est_minutes (те же поля, что у «Дня по часам»), рядом полоска факта из журнала.
    Грузится лениво (как «Здоровье»). Отдельного хранилища нет: сдвиг плитки меняет саму задачу. Черновик v1. */
 window.WKP_INIT = function (X) {
-  const { S, PR, ic, esc, mtopHTML, upd: upd0, addTask: addTask0, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast, render, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, deleteTask: deleteTask0, mark: dbMark, uid: newId, nowISO: nowStr, sb } = X;
+  const { S, PR, ic, esc, mtopHTML, upd: upd0, addTask: addTask0, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast, render, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask: deleteTask0, mark: dbMark, uid: newId, nowISO: nowStr, sb } = X;
   /* отмена/повтор правок плана (Ctrl+Z / Ctrl+Y): записываем обратные действия при каждом изменении плановых полей; правки одного жеста склеиваются в один шаг */
   const U = { st: [], rd: [], cur: null, lock: false }, UPK = ["plan_start", "est_minutes", "due", "title", "category"];
   function uPush(inv, fwd) { if (U.lock) return; if (!U.cur) { U.cur = { inv: [], fwd: [] }; setTimeout(() => { const g = U.cur; U.cur = null; if (g && g.inv.length) { U.st.push(g); if (U.st.length > 60) U.st.shift(); U.rd = []; } }, 0); } U.cur.inv.push(inv); U.cur.fwd.push(fwd); }
@@ -112,13 +112,33 @@ window.WKP_INIT = function (X) {
       if (f) { W.hist = H; await idb.set("hist", H); HC = null; toast("История: файлов " + f + ", записей " + n + ", дней всего " + Object.keys(H).length); render(); }
     } catch (e) { if (!e || e.name !== "AbortError") toast("Не вышло: " + (e.message || e)); }
   }
+  /* перенос истории из Excel (хранится только в браузере) в общую базу: каждая запись = строка time_log с категорией (wcat) */
+  function histRows() {
+    const days = {}; [W.hist, W.xl && W.xl.mtime ? W.xl.by : null].forEach(m => m && Object.keys(m).forEach(d => { days[d] = 1; })); (W.ed.a || []).forEach(a => { days[a.day] = 1; });
+    const rows = []; Object.keys(days).sort().forEach(day => { const raw = W.xl && W.xl.mtime && W.xl.by[day] ? W.xl.by[day] : (W.hist && W.hist[day]) || [];
+      raw.forEach(x => { if (W.ed.m[edSig(day, x)] || !x.cat) return; rows.push({ day, s: x.s, e: x.e, cat: x.cat, t: (x.l && x.l.title) || "" }); });
+      (W.ed.a || []).forEach(a => { if (a.day === day) rows.push({ day, s: a.s, e: a.e, cat: a.cat, t: a.t || "" }); }); });
+    return rows.filter(r => r.e > r.s);
+  }
+  const hKey = r => r.day + "|" + r.s + "|" + r.e + "|" + wnrm(r.cat) + "|" + wnrm(String(r.t).slice(0, 40));
+  async function histToDb() {
+    if (W.off) { toast("История уже перенесена в базу"); return; }
+    const rows = histRows(); if (!rows.length) { toast("Нет локальной истории из Excel: сначала загрузи её («История из Excel-файлов…»)"); return; }
+    const ex = new Set(); Object.values(S.time_log).forEach(l => { if (l.start_at && l.end_at && l.wcat) { const d = dayOf(l.start_at); ex.add(hKey({ day: d, s: minOf(l.start_at), e: minOf(l.end_at), cat: l.wcat, t: l.title || "" })); } });
+    const seen = new Set(), add = rows.filter(r => { const k = hKey(r); if (ex.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+    const days = new Set(rows.map(r => r.day)), ds = [...days].sort();
+    if (!confirm("Перенести историю из Excel в общую базу «Мои дела»?\n\nЗаписей: " + rows.length + ", дней: " + days.size + " (" + ds[0] + " … " + ds[ds.length - 1] + ").\nНовых к добавлению: " + add.length + (rows.length - add.length ? " (остальные уже есть в базе, пропущу)" : "") + ".\n\nПосле переноса отчёты и аналитика берутся из базы (видны на любом устройстве), правки записей идут прямо в неё. Локальная копия остаётся как запасная.")) return;
+    const o = add.map(r => ({ title: r.t, note: "", start_at: isoAt(r.day, r.s), end_at: isoAt(r.day, r.e), wcat: r.cat }));
+    if (!bulkLog(o)) { toast("Не вышло: нет входа или колонки wcat в базе"); return; }
+    W.off = true; await idb.set("off", 1); HC = null; toast("В базу перенесено записей: " + add.length + ". Синхронизация идёт в фоне"); render();
+  }
   async function xAllow() { try { if (xHandle && await xHandle.requestPermission({ mode: "read" }) === "granted") { await xRead(xHandle); if (W.xl) W.xl.need = false; render(); } } catch (e) { toast("Нет доступа к файлу: " + (e.message || e)); } }
   async function xPoll() {
     if (!xHandle || xBusy) return;
     try { if (await xHandle.queryPermission({ mode: "read" }) !== "granted") { if (W.xl && !W.xl.need) { W.xl.need = true; if (viewOn()) render(); } return; }
       const f = await xHandle.getFile(); if (!W.xl || f.lastModified !== W.xl.mtime) { await xRead(xHandle); if (W.xl) W.xl.need = false; if (viewOn()) render(); } } catch (e) {}
   }
-  (async () => { try { const hh0 = await idb.get("hist"); if (hh0) { W.hist = hh0; if (xFix(W.hist)) idb.set("hist", W.hist); } const ed0 = await idb.get("edits"); if (ed0 && ed0.a) W.ed = ed0; const d = await idb.get("data"); if (d && d.by && xFix(d.by)) idb.set("data", d); if (d && d.by) W.xl = { by: d.by, name: d.name, mtime: d.mtime, at: d.at, info: d.info, need: true }; xHandle = await idb.get("handle") || null;
+  (async () => { try { if (await idb.get("off")) W.off = true; const hh0 = await idb.get("hist"); if (hh0) { W.hist = hh0; if (xFix(W.hist)) idb.set("hist", W.hist); } const ed0 = await idb.get("edits"); if (ed0 && ed0.a) W.ed = ed0; const d = await idb.get("data"); if (d && d.by && xFix(d.by)) idb.set("data", d); if (d && d.by) W.xl = { by: d.by, name: d.name, mtime: d.mtime, at: d.at, info: d.info, need: true }; xHandle = await idb.get("handle") || null;
     if (xHandle) { if (!W.xl) W.xl = { by: {}, name: xHandle.name, mtime: 0, need: true }; if (await xHandle.queryPermission({ mode: "read" }) === "granted") await xPoll(); }
     if (viewOn()) render(); } catch (e) {} })();
   setInterval(() => { if (document.visibilityState === "visible" && viewOn()) xPoll(); }, 30000);
@@ -166,12 +186,13 @@ window.WKP_INIT = function (X) {
 
   /* --- данные недели --- */
   function planOf(day) { const r = []; for (const id in S.tasks) { const t = S.tasks[id]; if (t.plan_start && dayOf(t.plan_start) === day) { const s = minOf(t.plan_start), d = t.est_minutes || 30; r.push({ t, s, e: Math.min(s + d, 1440), d }); } } return r.sort((a, b) => a.s - b.s); }
-  function factRaw(day) { if (W.xl && W.xl.by && W.xl.mtime && W.xl.by[day]) return W.xl.by[day].slice().sort((a, b) => a.s - b.s);
-    if (W.hist && W.hist[day]) return W.hist[day].slice().sort((a, b) => a.s - b.s);
-    if (W.xl && W.xl.by && W.xl.mtime) return [];
+  function factRaw(day) { if (!W.off && W.xl && W.xl.by && W.xl.mtime && W.xl.by[day]) return W.xl.by[day].slice().sort((a, b) => a.s - b.s);
+    if (!W.off && W.hist && W.hist[day]) return W.hist[day].slice().sort((a, b) => a.s - b.s);
+    if (!W.off && W.xl && W.xl.by && W.xl.mtime) return [];
     const r = []; for (const id in S.time_log) { const l = S.time_log[id]; if (!l.start_at || dayOf(l.start_at) !== day) continue; const s = minOf(l.start_at), d = Math.max(5, Math.round((Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000) || 5); r.push({ l, cat: l.wcat || "", grp: l.wcat ? catGroup(l.wcat) : "", s, e: Math.min(s + d, 1440), d }); } return r.sort((a, b) => a.s - b.s); }
   const edSig = (day, x) => day + "|" + x.s + "|" + x.e + "|" + String((x.l && x.l.title) || "").slice(0, 40);
   function factOf(day) {   // + правки поверх Excel/истории/журнала: скрытые строки, свои и исправленные записи (W.ed)
+    if (W.off) return factRaw(day).map(x => { x._lid = x.l && x.l.id; return x; });   // история уже в базе: факт = журнал, правки идут прямо в него
     const r = factRaw(day), E = W.ed;
     const o = []; r.forEach(x => { const sg = edSig(day, x); if (E.m[sg]) return; x._sg = sg; o.push(x); });
     E.a.forEach(a => { if (a.day === day) o.push({ l: { title: a.t, type: a.grp }, cat: a.cat, grp: a.grp, s: a.s, e: a.e, d: a.e - a.s, _a: a.id }); });
@@ -294,7 +315,7 @@ window.WKP_INIT = function (X) {
   function mmHTML(late) {
     const x = W.xl, it = (a, t, ic, extra) => '<button type="button" class="wp-mi" data-a="' + a + '"' + (extra || "") + '><i>' + ic + "</i>" + t + "</button>";
     const th = (k, t) => '<button type="button" data-a="wpth" data-k="' + k + '" class="' + (W.th === k ? "on" : "") + '">' + t + "</button>";
-    return '<div class="wp-mm" role="menu"><div class="wp-ths">' + th("soft", "Мягкая") + th("pastel", "Пастель") + th("vivid", "Сочная") + th("dark", "Тёмная") + th("line", "Контур") + "</div>" + it("wpxl", x ? "Excel: " + esc(x.name || "файл") + " — сменить" : "Факт из Excel-файла…", "📊") + (x ? it("wpxlx", "Отключить Excel", "✕") : "") + it("wpshare", "Ссылка для наблюдателя", "🔗") + it("wpundo", "Отменить (Ctrl+Z)", "↶") + it("wpredo", "Вернуть (Ctrl+Y)", "↷") + '<div class="wp-ths" style="padding-top:6px"><small class="wpa-n">Заполнить пустые дни:</small></div>' + it("wpfill", "Как на прошлой неделе", "⧉", ' data-k="prev"') + it("wpfill", "Из факта прошлой недели", "📋", ' data-k="fact"') + it("wpfill", "Типичная неделя из истории", "✨", ' data-k="typ"') + '<div class="wp-ths" style="padding-top:2px"></div>' + it("wphist", "История из Excel-файлов…", "📚") + it("wpprint", "Печать / PDF", "🖨") + it("wgset", "Виджет «Сейчас по плану»", "🪟") + (late ? it("wpmove", "Перенести несделанное (" + late + ")", "↪") : "") + "</div>";
+    return '<div class="wp-mm" role="menu"><div class="wp-ths">' + th("soft", "Мягкая") + th("pastel", "Пастель") + th("vivid", "Сочная") + th("dark", "Тёмная") + th("line", "Контур") + "</div>" + it("wpxl", x ? "Excel: " + esc(x.name || "файл") + " — сменить" : "Факт из Excel-файла…", "📊") + (x ? it("wpxlx", "Отключить Excel", "✕") : "") + it("wpshare", "Ссылка для наблюдателя", "🔗") + it("wpundo", "Отменить (Ctrl+Z)", "↶") + it("wpredo", "Вернуть (Ctrl+Y)", "↷") + '<div class="wp-ths" style="padding-top:6px"><small class="wpa-n">Заполнить пустые дни:</small></div>' + it("wpfill", "Как на прошлой неделе", "⧉", ' data-k="prev"') + it("wpfill", "Из факта прошлой недели", "📋", ' data-k="fact"') + it("wpfill", "Типичная неделя из истории", "✨", ' data-k="typ"') + '<div class="wp-ths" style="padding-top:2px"></div>' + it("wphist", "История из Excel-файлов…", "📚") + (W.off ? "" : it("wphdb", "Перенести историю Excel в базу…", "☁")) + it("wpprint", "Печать / PDF", "🖨") + it("wgset", "Виджет «Сейчас по плану»", "🪟") + (late ? it("wpmove", "Перенести несделанное (" + late + ")", "↪") : "") + "</div>";
   }
 
   /* ===== Аналитика времени (📈 в шапке «Плана недели»): факт из Excel-отчётов/журнала + план ===== */
@@ -315,7 +336,7 @@ window.WKP_INIT = function (X) {
   }
   function anRows(a, b) {
     const rows = []; let d = a, guard = 0; const last = b < todayISO() ? b : todayISO();
-    while (d <= last && guard++ < 1500) { factOf(d).forEach(x => rows.push({ day: d, s: x.s, e: x.e, d: x.d, cat: x.cat || "", grp: x.grp || (x.cat ? catGroup(x.cat) : "") || "", t: (x.l && x.l.title) || "", sg: x._sg || "", ad: x._a || "" })); d = addDays(d, 1); }
+    while (d <= last && guard++ < 1500) { factOf(d).forEach(x => rows.push({ day: d, s: x.s, e: x.e, d: x.d, cat: x.cat || "", grp: x.grp || (x.cat ? catGroup(x.cat) : "") || "", t: (x.l && x.l.title) || "", sg: x._sg || "", ad: x._a || "", lid: x._lid || "" })); d = addDays(d, 1); }
     return rows;
   }
   const anSum = (rows, f) => { const m = {}; rows.forEach(r => { const k = f(r); const e = m[k] || (m[k] = { k, d: 0, n: 0, g: r.grp }); e.d += r.d; e.n++; }); return Object.values(m).sort((x, y) => y.d - x.d); };
@@ -486,7 +507,7 @@ window.WKP_INIT = function (X) {
   let RSEM = null, RSEML = false, RCX = null, rcTm0 = 0;
   const rcId = r => "rc:" + (r.ad ? "a" + r.ad : r.sg || r.day + "|" + r.s + "|" + r.d);
   function rcAllDocs() {
-    const ks = new Set(Object.keys(W.hist || {})); if (W.xl && W.xl.mtime) Object.keys(W.xl.by).forEach(k => ks.add(k)); (W.ed.a || []).forEach(x => ks.add(x.day));
+    const ks = new Set(Object.keys(W.hist || {})); if (W.xl && W.xl.mtime) Object.keys(W.xl.by).forEach(k => ks.add(k)); (W.ed.a || []).forEach(x => ks.add(x.day)); Object.values(S.time_log).forEach(l => { if (l.start_at) ks.add(dayOf(l.start_at)); });
     const first = [...ks].sort()[0] || addDays(todayISO(), -365); return anRows(first, todayISO()).filter(r => r.t || r.cat).map(r => ({ l: { id: rcId(r), title: r.t || r.cat, note: r.t ? r.cat : "", r }, d: {} }));
   }
   function rcLex(q, docs) { const tk = wnrm(q).split(/\s+/).filter(t => t.length >= 3).map(t => t.slice(0, Math.max(3, t.length - 2))), o = new Set(); docs.forEach(d => { const tx = wnrm(d.l.title + " " + d.l.note); if (tk.some(t => tx.indexOf(t) >= 0)) o.add(d.l.id); }); return o; }
@@ -525,8 +546,8 @@ window.WKP_INIT = function (X) {
   function rcTsv() { return RCR.slice().sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.s - y.s).map(r => { const d = parseISO(r.day); return [pad2(d.getDate()) + "." + pad2(d.getMonth() + 1) + "." + d.getFullYear(), hh(r.s), hh(r.s + r.d), "", r.grp ? r.grp + " задачи" : "", r.cat, r.t.replace(/[\t\r\n]+/g, " ")]; }); }
   const rcRead = () => { const g = id => document.getElementById(id), e = RC.ed; if (!e || !g("wpr-d")) return null; return Object.assign(e, { day: g("wpr-d").value, s: rcTm(g("wpr-s").value), e: rcTm(g("wpr-e").value), cat: g("wpr-c").value.trim(), grp: g("wpr-g").value, t: g("wpr-t").value.trim() }); };
   function anSrc(a, b, rows) {
-    const all = {}; [W.hist, W.xl && W.xl.mtime ? W.xl.by : null].forEach(m => m && Object.keys(m).forEach(d => all[d] = 1)); const ds = Object.keys(all).sort(), inf = W.xl && W.xl.info;
-    let t = inf ? "Excel «" + esc(W.xl.name || "") + "»: " + xInfoTxt(inf) : ds.length ? "В памяти дней с данными из Excel: " + ds.length + " (" + ds[0] + " … " + ds[ds.length - 1] + ")" : "";
+    const all = {}; [W.hist, W.xl && W.xl.mtime ? W.xl.by : null].forEach(m => m && Object.keys(m).forEach(d => all[d] = 1)); if (W.off) Object.values(S.time_log).forEach(l => { if (l.start_at && l.wcat) all[dayOf(l.start_at)] = 1; }); const ds = Object.keys(all).sort(), inf = W.xl && W.xl.info;
+    let t = W.off ? "База «Мои дела»: дней с записями " + ds.length + (ds.length ? " (" + ds[0] + " … " + ds[ds.length - 1] + ")" : "") : inf ? "Excel «" + esc(W.xl.name || "") + "»: " + xInfoTxt(inf) : ds.length ? "В памяти дней с данными из Excel: " + ds.length + " (" + ds[0] + " … " + ds[ds.length - 1] + ")" : "";
     if (!rows.length && ds.length) t += (t ? ". " : "") + "<b>За выбранный период записей нет</b>, данные есть с " + ds[0] + " по " + ds[ds.length - 1] + ' — <a data-a="wpap" data-k="all" style="cursor:pointer;text-decoration:underline">показать всё время</a>';
     else if (!rows.length && !ds.length && W.xl) t += (t ? ". " : "") + "<b>Из файла не прочитано ни одной записи</b>. Проверь, что открыт именно отчёт со всеми записями (лист «Руководитель»)";
     return t ? '<div class="wpa-src">' + t + "</div>" : "";
@@ -612,17 +633,18 @@ window.WKP_INIT = function (X) {
     wprc(a) { const k = a.dataset.k, i = RC.cats.indexOf(k); if (i >= 0) RC.cats.splice(i, 1); else RC.cats.push(k); RC.lim = 200; render(); }, wprmore() { RC.lim += 300; render(); },
     wprrs() { Object.assign(RC, { g: "", cats: [], q: "", mn: "", mx: "", lim: 200 }); render(); },
     wprnw() { const [, b] = anRange(AN.p, AN.sh); RC.ed = { day: b > todayISO() ? todayISO() : b, s: 540, e: 600, cat: "", grp: "", t: "" }; render(); },
-    wpre(a) { const r = RCR[+a.dataset.k]; if (!r) return; RC.ed = { day: r.day, s: r.s, e: r.s + r.d, cat: r.cat, grp: r.grp, t: r.t, sg: r.sg, ad: r.ad }; render(); const el = document.querySelector(".wpa-ed2"); if (el) el.scrollIntoView({ block: "nearest" }); }, wprcn() { RC.ed = null; render(); },
+    wpre(a) { const r = RCR[+a.dataset.k]; if (!r) return; RC.ed = { day: r.day, s: r.s, e: r.s + r.d, cat: r.cat, grp: r.grp, t: r.t, sg: r.sg, ad: r.ad, lid: r.lid }; render(); const el = document.querySelector(".wpa-ed2"); if (el) el.scrollIntoView({ block: "nearest" }); }, wprcn() { RC.ed = null; render(); },
     wprsv() { const e = rcRead(); if (!e) return; if (e.s == null || e.e == null || e.e <= e.s) { toast("Проверь время: начало и конец вида 9:30, конец позже начала"); return; } if (!/^\d{4}-\d\d-\d\d$/.test(e.day)) { toast("Укажи дату"); return; }
+      if (W.off) { const grp0 = e.grp || catGroup(e.cat) || "", o = { title: e.t || "", wcat: e.cat || null, start_at: isoAt(e.day, e.s), end_at: isoAt(e.day, e.e) }; if (e.lid && S.time_log[e.lid]) updLog(e.lid, o); else addLog(o); RC.ed = null; toast("Сохранено в базе"); render(); return; }
       const grp = e.grp || catGroup(e.cat) || ""; const rec = { id: e.ad || Date.now().toString(36) + Math.random().toString(36).slice(2, 5), day: e.day, s: e.s, e: e.e, cat: e.cat, grp, t: e.t || e.cat };
       if (e.ad) { const i = W.ed.a.findIndex(x => x.id === e.ad); if (i >= 0) W.ed.a[i] = rec; else W.ed.a.push(rec); } else { if (e.sg) W.ed.m[e.sg] = 1; W.ed.a.push(rec); }
       rcSave(); RC.ed = null; toast("Сохранено"); render(); },
-    wprdl() { const e = RC.ed; if (!e) return; if (e.ad) W.ed.a = W.ed.a.filter(x => x.id !== e.ad); else if (e.sg) W.ed.m[e.sg] = 1; rcSave(); RC.ed = null; toast("Запись удалена из отчётов приложения (в самом Excel она остаётся)"); render(); },
+    wprdl() { const e = RC.ed; if (!e) return; if (W.off) { if (e.lid) delLog(e.lid); RC.ed = null; toast("Запись удалена из базы"); render(); return; } if (e.ad) W.ed.a = W.ed.a.filter(x => x.id !== e.ad); else if (e.sg) W.ed.m[e.sg] = 1; rcSave(); RC.ed = null; toast("Запись удалена из отчётов приложения (в самом Excel она остаётся)"); render(); },
     wprx() { const t = rcTsv().map(r => r.join("\t")).join("\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Скопировано строк: " + RCR.length + " (Дата, Начало, Конец, пусто, Задача, Тип, Описание)"), () => toast("Не вышло скопировать")); },
     async wprxl() { try { await loadXlsx(); const ws = XLSX.utils.aoa_to_sheet([["Дата", "Время начала задачи", "Время окончания задачи", "Время выполнения задачи", "Задача", "Тип задачи", "Подробное описание работ"]].concat(rcTsv())), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Записи"); XLSX.writeFile(wb, "zapisi_" + todayISO() + ".xlsx"); } catch (e) { toast("Не вышло: " + (e.message || e)); } },
     wpan() { W.an = !W.an; railSet(W.an); render(); }, wpap(a) { AN.p = a.dataset.k; AN.sh = 0; AN.cat = null; anSave(); render(); }, wpas(a) { AN.sh += +a.dataset.k; render(); }, wpat(a) { AN.tab = a.dataset.k; AN.cat = null; anSave(); render(); }, wpac(a) { const k = a.dataset.k || null; AN.cat = AN.cat === k ? null : k; if (AN.tab !== "ov") AN.tab = "ov"; render(); },
     wpasv(a) { const el = document.getElementById("wpa-ta-" + a.dataset.k); if (el) { anSet(a.dataset.k, el.value); toast("Сохранено"); render(); } },
-    wpundo() { uUndo(); }, wpredo() { uRedo(); }, wpfill(a) { fillWeek(a.dataset.k); }, wphist() { histPick(); },
+    wpundo() { uUndo(); }, wpredo() { uRedo(); }, wpfill(a) { fillWeek(a.dataset.k); }, wphist() { histPick(); }, wphdb() { histToDb(); },
     wpmm() { W.mm = !W.mm; render(); },
     wpfw() { W.fw = !W.fw; try { localStorage.setItem("mytasks_wpfw", W.fw ? "1" : ""); } catch (e) {} railSet(W.fw); render(); },
     wpday(a) { W.day = a.dataset.d; render(); },
@@ -777,7 +799,7 @@ window.WKP_INIT = function (X) {
   document.addEventListener("focusin", ev => { const t = ev.target; if (viewOn() && t.classList && t.classList.contains("wp-tc") && !t.dataset.cleared) { t.dataset.old = t.value; t.dataset.cleared = "1"; if (t.value) t.placeholder = t.value + " — выбери или набери"; t.value = ""; } });
   document.addEventListener("focusout", ev => { const t = ev.target; if (t.classList && t.classList.contains("wp-tc")) { delete t.dataset.cleared; if (!t.value && t.dataset.old) t.value = t.dataset.old; } });
   document.addEventListener("focusin", ev => { const c = ev.target.classList; if (viewOn() && c && (c.contains("wp-tf") || c.contains("wp-rin") || ev.target.id === "wp-t0")) { ev.target.select(); } });   // поле целиком выделено — новое значение просто печатается поверх
-  ["wpxl", "wpxlx", "wpshare", "wpprint", "wgset", "wpmove", "wpundo", "wpredo", "wpfill", "wphist"].forEach(k => { const f = acts[k]; if (f) acts[k] = function () { W.mm = false; const m = document.querySelector(".wp-mm"); if (m) m.remove(); return f.apply(this, arguments); }; });
+  ["wpxl", "wpxlx", "wpshare", "wpprint", "wgset", "wpmove", "wpundo", "wpredo", "wpfill", "wphist", "wphdb"].forEach(k => { const f = acts[k]; if (f) acts[k] = function () { W.mm = false; const m = document.querySelector(".wp-mm"); if (m) m.remove(); return f.apply(this, arguments); }; });
   document.addEventListener("click", ev => { if (W.mm && !ev.target.closest(".wp-mw")) { W.mm = false; const m = document.querySelector(".wp-mm"); if (m) m.remove(); } });
 
   /* --- заполнить неделю: прошлая неделя / факт прошлой недели / типичная неделя из истории --- */
@@ -867,7 +889,7 @@ window.WKP_INIT = function (X) {
   function wgHist() {
     const key = (W.xl ? W.xl.at : 0) + ":" + Object.keys(S.time_log).length + ":" + (W.hist ? Object.keys(W.hist).length : 0); if (HC && HC.key === key) return HC.list;
     const m = {}, add = (t, cat, day) => { t = String(t || "").trim(); if (!t || t.length > 200) return; const k = wnrm(t); if (!k) return; const e = m[k] || (m[k] = { t, k, w: k.split(" "), n: 0, c: {}, last: "" }); e.n++; if (cat) e.c[cat] = (e.c[cat] || 0) + 1; if (day > e.last) e.last = day; };
-    [W.hist, W.xl && W.xl.by].forEach(by => { if (by) Object.keys(by).forEach(d => by[d].forEach(x => { const t = x.l && x.l.title; if (t && wnrm(t) !== wnrm(x.cat)) add(t, x.cat, d); })); });
+    [W.off ? null : W.hist, W.off ? null : W.xl && W.xl.by].forEach(by => { if (by) Object.keys(by).forEach(d => by[d].forEach(x => { const t = x.l && x.l.title; if (t && wnrm(t) !== wnrm(x.cat)) add(t, x.cat, d); })); });
     Object.values(S.time_log).forEach(l => { if (l.title && l.end_at) add(l.title, l.wcat, String(l.end_at).slice(0, 10)); });
     const list = Object.values(m).map(e => { e.cat = Object.keys(e.c).sort((a, b) => e.c[b] - e.c[a])[0] || ""; return e; }); HC = { key, list }; return list;
   }
