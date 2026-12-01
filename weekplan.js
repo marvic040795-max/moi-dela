@@ -94,7 +94,7 @@ window.WKP_INIT = function (X) {
     }
     return { by, info };
   }
-  if (window.APP_CONFIG && APP_CONFIG.TEST) window.__wkp = { W, xParse, loadXlsx: () => loadXlsx(), render: () => render() };
+  if (window.APP_CONFIG && APP_CONFIG.TEST) window.__wkp = { W, rcDates, xParse, loadXlsx: () => loadXlsx(), render: () => render() };
   const xInfoTxt = i => i ? "записей " + i.n + (i.n ? " (" + i.min.slice(8) + "." + i.min.slice(5, 7) + "." + i.min.slice(0, 4) + " – " + i.max.slice(8) + "." + i.max.slice(5, 7) + "." + i.max.slice(0, 4) + ")" : "") + (i.lunch ? ", обедов " + i.lunch : "") + (i.nodate ? ", без даты " + i.nodate : "") + (i.noend ? ", без конца " + i.noend : "") + (i.zero ? ", нулевых " + i.zero : "") : "";
   async function xIngest(f) { await loadXlsx(); const { by, info } = xParse(await f.arrayBuffer()); W.xl = { by, name: f.name, mtime: f.lastModified, at: Date.now(), info }; idb.set("data", { by, name: f.name, mtime: f.lastModified, at: W.xl.at, info }); if (!info.n) toast("В файле нет записей: " + xInfoTxt(info)); }
   async function xRead(h) { xBusy = true; try { await xIngest(await h.getFile()); } catch (e) { toast("Факт из Excel: " + (e.message || e)); } xBusy = false; }
@@ -478,10 +478,30 @@ window.WKP_INIT = function (X) {
   let RCR = [];
   const rcSave = () => { idb.set("edits", W.ed); HC = null; };
   const rcTm = v => { const m = String(v || "").trim().match(/^(\d{1,2})(?:[:.]?(\d{2}))?$/); if (!m) return null; const h = +m[1], n = +(m[2] || 0); return h > 23 || n > 59 ? null : h * 60 + n; };
+  /* даты словами в запросе: «консультации в июле», «за март 2025», «на прошлой неделе», «вчера»: превращаются в период, из текста убираются */
+  const RC_MON = ["январ", "феврал", "март", "апрел", "ма", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"], RC_MN = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"], RC_STOP = new Set(["в", "во", "на", "за", "по", "с", "со", "к", "и", "о", "у", "от", "до", "из", "про"]);
+  function rcDates(q) {
+    const raw = String(q || "").match(/"[^"]+"|\S+/g) || [], w = raw.map(x => /^[-"]|\|/.test(x) ? "" : wnrm(x)), out = [], td = todayISO(), now = parseISO(td); let from = "", to = "", label = "";
+    const set = (a, b, l) => { from = a; to = b; label = l; }, ymd = (y, m, d) => y + "-" + pad2(m + 1) + "-" + pad2(d);
+    for (let i = 0; i < w.length; i++) {
+      const t = w[i], n1 = w[i + 1] || "", mi = RC_MON.findIndex((k, j) => k === "ма" ? /^ма[йяе]$/.test(t) : t.indexOf(k) === 0 && t.length <= k.length + 3);
+      if (mi >= 0) { let y = now.getFullYear(), ex = false; if (/^20\d\d$/.test(n1)) { y = +n1; ex = true; i++; } else if (mi > now.getMonth()) y--; set(ymd(y, mi, 1), ymd(y, mi, new Date(y, mi + 1, 0).getDate()), RC_MN[mi] + " " + y); continue; }
+      if (/^20\d\d$/.test(t) && !from) { set(t + "-01-01", t + "-12-31", t + " год"); continue; }
+      if (t === "вчера") { set(addDays(td, -1), addDays(td, -1), "вчера"); continue; } if (t === "сегодня") { set(td, td, "сегодня"); continue; }
+      const mon = addDays(td, -((now.getDay() + 6) % 7));
+      if ((t === "этой" || t === "прошлой") && n1 === "неделе") { const a = t === "этой" ? mon : addDays(mon, -7); set(a, addDays(a, 6), t === "этой" ? "эта неделя" : "прошлая неделя"); i++; continue; }
+      if ((t === "этом" || t === "прошлом") && n1 === "месяце") { let y = now.getFullYear(), m = now.getMonth() - (t === "прошлом" ? 1 : 0); if (m < 0) { m = 11; y--; } set(ymd(y, m, 1), ymd(y, m, new Date(y, m + 1, 0).getDate()), RC_MN[m] + " " + y); i++; continue; }
+      if ((t === "этом" || t === "прошлом") && n1 === "году") { const y = now.getFullYear() - (t === "прошлом" ? 1 : 0); set(y + "-01-01", y + "-12-31", y + " год"); i++; continue; }
+      if (!RC_STOP.has(t)) out.push(raw[i]);
+    }
+    return { q: out.join(" "), from, to, label };
+  }
   function rcFilter(rows, noText) {
-    const toks = noText ? [] : (RC.q.match(/"[^"]+"|\S+/g) || []).map(t => { let neg = t[0] === "-" && t.length > 1; if (neg) t = t.slice(1); const ex = t[0] === '"'; return { neg, ex, alts: t.replace(/"/g, "").split("|").map(wnrm).filter(Boolean) }; }).filter(t => t.alts.length);
+    const P = rcDates(RC.q);
+    const toks = noText ? [] : (P.q.match(/"[^"]+"|\S+/g) || []).map(t => { let neg = t[0] === "-" && t.length > 1; if (neg) t = t.slice(1); const ex = t[0] === '"'; return { neg, ex, alts: t.replace(/"/g, "").split("|").map(wnrm).filter(Boolean) }; }).filter(t => t.alts.length);
     const mn = parseFloat(String(RC.mn).replace(",", ".")), mx = parseFloat(String(RC.mx).replace(",", ".")), cs = RC.cats;
     return rows.filter(r => {
+      if (P.from && (r.day < P.from || r.day > P.to)) return false;
       if (RC.g && r.grp !== (RC.g === "none" ? "" : RC.g)) return false;
       if (cs.length && cs.indexOf(r.cat || "Без категории") < 0) return false;
       if (mn > 0 && r.d < mn) return false; if (mx > 0 && r.d > mx) return false;
@@ -506,9 +526,11 @@ window.WKP_INIT = function (X) {
   /* --- поиск по смыслу (тот же движок, что в Журнале: jrsem/, модель e5-small на устройстве; векторы — в IDB moidela-jrsem с ключами rc:…) --- */
   let RSEM = null, RSEML = false, RCX = null, rcTm0 = 0;
   const rcId = r => "rc:" + (r.ad ? "a" + r.ad : r.sg || r.day + "|" + r.s + "|" + r.d);
+  const rcAllRows = first => anRows(first, todayISO()).filter(r => r.t || r.cat);
+  function rcFirstDay() { const ks = new Set(Object.keys(W.hist || {})); if (W.xl && W.xl.mtime) Object.keys(W.xl.by).forEach(k => ks.add(k)); (W.ed.a || []).forEach(x => ks.add(x.day)); Object.values(S.time_log).forEach(l => { if (l.start_at) ks.add(dayOf(l.start_at)); }); return [...ks].sort()[0] || addDays(todayISO(), -365); }
   function rcAllDocs() {
     const ks = new Set(Object.keys(W.hist || {})); if (W.xl && W.xl.mtime) Object.keys(W.xl.by).forEach(k => ks.add(k)); (W.ed.a || []).forEach(x => ks.add(x.day)); Object.values(S.time_log).forEach(l => { if (l.start_at) ks.add(dayOf(l.start_at)); });
-    const first = [...ks].sort()[0] || addDays(todayISO(), -365); return anRows(first, todayISO()).filter(r => r.t || r.cat).map(r => ({ l: { id: rcId(r), title: r.t || r.cat, note: r.t ? r.cat : "", r }, d: {} }));
+    const first = [...ks].sort()[0] || addDays(todayISO(), -365); return rcAllRows(first).map(r => ({ l: { id: rcId(r), title: r.t || r.cat, note: r.t ? r.cat : "", r }, d: {} }));
   }
   function rcLex(q, docs) { const tk = wnrm(q).split(/\s+/).filter(t => t.length >= 3).map(t => t.slice(0, Math.max(3, t.length - 2))), o = new Set(); docs.forEach(d => { const tx = wnrm(d.l.title + " " + d.l.note); if (tk.some(t => tx.indexOf(t) >= 0)) o.add(d.l.id); }); return o; }
   function rcRefresh() { clearTimeout(rcTm0); rcTm0 = setTimeout(() => { const el = document.getElementById("wpr-out"); if (el && RCX && viewOn() && W.an && AN.tab === "rc") el.innerHTML = rcOut(RCX); }, 180); }
@@ -519,9 +541,9 @@ window.WKP_INIT = function (X) {
   }
   const rcSemOn = () => RC.sem && RC.q.trim();
   function rcOut(rows) {
-    let F, note = "";
-    if (rcSemOn() && RSEM) {
-      const base = rcFilter(rows, true), docs = base.map(r => ({ l: { id: rcId(r), title: r.t || r.cat, note: r.t ? r.cat : "", r }, d: {} })), res = RSEM.search(RC.q.trim(), docs);
+    let F, note = "", pn = ""; const P = rcDates(RC.q); if (P.from) { rows = rcAllRows(rcFirstDay()); pn = '<div class="wpa-n" style="margin:0 0 8px">📅 Период из запроса: <b>' + esc(P.label) + "</b> · ищу по всей истории (год можно указать: «июль 2025»)</div>"; }
+    if (rcSemOn() && P.q.trim() && RSEM) {
+      const base = rcFilter(rows, true), docs = base.map(r => ({ l: { id: rcId(r), title: r.t || r.cat, note: r.t ? r.cat : "", r }, d: {} })), res = RSEM.search(P.q.trim(), docs);
       F = res.items.map(x => x.l.r); RCR = F;
       note = RSEM.ready() ? (res.pending ? '<div class="jrs-sem">Считаю смысл запроса…</div>' : "") + RSEM.statusHTML({ mode: "s" }).replace('data-a="jrsemgo"', 'data-a="wprsemgo"').replace('class="btn"', 'class="wp-b on"').replace(/<div class="jrs-sem ok">.*?<\/div>/, "") + (res.unindexed ? '<div class="wpa-n" style="margin:0 0 8px">Ещё не в индексе: ' + res.unindexed + " записей из " + base.length + " — они появятся в поиске по мере индексации.</div>" : "") : RSEM.statusHTML({ mode: "s" }).replace('data-a="jrsemgo"', 'data-a="wprsemgo"').replace('class="btn"', 'class="wp-b on"');
     } else {
@@ -532,7 +554,7 @@ window.WKP_INIT = function (X) {
       + RCR.slice(0, RC.lim).map((r, i) => { const d = parseISO(r.day); return '<tr data-a="wpre" data-k="' + i + '"><td>' + pad2(d.getDate()) + "." + pad2(d.getMonth() + 1) + "." + String(d.getFullYear()).slice(2) + "</td><td>" + hh(r.s) + "</td><td>" + hh(r.s + r.d) + "</td><td>" + fdur(r.d) + '</td><td><i style="background:' + cc(r.cat || "Без категории") + '"></i>' + esc(r.cat || "Без категории") + '</td><td><span class="wpa-gp" style="background:' + (GC[r.grp] || GC[""]) + '">' + esc(r.grp || "без типа") + "</span></td><td>" + esc(r.t) + "</td><td>" + (r.ad ? "✎" : "") + "</td></tr>"; }).join("") + "</table>"
       + (RCR.length > RC.lim ? '<div style="text-align:center;margin-top:8px"><button class="wp-b" data-a="wprmore">Показать ещё (' + (RCR.length - RC.lim) + ")</button></div>" : RCR.length ? "" : '<div class="wpa-n" style="padding:14px">Ничего не найдено</div>') + "</div>";
     const sh = (k, t) => '<th><a data-a="wprs" data-k="' + k + '" style="cursor:pointer">' + t + (RC.so === k && !rcSemOn() ? (RC.dr > 0 ? " ▲" : " ▼") : "") + "</a></th>";
-    return '<div class="wpa-n" style="margin:0 0 8px">' + (rcSemOn() ? "🧠 по смыслу: " : "") + "записей " + F.length + " из " + rows.length + " · " + fh(F.reduce((s, r) => s + r.d, 0)) + "</div>" + note + rcPivot(F) + tbl(sh);
+    return '<div class="wpa-n" style="margin:0 0 8px">' + (rcSemOn() ? "🧠 по смыслу: " : "") + "записей " + F.length + " из " + rows.length + " · " + fh(F.reduce((s, r) => s + r.d, 0)) + "</div>" + pn + note + rcPivot(F) + tbl(sh);
   }
   function anRc(a, b, rows) {
     RCX = rows; const cs = anSum(rows, r => r.cat || "Без категории");
