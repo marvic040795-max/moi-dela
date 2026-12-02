@@ -1079,7 +1079,11 @@ window.WKP_INIT = function (X) {
     catch (e) { toast("Не удалось открыть окошко: " + (e && e.message || e)); return; }
     if (!WGW) { toast("Браузер не открыл окно — разреши для сайта всплывающие окна"); return; }
     WG.want = true; wgSave(); wgBnr(); wgSetup();
+    if (window.__wga) { window.__wga = 0; setTimeout(() => { if (wgOpened() && !WGF) { wgEnter.w = 1; wgForm(true); } }, 200); }
   }
+  /* клик по уведомлению «Что делал?»: виджет открыт — сразу форма «Засечка»; закрыт — плашка «Вернуть виджет», после клика по ней виджет откроется уже с формой */
+  window.__wgGo = () => { try { if (wgOpened()) { if (!WGF) { wgEnter.w = 1; wgForm(true); } try { WGW.focus(); } catch (e) {} } else { window.__wga = 1; WG.want = true; wgSave(); wgBnr(); } } catch (e) {} };
+  if (/[?&]wga=1/.test(location.search)) window.__wgGo();
   /* после перезагрузки страницы/браузера окно виджета пропадает, а открыть его без клика Chrome не даёт — показываем кнопку «Вернуть виджет» */
   let wgUnl = false; window.addEventListener("beforeunload", () => { wgUnl = true; }); window.addEventListener("pagehide", () => { wgUnl = true; });
   function wgBnr() {
@@ -1178,9 +1182,9 @@ window.WKP_INIT = function (X) {
   }
   let AC = null;
   function wgBeep() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.25); } catch (e) {} }
-  function wgNotify(title, body, tag) {
+  function wgNotify(title, body, tag, data) {
     let shown = false;
-    try { if ("Notification" in window && Notification.permission === "granted") { shown = true; const o = { body, tag, renotify: true };
+    try { if ("Notification" in window && Notification.permission === "granted") { shown = true; const o = { body, tag, renotify: true }; if (data) o.data = data;
       (navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null)).then(r => r ? r.showNotification(title, o) : new Notification(title, o)).catch(() => { try { new Notification(title, o); } catch (e) {} }); } } catch (e) {}
     if (!shown) toast(title + " — " + body, { ms: 8000 });
     if (WG.snd) wgBeep();
@@ -1191,7 +1195,7 @@ window.WKP_INIT = function (X) {
   function wgTick() {
     wgDraw(); if (!WG.on) return;
     const st = wgState(), n = st.n, c = st.cur, x = st.nxt;
-    if (WG.ask && !WGF && new Date().getHours() < 17) { const m = wgMarkMs(); if (m) { const base = Math.max(m, WG.lastAsk || 0); if (Date.now() - base >= WG.ask * 60000) { WG.lastAsk = Date.now(); wgNotify("Что делал?", "Прошло " + wgDur((Date.now() - m) / 60000) + " с " + wgHM(m) + ". Нажми «Засечка» в виджете.", "wg-a"); } } }
+    if (WG.ask && !WGF && new Date().getHours() < 17) { const m = wgMarkMs(); if (m) { const base = Math.max(m, WG.lastAsk || 0); if (Date.now() - base >= WG.ask * 60000) { WG.lastAsk = Date.now(); wgNotify("Что делал?", "Прошло " + wgDur((Date.now() - m) / 60000) + " с " + wgHM(m) + ". Нажми — откроется «Засечка».", "wg-a", { wga: 1 }); } } }
     if (c) { const k = c.t.id + "@" + c.t.plan_start;
       if (WG.ns && n - c.s < 5 && wgOnce("s" + k)) wgNotify("Сейчас: " + tName(c.t), hh(c.s) + "–" + hh(c.e) + " · " + wgDur(c.e - c.s), "wg-s");
       if (WG.ne && c.e - n <= WG.ne && c.e - c.s > WG.ne && wgOnce("e" + k)) wgNotify("Пора заканчивать: " + tName(c.t), "Осталось " + wgDur(c.e - n) + " (до " + hh(c.e) + ")", "wg-e"); }
