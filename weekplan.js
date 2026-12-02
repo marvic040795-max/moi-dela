@@ -1054,16 +1054,20 @@ window.WKP_INIT = function (X) {
     const rest = wgFFreeMs(f) - f.rows.reduce((q, r) => q + r.min, 0) * 60000;
     if (row && row.min) {
       if (row.min * 60000 > rest + 30000) return say("Больше остатка отрезка (" + wgDur(Math.max(0, rest / 60000)) + ")", "wf-m");
-      if (!final && row.min * 60000 < rest - 30000) { f.rows.push(row); f.tid = null; f.si = 0; f.catAuto = true; ["wf-d", "wf-m", "wf-c"].forEach(i => { d.getElementById(i).value = ""; }); wgFInfo(); wgSugDraw(); d.getElementById("wf-d").focus(); return true; }
+      if (row.min * 60000 < rest - 30000) { f.rows.push(row); wgSaveForm(true); return true; }
     }
     if (row && !row.min) { row.min = Math.round(rest / 60000); if (row.min < 1) return say("Не осталось времени: сдвинь начало или конец", "wf-t0"); }
     if (row) f.rows.push(row);
     wgSaveForm(); return true;
   }
-  function wgSaveForm() { const f = WGF; if (!f || !f.rows.length) return; const tl = wgFTl(f, f.rows); let mark = f.start;
+  function wgSaveForm(keep) { const f = WGF; if (!f || !f.rows.length) return; const tl = wgFTl(f, f.rows); let mark = f.start;
     tl.forEach(x => { addLog({ title: x.lunch ? "Обед" : x.r.d, note: "", start_at: new Date(x.st).toISOString(), end_at: new Date(x.en).toISOString(), wcat: x.lunch ? wgLunchCat() : x.r.cat, task_id: x.lunch ? null : x.r.tid || null }); if (!x.lunch && x.en > mark) mark = x.en; });
     const n = f.rows.length, tot = f.rows.reduce((q, r) => q + r.min, 0), c1 = f.rows[0].cat;
-    wgMarkSet(mark); wgRepAcc(); WGF = null; WGH = ""; toast("Записано: " + (n > 1 ? n + " дел · " : c1 + " · ") + wgDur(tot)); render(); if (WGENT) wgEnd(); else { wgResize(wgH()); wgDraw(); } }
+    wgMarkSet(mark); wgRepAcc();
+    if (keep && wgOpened() && Date.now() - wgMarkMs() > 60000) {   // отрезок покрыт не весь — то же окно остаётся и ждёт следующее дело с конца только что записанного
+      WGF = { start: wgMarkMs(), end: Date.now(), rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() }; WGF.lunch = wgFLunch(WGF); WGH = ""; toast("Записано: " + (n > 1 ? n + " дел · " : c1 + " · ") + wgDur(tot) + ". Дальше с " + wgHM(WGF.start)); render();
+      const root = WGW.document.getElementById("wg"); if (root) { root.innerHTML = wgFormHTML(); wgFInfo(); wgSugDraw(); const e = WGW.document.getElementById("wf-d"); if (e) e.focus(); } return; }
+    WGF = null; WGH = ""; toast("Записано: " + (n > 1 ? n + " дел · " : c1 + " · ") + wgDur(tot)); render(); if (WGENT) wgEnd(); else { wgResize(wgH()); wgDraw(); } }
   function wgDraw() {
     if (WGF || WGE) return;
     if (!wgOpened()) { WGW = null; return; }
