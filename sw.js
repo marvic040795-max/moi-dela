@@ -1,5 +1,5 @@
 // Версию поднимай при каждом обновлении оболочки (иконки/манифест). index.html отдаётся из кэша мгновенно и обновляется в фоне.
-const CACHE = "moidela-shell-v359";
+const CACHE = "moidela-shell-v360";
 const SHELL = ["./", "./index.html", "./webshooter.png", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png", "./manifest-journal.json", "./manifest-food.json", "./manifest-tasks.json", "./notes.js", "./knowledge.js", "./knowledge-data.js", "./health.js", "./weekplan.js", "./jrsearch.js", "./vendor/xlsx.mini.js", "./icon-journal-192.png", "./icon-food-192.png", "./icon-tasks-192.png", "./foods.json?v=4"];
 
 self.addEventListener("install", e => {
@@ -65,8 +65,8 @@ self.addEventListener("notificationclick", e => {
   const dt = e.notification.data || {}, id = dt.id;
   if (dt.wga) {   // «Что делал?» из виджета: открыть форму «Засечка»
     e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
-      if (cs.length) { cs[0].postMessage({ type: "wga" }); return cs[0].focus(); }
-      return self.clients.openWindow("./?wga=1");
+      if (cs.length) { cs[0].postMessage({ type: "wga", gap: !!dt.gap }); return cs[0].focus(); }
+      return self.clients.openWindow("./?wga=1" + (dt.gap ? "&gap=1" : ""));
     }));
     return;
   }

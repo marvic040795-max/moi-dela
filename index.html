@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "02.12 13:21";
+const BUILD = "03.12 06:23";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -7560,7 +7560,7 @@ function init() {
   try { const q = new URLSearchParams(location.search); if (q.get("url") || q.get("text") || q.get("title")) { pendingShare = { title: q.get("title") || "", text: q.get("text") || "", url: q.get("url") || "" }; history.replaceState(null, "", location.pathname); } } catch (e) {}
   try { const q = new URLSearchParams(location.search); if (q.get("add")) { pendingAdd = true; voiceAuto = q.get("add") !== "0" && q.get("voice") !== "0"; q.delete("add"); q.delete("voice"); const r = q.toString(); history.replaceState(null, "", location.pathname + (r ? "?" + r : "")); } else if (jget("mytasks_openadd", false) && !q.get("t") && !q.get("url") && !q.get("text")) { pendingAdd = true; voiceAuto = true; } } catch (e) {}
   try { pendingOpen = new URLSearchParams(location.search).get("t"); if (pendingOpen) history.replaceState(null, "", location.pathname); } catch (e) {}
-  if ("serviceWorker" in navigator && !CFG0.TEST) navigator.serviceWorker.addEventListener("message", ev => { const d = ev.data; if (d && d.type === "open" && d.id) { pendingOpen = d.id; render(); } if (d && d.type === "wga") { try { window.__wgGo && window.__wgGo(); } catch (e) {} } if (d && d.type === "ng") { try { ngLoad(true); NG.snooze = 0; setTimeout(ngTick, 300); } catch (e) {} } });
+  if ("serviceWorker" in navigator && !CFG0.TEST) navigator.serviceWorker.addEventListener("message", ev => { const d = ev.data; if (d && d.type === "open" && d.id) { pendingOpen = d.id; render(); } if (d && d.type === "wga") { try { window.__wgGo && window.__wgGo(d.gap); } catch (e) {} } if (d && d.type === "ng") { try { ngLoad(true); NG.snooze = 0; setTimeout(ngTick, 300); } catch (e) {} } });
   try { if (isMobile() && !new URLSearchParams(location.search).get("app") && !pendingShare && !pendingOpen) ui.left = true; } catch (e) {}   // обычный запуск с телефона — главное меню, «назад» закрывает приложение, как все
   applyTheme(); boot();
   setTimeout(videoCatchup, 6000); setTimeout(checkBuild, 1500); setInterval(checkBuild, 300000);
