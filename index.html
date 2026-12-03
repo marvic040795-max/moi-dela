@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "03.12 06:23";
+const BUILD = "03.12 06:27";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -658,7 +658,7 @@ function rpSet(ok) { if (ok === RP) return; RP = ok; COLS.tasks = tcols(); try {
 function toRow(tbl, o) {
   const r = {}; COLS[tbl].forEach(k => { r[k] = o[k] === undefined ? null : o[k]; });
   if (tbl === "tasks") { r.note = r.note == null ? "" : r.note; r.remind_queue = Array.isArray(r.remind_queue) ? r.remind_queue : []; r.steps = r.steps || []; r.files = r.files || []; r.done = !!r.done; r.starred = !!r.starred; r.my_day = !!r.my_day; r.status = r.status || "active"; r.title = r.title || "(без названия)"; }
-  else if (tbl === "time_log") { r.title = r.title || ""; r.note = r.note || ""; }
+  else if (tbl === "time_log") { r.title = r.title || ""; r.note = r.note || ""; if (JX && !r.kind) r.kind = "t"; }   // kind в базе not null (default «t»): записи виджета/импорта без него отклонялись
   else if (tbl === "foods" || tbl === "food_log" || tbl === "weight_log" || tbl === "user_settings") { if (r.portions === null) r.portions = []; if (r.data === null) r.data = {}; }
   else { r.icon = r.icon == null ? "🗂️" : r.icon; r.position = r.position || 0; r.name = r.name || "Список"; }
   return r;
@@ -672,6 +672,7 @@ function errText(e) {
   const m = (e && (e.message || e.error_description)) || String(e);
   if (/fetch|network|Load failed|abort/i.test(m)) return "нет связи";
   if (/JWT|expired|token/i.test(m)) return "сессия истекла — войдите заново";
+  if (/not-null|null value in column/i.test(m)) return "в записи не заполнено обязательное поле: " + ((/column "?([\w.]+)"?/i.exec(m) || [])[1] || "?");
   if (/column|schema cache/i.test(m)) return "в базе нет поля: " + ((/'([\w.]+)' column|column "?([\w.]+)"?/i.exec(m) || [])[1] || (/column "?([\w.]+)/i.exec(m) || [])[1] || String(m).slice(0, 70)) + " — нужна свежая миграция (последняя v26)";
   return String(m).slice(0, 90);
 }
