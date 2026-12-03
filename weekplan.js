@@ -909,16 +909,18 @@ window.WKP_INIT = function (X) {
   const wnrm = x => String(x || "").toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/g, " ").trim();
   function wgHist() {
     const key = (W.xl ? W.xl.at : 0) + ":" + Object.keys(S.time_log).length + ":" + (W.hist ? Object.keys(W.hist).length : 0); if (HC && HC.key === key) return HC.list;
-    const m = {}, add = (t, cat, day) => { t = String(t || "").trim(); if (!t || t.length > 200) return; const k = wnrm(t); if (!k) return; const e = m[k] || (m[k] = { t, k, w: k.split(" "), n: 0, c: {}, last: "" }); e.n++; if (cat) e.c[cat] = (e.c[cat] || 0) + 1; if (day > e.last) e.last = day; };
+    const m = {}, add = (t, cat, day, ts) => { t = String(t || "").trim(); if (!t || t.length > 200) return; const k = wnrm(t); if (!k) return; const e = m[k] || (m[k] = { t, k, w: k.split(" "), n: 0, c: {}, last: "", ts: 0 }); e.n++; if (cat) e.c[cat] = (e.c[cat] || 0) + 1; if (day > e.last) e.last = day; const tm = Date.parse(ts || day + "T12:00:00") || 0; if (tm > e.ts) e.ts = tm; };
     [W.off ? null : W.hist, W.off ? null : W.xl && W.xl.by].forEach(by => { if (by) Object.keys(by).forEach(d => by[d].forEach(x => { const t = x.l && x.l.title; if (t && wnrm(t) !== wnrm(x.cat)) add(t, x.cat, d); })); });
-    Object.values(S.time_log).forEach(l => { if (l.title && l.end_at) add(l.title, l.wcat, String(l.end_at).slice(0, 10)); });
+    Object.values(S.time_log).forEach(l => { if (l.title && l.end_at) add(l.title, l.wcat, dayOf(l.end_at), l.end_at); });
     const list = Object.values(m).map(e => { e.cat = Object.keys(e.c).sort((a, b) => e.c[b] - e.c[a])[0] || ""; return e; }); HC = { key, list }; return list;
   }
   function wgSug(q) {
     const words = wnrm(q).split(" ").filter(Boolean), today = todayISO(), out = [], seen = {};
     const pd = WGF && WGF.day ? WGF.day : today, plan = planOf(pd).filter(x => pd !== today || !x.t.done).map(x => ({ t: tName(x.t), k: wnrm(tName(x.t)), w: wnrm((x.t.title || "") + " " + tName(x.t)).split(" "), cat: catMain(x.t) ? catMain(x.t).name : "", tid: x.t.id, pl: 1, n: 0, last: "9" }));
-    const sc = e => { let ok = 0; for (const w of words) if (e.w.some(x => x.startsWith(w))) ok++; else if (e.k.indexOf(w) >= 0) ok += 0.5; else return -1; return ok + (e.pl ? 20 : 0) + Math.min(3, Math.log2(e.n + 1)) + (e.last >= addDays(today, -30) ? 0.5 : 0); };
-    plan.concat(wgHist()).forEach(e => { const v = words.length ? sc(e) : (e.pl ? 5 : e.last >= addDays(today, -14) ? e.n * 0.1 + 1 : -1); if (v >= 0 && !seen[e.k]) { seen[e.k] = 1; out.push({ e, v }); } });
+    /* свежесть: чем позже внесена такая запись, тем выше (недавно вносил — скорее всего продолжаешь то же дело): до +12 сразу после записи, спад за ~6 ч, дальше мелкая добавка за дни */
+    const rec = e => { if (!e.ts) return 0; const h = Math.max(0, Date.now() - e.ts) / 3600000, d = h / 24; return 12 * Math.exp(-h / 6) + (d <= 3 ? 2 : d <= 14 ? 1 : d <= 30 ? 0.5 : 0); };
+    const sc = e => { let ok = 0; for (const w of words) if (e.w.some(x => x.startsWith(w))) ok++; else if (e.k.indexOf(w) >= 0) ok += 0.5; else return -1; return ok + (e.pl ? 20 : 0) + Math.min(3, Math.log2(e.n + 1)) + rec(e); };
+    plan.concat(wgHist()).forEach(e => { const v = words.length ? sc(e) : (e.pl ? 5 : e.last >= addDays(today, -14) ? rec(e) + Math.min(2, e.n * 0.05) : -1); if (v >= 0 && !seen[e.k]) { seen[e.k] = 1; out.push({ e, v }); } });
     return out.sort((a, b) => b.v - a.v).slice(0, 10).map(x => x.e);
   }
   const wgMs = (min, day) => new Date(isoAt(day || todayISO(), min)).getTime();
