@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "04.12 21:45";
+const BUILD = "05.12 17:40";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1219,7 +1219,7 @@ document.addEventListener("paste", e => {   // Ctrl+V: картинка/файл
   if (!open && (typing || isMobile())) return;      // без открытой задачи — только если фокус не в поле ввода
   e.preventDefault(); const d = new Date(), z = n => String(n).padStart(2, "0");
   const named = fs.map(f => (/^image\//.test(f.type) && (!f.name || /^image\.\w+$/i.test(f.name))) ? new File([f], "Снимок " + z(d.getDate()) + "." + z(d.getMonth() + 1) + " " + z(d.getHours()) + "-" + z(d.getMinutes()) + (/jpe?g$/.test(f.type) ? ".jpg" : ".png"), { type: f.type }) : f);
-  if (open) { uploadAll(named, selId); } else fileTransfer(named);
+  if (open) { uploadAll(named, selId); } else fileTransfer(named, view === "files" ? ui.fdir : null);   // в «Файлах» — в открытую папку
 });
 /* ----- раздел «Файлы»: хранилище (внутри — задачи списка «Файлы», поэтому «Поделиться» с телефона и синк работают как раньше) ----- */
 const filesList = () => listsArr().find(x => /^файлы$/i.test(x.name));
