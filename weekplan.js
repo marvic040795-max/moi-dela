@@ -35,6 +35,7 @@ window.WKP_INIT = function (X) {
     return best === null ? snap(m) : best;
   }
   const hh = m => { m = Math.round(m); return Math.floor(m / 60) + ":" + pad2(m % 60); };
+  const wkLog = l => !!l.wcat;   // рабочая запись журнала = с рабочей категорией; остальное в «Журнале» — личное и в план/виджет не попадает
   const fh = m => { const h = m / 60; return (Math.round(h * 10) / 10).toString().replace(".", ",") + " ч"; };
   const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
   const tName = t => { const x = String(t.title || ""), i = x.indexOf("__"); return (i > 0 ? x.slice(0, i) : x.split("\n")[0]).trim() || "(без названия)"; };   // короткое имя: текст до «__», иначе первая строка
@@ -194,7 +195,7 @@ window.WKP_INIT = function (X) {
   function factRaw(day) { if (!W.off && W.xl && W.xl.by && W.xl.mtime && W.xl.by[day]) return W.xl.by[day].slice().sort((a, b) => a.s - b.s);
     if (!W.off && W.hist && W.hist[day]) return W.hist[day].slice().sort((a, b) => a.s - b.s);
     if (!W.off && W.xl && W.xl.by && W.xl.mtime) return [];
-    const r = [], src = TLX ? (TLX[day] || []) : Object.values(S.time_log).filter(l => l.start_at && dayOf(l.start_at) === day); for (const l of src) { const s = minOf(l.start_at), d = Math.max(5, Math.round((Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000) || 5); r.push({ l, cat: l.wcat || "", grp: l.wcat ? catGroup(l.wcat) : "", s, e: Math.min(s + d, 1440), d }); } return r.sort((a, b) => a.s - b.s); }
+    const r = [], src = (TLX ? (TLX[day] || []) : Object.values(S.time_log).filter(l => l.start_at && dayOf(l.start_at) === day)).filter(wkLog); for (const l of src) { const s = minOf(l.start_at), d = Math.max(5, Math.round((Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000) || 5); r.push({ l, cat: l.wcat || "", grp: l.wcat ? catGroup(l.wcat) : "", s, e: Math.min(s + d, 1440), d }); } return r.sort((a, b) => a.s - b.s); }
   const edSig = (day, x) => day + "|" + x.s + "|" + x.e + "|" + String((x.l && x.l.title) || "").slice(0, 40);
   function factOf(day) {   // + правки поверх Excel/истории/журнала: скрытые строки, свои и исправленные записи (W.ed)
     if (W.off) return factRaw(day).map(x => { x._lid = x.l && x.l.id; return x; });   // история уже в базе: факт = журнал, правки идут прямо в него
@@ -1007,13 +1008,13 @@ window.WKP_INIT = function (X) {
   }
   /* --- таймер «с последней засечки» и запись «что делал» (замена тикания в AHK) --- */
   let WGF = null;
-  const wgLastEnd = () => { let b = null; const td = todayISO(); for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !l.end_at || dayOf(l.end_at) !== td) continue; if (!b || l.end_at > b) b = l.end_at; } return b; };
+  const wgLastEnd = () => { let b = null; const td = todayISO(); for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.end_at || dayOf(l.end_at) !== td) continue; if (!b || l.end_at > b) b = l.end_at; } return b; };
   function wgMarkMs() { let m = 0; const le = wgLastEnd(); if (le) m = Date.parse(le); try { const o = JSON.parse(localStorage.getItem("mytasks_wpmark") || "null"); if (o && o.d === todayISO() && o.t > m) m = o.t; } catch (e) {} if (!m) m = Math.min(new Date(isoAt(todayISO(), 480)).getTime(), Date.now() - 60000); return m; }
   function wgMarkSet(ms) { try { localStorage.setItem("mytasks_wpmark", JSON.stringify({ d: todayISO(), t: ms })); } catch (e) {} }
   const wgHM = ms => { const d = new Date(ms); return hh(d.getHours() * 60 + d.getMinutes()); };
   const wgClk = ms => { const q = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(q / 3600), m = Math.floor(q % 3600 / 60); return (h ? h + ":" + pad2(m) : m) + ":" + pad2(q % 60); };
   /* ---- «то же» / полоска дня / новое дело / офлайн-индикатор ---- */
-  const wgLast = () => { let b = null; const td = todayISO(); for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !l.title || !l.end_at || dayOf(l.end_at) !== td) continue; if (!b || l.end_at > b.end_at) b = l; } return b; };
+  const wgLast = () => { let b = null; const td = todayISO(); for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.title || !l.end_at || dayOf(l.end_at) !== td) continue; if (!b || l.end_at > b.end_at) b = l; } return b; };
   function wgSame() {
     const l = wgLast(), m = wgMarkMs(), n = Date.now();
     if (!l) { toast("Сегодня ещё нет записей — внеси первую через «Засечку»"); return; }
@@ -1025,7 +1026,7 @@ window.WKP_INIT = function (X) {
   function wgStrip(day) {
     const s0 = wgMs(WS(), day), n = Date.now(), e0 = Math.max(wgMs(WE(), day), day === todayISO() ? n + 1800000 : 0), span = e0 - s0; if (span <= 0) return "";
     const pc = x => Math.max(0, Math.min(100, (x - s0) / span * 100)); let h = "";
-    for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !l.start_at || !l.end_at || dayOf(l.start_at) !== day) continue; const a = Date.parse(l.start_at), b = Date.parse(l.end_at); if (!(b > a)) continue; h += '<i style="left:' + pc(a) + "%;width:" + Math.max(0.4, pc(b) - pc(a)) + "%;background:" + wgGrpCol(l.wcat) + '" title="' + esc(wgHM(a) + "–" + wgHM(b) + " " + (l.title || "") + (l.wcat ? " · " + l.wcat : "")) + '"></i>'; }
+    for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.start_at || !l.end_at || dayOf(l.start_at) !== day) continue; const a = Date.parse(l.start_at), b = Date.parse(l.end_at); if (!(b > a)) continue; h += '<i style="left:' + pc(a) + "%;width:" + Math.max(0.4, pc(b) - pc(a)) + "%;background:" + wgGrpCol(l.wcat) + '" title="' + esc(wgHM(a) + "–" + wgHM(b) + " " + (l.title || "") + (l.wcat ? " · " + l.wcat : "")) + '"></i>'; }
     if (day === todayISO()) h += '<u style="left:' + pc(n) + '%"></u>';
     return '<div class="sb" title="Полоска дня: цвет — тип, серое — пропуски">' + h + "</div>";
   }
@@ -1055,7 +1056,7 @@ window.WKP_INIT = function (X) {
     const key = (W.xl ? W.xl.at : 0) + ":" + Object.keys(S.time_log).length + ":" + (W.hist ? Object.keys(W.hist).length : 0); if (HC && HC.key === key) return HC.list;
     const m = {}, add = (t, cat, day, ts) => { t = String(t || "").trim(); if (!t || t.length > 200) return; const k = wnrm(t); if (!k) return; const e = m[k] || (m[k] = { t, k, w: k.split(" "), n: 0, c: {}, last: "", ts: 0 }); e.n++; if (cat) e.c[cat] = (e.c[cat] || 0) + 1; if (day > e.last) e.last = day; const tm = Date.parse(ts || day + "T12:00:00") || 0; if (tm > e.ts) e.ts = tm; };
     [W.off ? null : W.hist, W.off ? null : W.xl && W.xl.by].forEach(by => { if (by) Object.keys(by).forEach(d => by[d].forEach(x => { const t = x.l && x.l.title; if (t && wnrm(t) !== wnrm(x.cat)) add(t, x.cat, d); })); });
-    Object.values(S.time_log).forEach(l => { if (l.title && l.end_at) add(l.title, l.wcat, dayOf(l.end_at), l.end_at); });
+    Object.values(S.time_log).forEach(l => { if (l.title && l.end_at && wkLog(l)) add(l.title, l.wcat, dayOf(l.end_at), l.end_at); });
     const list = Object.values(m).map(e => { e.cat = Object.keys(e.c).sort((a, b) => e.c[b] - e.c[a])[0] || ""; return e; }); HC = { key, list }; return list;
   }
   function wgSug(q) {
@@ -1076,7 +1077,7 @@ window.WKP_INIT = function (X) {
   /* день: внесено (без обеда), пропуски внутри рабочего окна (сегодня — до «сейчас», прошлый день — до конца рабочего дня или последней записи), конец последней записи */
   function wgDayInfo(day) {
     const iv = []; let lunch = 0;
-    for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !l.start_at || !l.end_at || dayOf(l.start_at) !== day) continue; const a = Date.parse(l.start_at), b = Date.parse(l.end_at); if (!(b > a)) continue; iv.push([a, b]); if (l.wcat && catGroup(l.wcat) === "Обед") lunch += (b - a) / 60000; }
+    for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.start_at || !l.end_at || dayOf(l.start_at) !== day) continue; const a = Date.parse(l.start_at), b = Date.parse(l.end_at); if (!(b > a)) continue; iv.push([a, b]); if (l.wcat && catGroup(l.wcat) === "Обед") lunch += (b - a) / 60000; }
     iv.sort((x, y) => x[0] - y[0]); const mg = []; iv.forEach(x => { const t = mg[mg.length - 1]; if (t && x[0] <= t[1]) t[1] = Math.max(t[1], x[1]); else mg.push([x[0], x[1]]); });
     const all = mg.reduce((q, x) => q + (x[1] - x[0]) / 60000, 0), last = mg.length ? mg[mg.length - 1][1] : 0, s0 = wgMs(WS(), day), e0 = day === todayISO() ? Date.now() : Math.max(wgMs(WE(), day), last), gaps = []; let cur = s0;
     mg.forEach(x => { if (x[0] > cur) gaps.push([cur, Math.min(x[0], e0)]); cur = Math.max(cur, x[1]); }); if (e0 > cur) gaps.push([cur, e0]);
@@ -1155,7 +1156,7 @@ window.WKP_INIT = function (X) {
   const wgRep = () => { try { const o = JSON.parse(localStorage.getItem("mytasks_wprep") || "null"); if (o && o.d === todayISO()) return o; } catch (e) {} return { d: todayISO(), ms: 0, t0: 0 }; };
   let WGE = null, WGE0 = 0;
   const wgTm = v => { v = String(v || "").trim().replace(/[.,;]/g, ":"); let m = /^(\d{1,2}):(\d{2})$/.exec(v) || /^(\d{1,2})(\d{2})$/.exec(v); if (!m) { m = /^(\d{1,2})$/.exec(v); if (!m) return null; return +m[1] < 24 ? +m[1] * 60 : null; } return +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
-  function wgLog(day) { const td = day || todayISO(); return Object.values(S.time_log).filter(l => l.kind !== "p" && l.start_at && l.end_at && dayOf(l.start_at) === td).sort((a, b) => (a.start_at < b.start_at ? 1 : -1)); }
+  function wgLog(day) { const td = day || todayISO(); return Object.values(S.time_log).filter(l => l.kind !== "p" && wkLog(l) && l.start_at && l.end_at && dayOf(l.start_at) === td).sort((a, b) => (a.start_at < b.start_at ? 1 : -1)); }
   function wgListHTML(day) {
     const L = wgLog(day), tot = L.reduce((q, l) => q + Math.max(0, (Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000), 0), bg = {}; L.forEach(l => { const g = l.wcat ? catGroup(l.wcat) : ""; if (g) bg[g] = (bg[g] || 0) + (Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000; });
     let h = '<div class="hl"><div class="hh"><b>' + (day && day !== todayISO() ? "Записи за " + wgDLab(day) : "Сегодня сделано") + '</b><span>' + wgDur(tot) + (Object.keys(bg).length ? " · " + Object.keys(bg).map(k => k.slice(0, 3) + ". " + wgDur(bg[k])).join(" · ") : "") + "</span></div>";
@@ -1238,7 +1239,7 @@ window.WKP_INIT = function (X) {
     wgSaveForm(); return true;
   }
   function wgSaveForm(keep) { const f = WGF; if (!f || !f.rows.length) return; const tl = wgFTl(f, f.rows); let mark = f.start;
-    tl.forEach(x => { addLog({ title: x.lunch ? "Обед" : x.r.d, note: "", start_at: new Date(x.st).toISOString(), end_at: new Date(x.en).toISOString(), wcat: x.lunch ? wgLunchCat() : x.r.cat, task_id: x.lunch ? null : x.r.tid || null }); if (!x.lunch && x.en > mark) mark = x.en; });
+    tl.forEach(x => { addLog({ title: x.lunch ? "Обед" : x.r.d, note: "", start_at: new Date(x.st).toISOString(), end_at: new Date(x.en).toISOString(), wcat: x.lunch ? wgLunchCat() : (x.r.cat || "Без категории"), task_id: x.lunch ? null : x.r.tid || null }); if (!x.lunch && x.en > mark) mark = x.en; });
     const n = f.rows.length, tot = f.rows.reduce((q, r) => q + r.min, 0), c1 = f.rows[0].cat;
     if (!f.gap) wgMarkSet(mark); wgRepAcc();
     const nxS = f.gap ? mark : wgMarkMs(), nxE = f.gap ? f.end : Date.now();

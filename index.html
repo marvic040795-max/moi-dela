@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "05.12 17:40";
+const BUILD = "06.12 19:46";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1934,7 +1934,7 @@ function dtpHTML(p, t) {
   if (rem && !D.rtab) D.rtab = t && t.remind_place && !t.remind_at ? "place" : "time";
   const tab = (v, label) => '<button type="button" class="dtp-tab' + (D.rtab === v ? " on" : "") + '" data-a="drtab" data-v="' + v + '">' + label + "</button>";
   let h = rem ? '<div class="dtp-h">Напомнить</div>' + (t && t.title ? '<div class="dtp-s">' + esc(t.title.slice(0, 70)) + "</div>" : "") + '<div class="dtp-tabs">' + tab("time", "🕐 По времени") + tab("place", "📍 У места") + "</div>" + (D.rtab === "place" ? placeBlock(t) :
-    '<div class="dqrow big">' + q("today", "Сегодня") + q("tom", "Завтра") + '<button type="button" class="dq' + (D.rcal ? " on" : "") + '" data-a="drcal">📅 Дата</button></div>' + (D.rcal ? calHTML(D.date, D.y, D.m) : "")) :
+    '<div class="dqrow big">' + q("today", "Сегодня") + q("tom", "Завтра") + '<button type="button" class="dq' + (D.rcal || (D.date && D.date !== dtpDay("today") && D.date !== dtpDay("tom")) ? " on" : "") + '" data-a="drcal">' + (!D.rcal && D.date && D.date !== dtpDay("today") && D.date !== dtpDay("tom") ? "📅 " + parseISO(D.date).getDate() + " " + MONG[parseISO(D.date).getMonth()].slice(0, 3) + " ▾" : "📅 Дата") + "</button></div>" + (D.rcal ? calHTML(D.date, D.y, D.m) : "")) :
     '<div class="dtp-t">Срок выполнения</div><div class="dqrow">' + q("today", "Сегодня") + q("tom", "Завтра") + q("week", "Пн, " + d3.getDate() + " " + MONG[d3.getMonth()].slice(0, 3)) + q("mon", "+ месяц") + "</div>" + calHTML(D.date, D.y, D.m);
   if (rem) {
     if (D.rtab === "place") return h + '<div class="dtp-btns" style="margin-top:14px"><button type="button" class="btn ghost" data-a="dtpclose" style="flex:1">Закрыть</button></div>';
@@ -2035,7 +2035,7 @@ const dtpActs = {
   calday(a) {
     const D = ui.dtp; if (!D) return; const iso = a.dataset.v;
     if (D.mode === "due") { setDue(dtpId(), iso); return dtpDone(); }
-    D.date = iso; keepTime(); render();
+    D.date = iso; if (D.rcal) D.rcal = false; keepTime(); render();   // напоминание: день выбран — календарь сворачиваем, чтобы «Готово» было на экране
   },
   dday(a) {
     const D = ui.dtp; if (!D) return; const iso = dtpDay(a.dataset.v);
@@ -3884,10 +3884,18 @@ function listDragInit(app) {
   app.addEventListener("click", e => { if (window.__lsd && Date.now() - window.__lsd < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
 // ----- позиция всплывающего меню: всегда целиком в окне + барабаны времени -----
+/* телефон: окно срока/напоминания не должно уходить за край экрана (календарь на 6 строк, «Готово» внизу) */
+function fitDtpMob(pop) {
+  if (!/\b(rmd|dtp|rep)\b/.test(pop.className)) return;
+  const vv = window.visualViewport, vh = Math.round(vv ? vv.height : innerHeight), m = 8, set = (k, v) => pop.style.setProperty(k, v, "important");
+  set("max-height", (vh - 2 * m) + "px"); set("overflow-y", "auto"); set("overscroll-behavior", "contain");
+  const r = pop.getBoundingClientRect();
+  if (r.bottom > vh - m || r.top < m) { set("top", Math.max(m, vh - m - r.height) + "px"); set("bottom", "auto"); }
+}
 function fitPop() {
   const pop = $("pop"); if (!pop) return;
   document.querySelectorAll("#pop .drum").forEach(d => { d.scrollTop = (+d.dataset.sel || 0) * 36; });
-  if (isMobile()) return;
+  if (isMobile()) { fitDtpMob(pop); return; }
   // окно браузера может частично уходить под панель задач Windows — берём реально видимую высоту
   let vh = window.innerHeight; try {
     // масштаб страницы (Ctrl +/−) сдвигает соотношение CSS-пикселей и экрана → считаем его по ширине окна
