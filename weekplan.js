@@ -12,7 +12,7 @@ window.WKP_INIT = function (X) {
   const uUndo = () => uRun(U.st, U.rd, true), uRedo = () => uRun(U.rd, U.st, false);
 
   const W = { th: "soft", mon: null, day: null, sel: null, inl: null, drag: null, q: "", pf: "wk", lo: 8, hi: 18, md: "both", v: "wk", z: 112, xl: null, src: [], t0: null, shw: false, ed: null, ef: null, ord: {}, pw: 300, pfc: null };
-  try { W.v = localStorage.getItem("mytasks_wpv") === "day" ? "day" : "wk"; W.z = Math.max(56, Math.min(300, +localStorage.getItem("mytasks_wpz") || 112)); } catch (e) {}
+  try { W.v = localStorage.getItem("mytasks_wpv") === "day" ? "day" : "wk"; W.z = Math.max(56, Math.min(300, +localStorage.getItem("mytasks_wpz") || 112)); W.zw = Math.max(56, Math.min(224, +localStorage.getItem("mytasks_wpzw") || 56)); } catch (e) {}
   try { W.pw = Math.max(260, +localStorage.getItem("mytasks_wppw") || 300); } catch (e) {}
   try { W.src = JSON.parse(localStorage.getItem("mytasks_wpsrc") || "[]") || []; } catch (e) {}
   try { W.md = localStorage.getItem("mytasks_wpmd") || "both"; W.fw = !!localStorage.getItem("mytasks_wpfw"); W.th = localStorage.getItem("mytasks_wpth") || "soft"; } catch (e) {}
@@ -313,7 +313,7 @@ window.WKP_INIT = function (X) {
     upd(t.id, { plan_start: isoAt(day, s), est_minutes: d }); W.day = day; render();
   }
   function viewBar() { const o = [["wk", "▦", "Неделя"], ["day", "▭", "День"]]; return '<span class="wp-seg" role="group" aria-label="Масштаб">' + o.map(x => '<button type="button" class="wp-b' + (W.v === x[0] ? " on" : "") + '" data-a="wpview" data-k="' + x[0] + '" aria-pressed="' + (W.v === x[0]) + '" title="' + x[2] + '" aria-label="' + x[2] + '">' + x[1] + "</button>").join("") + "</span>"
-    + '<span class="wp-seg" style="' + (W.v === "day" ? "" : "display:none") + '" role="group" aria-label="Увеличение"><button type="button" class="wp-b" data-a="wpzoom" data-k="-1" aria-label="Мельче" title="Мельче">−</button><button type="button" class="wp-b" data-a="wpzoom" data-k="1" aria-label="Крупнее" title="Крупнее (до шага 5 мин)">+</button></span>'; }
+    + '<span class="wp-seg" style="' + "" + '" role="group" aria-label="Увеличение"><button type="button" class="wp-b" data-a="wpzoom" data-k="-1" aria-label="Мельче" title="Мельче">−</button><button type="button" class="wp-b" data-a="wpzoom" data-k="1" aria-label="Крупнее" title="Крупнее (до шага 5 мин)">+</button></span>'; }
   function printPlan() { document.body.classList.add("wp-printing"); const off = () => { document.body.classList.remove("wp-printing"); window.removeEventListener("afterprint", off); }; window.addEventListener("afterprint", off); setTimeout(() => window.print(), 50); }
   function modeBar() { const o = [["plan", "П", "Только план"], ["both", "П|Ф", "План и факт рядом"], ["fact", "Ф", "Только факт"]]; return '<span class="wp-seg" role="group" aria-label="Что показывать">' + o.map(x => '<button type="button" class="wp-b' + (W.md === x[0] ? " on" : "") + '" data-a="wpmode" data-k="' + x[0] + '" aria-pressed="' + (W.md === x[0]) + '" title="' + x[2] + '" aria-label="' + x[2] + '">' + x[1] + "</button>").join("") + "</span>"; }
   function xlBar() { const x = W.xl; return x && x.need ? '<button type="button" class="wp-b" data-a="wpxlgo" title="Excel-файл: нужно снова разрешить доступ">🔓 Excel</button>' : ""; }
@@ -738,7 +738,7 @@ window.WKP_INIT = function (X) {
   function html(vi) {
     if (W.an) return css + anHTML(vi);
     if (!W.mon) W.mon = startMon();
-    const dayV = W.v === "day"; HP = dayV ? W.z : 56; PM = HP / 60; STEP = dayV && W.z >= 112 ? 5 : 15;   // в «Дне» крупный масштаб и шаг 5 мин — для коротких отвлечений
+    const dayV = W.v === "day"; HP = dayV ? W.z : W.zw; PM = HP / 60; STEP = dayV && W.z >= 112 ? 5 : 15;   // в «Дне» крупный масштаб и шаг 5 мин — для коротких отвлечений
     const ds = days(), today = todayISO(), nar = narrow(), cd = curDay(), show = nar || dayV ? [cd] : ds;
     const P = {}, F = {}; let pm = 0, fm = 0, lo = Math.min(8, WS() / 60), hi = Math.max(21, WE() / 60);
     ds.forEach(d => { P[d] = planOf(d); F[d] = factOf(d); P[d].forEach(x => { lo = Math.min(lo, Math.floor(x.s / 60)); hi = Math.max(hi, Math.ceil(x.e / 60)); pm += x.d; }); F[d].forEach(x => { lo = Math.min(lo, Math.floor(x.s / 60)); hi = Math.max(hi, Math.ceil(x.e / 60)); fm += x.d; }); });
@@ -794,7 +794,7 @@ window.WKP_INIT = function (X) {
     dstep(n) { let d = addDays(curDay(), n); const w = parseISO(d).getDay(); if (w === 6) d = addDays(d, n > 0 ? 2 : -1); else if (w === 0) d = addDays(d, n > 0 ? 1 : -2); W.day = d; W.mon = wkMon(d); W.inl = null; W.sel = null; render(); },
     wpprev() { if (W.v === "day") return acts.dstep(-1); go(addDays(W.mon, -7)); }, wpnext() { if (W.v === "day") return acts.dstep(1); go(addDays(W.mon, 7)); }, wptoday() { W.day = null; go(startMon()); },
     wpview(a) { W.v = a.dataset.k; try { localStorage.setItem("mytasks_wpv", W.v); } catch (e) {} render(); },
-    wpzoom(a) { const z = [56, 84, 112, 160, 224, 300], i = Math.max(0, z.findIndex(x => x >= W.z)); W.z = z[clamp(i + +a.dataset.k, 0, z.length - 1)]; try { localStorage.setItem("mytasks_wpz", W.z); } catch (e) {} render(); },
+    wpzoom(a) { const dv = W.v === "day", z = dv ? [56, 84, 112, 160, 224, 300] : [56, 84, 112, 160, 224], cur = dv ? W.z : W.zw, i = Math.max(0, z.findIndex(x => x >= cur)), nz = z[clamp(i + +a.dataset.k, 0, z.length - 1)]; if (dv) W.z = nz; else W.zw = nz; try { localStorage.setItem(dv ? "mytasks_wpz" : "mytasks_wpzw", nz); } catch (e) {} render(); },
     wpprint() { printPlan(); }, wpshare() { W.shw = !W.shw; if (W.shw) edRefresh(); }, wgopen() { wgOpen().then(() => edRefresh()); },
     wpshmk() { shMake(); }, wpshpush() { const pw = (document.getElementById("sh-pw") || {}).value; if (pw) shMake(); else shPush(false); },
     wpshcp() { const u = shUrl(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast("Ссылка скопирована"), () => { const e = document.getElementById("sh-url"); if (e) { e.select(); document.execCommand("copy"); toast("Ссылка скопирована"); } }); },
