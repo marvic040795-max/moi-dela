@@ -644,6 +644,15 @@ window.WKP_INIT = function (X) {
     if (!n) { toast("У выбранных уже такая категория"); return; }
     if (!W.off) rcSave(); RC.undo = U; RC.sel = {}; toast("Категория «" + cat + "»: " + n + " зап."); render();
   }
+  function keepPos(k, fn) {   // после перерисовки держим кликнутую категорию на том же месте экрана (иначе всё «уезжает» вслед за меняющейся высотой)
+    const L = document.getElementById("list"), find = () => k == null ? document.querySelector(".wpa-cr") : [].find.call(document.querySelectorAll(".wpa-cr"), x => x.dataset.k === k);
+    const el = find(), y0 = el ? el.getBoundingClientRect().top : null; fn();
+    const L2 = document.getElementById("list"), e2 = find(); if (!L2 || !e2 || y0 == null) return;
+    const d = e2.getBoundingClientRect().top - y0; if (Math.abs(d) < 1) return;
+    const want = L2.scrollTop + d, max = L2.scrollHeight - L2.clientHeight, w = L2.querySelector(".wpa");
+    if (want > max && w) w.style.paddingBottom = (want - max + 60) + "px";
+    L2.scrollTop = want;
+  }
   function rcOut(rows) {
     const C = RCP || { a: todayISO(), b: todayISO(), prev: [] }, P = rcDates(RC.q); let a = C.a, b = C.b, prev = C.prev || [], L = [], F, note = "", pn = "";
     if (P.from) { rows = rcAllRows(rcFirstDay()); a = P.from; b = P.to > todayISO() ? todayISO() : P.to; prev = []; pn = '<div class="wpa-n" style="margin:0 0 8px">📅 Период из запроса: <b>' + esc(P.label) + "</b> · ищу по всей истории</div>"; }
@@ -782,7 +791,7 @@ window.WKP_INIT = function (X) {
     wpth(a) { W.th = a.dataset.k; try { localStorage.setItem("mytasks_wpth", W.th); } catch (e) {} render(); },
     wprsem() { RC.sem = !RC.sem; if (RC.sem) rcSemLoad(() => { RSEM && RSEM.onMode({ mode: "s" }); rcRefresh(); }); render(); }, wprsemgo() { rcSemLoad(() => { RSEM && RSEM.ensure(); rcRefresh(); }); },
     wprg(a) { RC.g = a.dataset.k; RC.lim = 200; render(); }, wprs(a) { const k = a.dataset.k; if (RC.so === k) RC.dr = -RC.dr; else { RC.so = k; RC.dr = k === "d" || k === "h" ? -1 : 1; } render(); },
-    wprc(a) { const k = a.dataset.k; RC.cats = RC.cats.length === 1 && RC.cats[0] === k ? [] : [k]; RC.lim = 200; render(); }, wprmore() { RC.lim += 300; render(); },
+    wprc(a) { const k = a.dataset.k; RC.cats = RC.cats.length === 1 && RC.cats[0] === k ? [] : [k]; RC.lim = 200; keepPos(k, render); }, wprmore() { RC.lim += 300; render(); },
     wprrs() { Object.assign(RC, { g: "", cats: [], q: "", mn: "", mx: "", lim: 200 }); render(); },
     wprnw() { const [, b] = anRange(AN.p, AN.sh); RC.ed = { day: b > todayISO() ? todayISO() : b, s: 540, e: 600, cat: "", grp: "", t: "" }; render(); },
     wpre(a) { const r = RCR[+a.dataset.k]; if (!r) return; RC.ed = { day: r.day, s: r.s, e: r.s + r.d, cat: r.cat, grp: r.grp, t: r.t, sg: r.sg, ad: r.ad, lid: r.lid }; render(); const el = document.querySelector(".wpa-ed2"); if (el) el.scrollIntoView({ block: "nearest" }); }, wprcn() { RC.ed = null; render(); },
@@ -815,7 +824,7 @@ window.WKP_INIT = function (X) {
       (NC.undo || []).forEach(u => { if (u.lid) { if (S.time_log[u.lid]) updLog(u.lid, { wcat: null }); } else if (u.add) { W.ed.a = W.ed.a.filter(x => x.id !== u.add); delete W.ed.m[u.sg]; } else if (u.ad) { const e = W.ed.a.find(x => x.id === u.ad); if (e) { e.cat = u.c; e.grp = u.g; } } });
       if (!W.off) rcSave(); NC.undo = null; NC.list = null; toast("Применение отменено"); render();
     },
-    wpan() { W.an = !W.an; railSet(W.an); render(); }, wpap(a) { if (a.dataset.k === "c" && AN.p !== "c") { const [x, y] = anRange(AN.p, AN.sh); AN.cf = x; AN.ct = y; } AN.p = a.dataset.k; AN.sh = 0; AN.cat = null; anSave(); render(); }, wpas(a) { AN.sh += +a.dataset.k; render(); }, wpat(a) { AN.tab = a.dataset.k; AN.cat = null; anSave(); render(); }, wpac(a) { const k = a.dataset.k || null; if (!k) return; RC.cats = [k]; RC.lim = 200; AN.tab = "ov"; anSave(); render(); }, wprcx() { RC.cats = []; RC.lim = 200; render(); }, wpws(a) { AN.ws = a.dataset.k; anSave(); render(); },
+    wpan() { W.an = !W.an; railSet(W.an); render(); }, wpap(a) { if (a.dataset.k === "c" && AN.p !== "c") { const [x, y] = anRange(AN.p, AN.sh); AN.cf = x; AN.ct = y; } AN.p = a.dataset.k; AN.sh = 0; AN.cat = null; anSave(); render(); }, wpas(a) { AN.sh += +a.dataset.k; render(); }, wpat(a) { AN.tab = a.dataset.k; AN.cat = null; anSave(); render(); }, wpac(a) { const k = a.dataset.k || null; if (!k) return; RC.cats = [k]; RC.lim = 200; AN.tab = "ov"; anSave(); render(); }, wprcx() { RC.cats = []; RC.lim = 200; keepPos(null, render); }, wpws(a) { AN.ws = a.dataset.k; anSave(); render(); },
     wpasv(a) { const el = document.getElementById("wpa-ta-" + a.dataset.k); if (el) { anSet(a.dataset.k, el.value); toast("Сохранено"); render(); } },
     wpundo() { uUndo(); }, wpredo() { uRedo(); }, wpfill(a) { fillWeek(a.dataset.k); }, wphist() { histPick(); }, wphdb() { histToDb(); },
     wpmm() { W.mm = !W.mm; render(); },
