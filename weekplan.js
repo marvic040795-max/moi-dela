@@ -45,7 +45,8 @@ window.WKP_INIT = function (X) {
   const nameKey = t => (String(t.title || "").split("__")[0].split("\n")[0].trim().toLowerCase()) || "—";
   const fgOf = c => { const n = parseInt(String(c).slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 < 165 ? "#fff" : "#1b1b1b"; };
   const CPAL = ["#2a78d6", "#1baf7a", "#6250d6", "#eb6834", "#d4537e", "#0f8fa8", "#eda100", "#7b8794", "#8a9a2b", "#b4533c", "#5c6bc0", "#c24dbd"];
-  const catCol = n => { const q = String(n || "").trim().toLowerCase(); if (!q) return null; let i = 0, f = -1; try { const cd = catDict(); Object.keys(cd).filter(g => g !== "Обед").forEach(g => cd[g].forEach(c => { if (f < 0 && String(c).toLowerCase() === q) f = i; i++; })); } catch (e) {} return CPAL[(f >= 0 ? f : hash(q)) % CPAL.length]; };   // один цвет на категорию: и в мастере, и в плане недели
+  const hsl2hex = (h, sa, l) => { const k = n => (n + h / 30) % 12, a = sa * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return "#" + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join(""); };   // оттенок из настроек → hex
+  const catCol = n => { const q = String(n || "").trim().toLowerCase(); if (!q) return null; const pv = PR.catc && PR.catc[q]; if (pv != null && isFinite(pv)) return hsl2hex(+pv, .65, .5); let i = 0, f = -1; try { const cd = catDict(); Object.keys(cd).filter(g => g !== "Обед").forEach(g => cd[g].forEach(c => { if (f < 0 && String(c).toLowerCase() === q) f = i; i++; })); } catch (e) {} return CPAL[(f >= 0 ? f : hash(q)) % CPAL.length]; };   // один цвет на категорию: и в мастере, и в плане недели
   const colorOf = t => { const cm = t.title != null ? catMain(t) : null; return (cm && catCol(cm.name)) || PAL[hash(t.title != null ? nameKey(t) : String(t.list_id || "—")) % PAL.length]; };   // категория → её цвет; иначе один цвет на все задачи с одинаковым коротким названием (до «__»)
   const startMon = () => { const t = todayISO(), d = parseISO(t).getDay(); const m = wkMon(t); return d === 0 || d === 6 ? addDays(m, 7) : m; };
   const days = () => [0, 1, 2, 3, 4].map(i => addDays(W.mon, i));
@@ -155,7 +156,7 @@ window.WKP_INIT = function (X) {
   function snapshot() {
     const mon = startMon(), ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), hide = SH.names === "hide";
     return { cur: todayISO(), mode: SH.mode || "both", factAt: W.xl && W.xl.at && W.xl.mtime ? hh(new Date(W.xl.at).getHours() * 60 + new Date(W.xl.at).getMinutes()) : "", days: ds.map((d, i) => { const pl = planOf(d), ln = lanes(pl.map(x => ({ t: x.t, s: x.s, e: x.e })));
-      return { d, label: DS[i] + " " + parseISO(d).getDate() + " " + MON[parseISO(d).getMonth()], plan: pl.map(x => { const l = ln.get(x.t.id) || { l: 0, n: 1 }; const o = { t: hide ? "Занято" : tName(x.t), s: x.s, e: x.e, done: !!x.t.done, c: nameKey(x.t), l: l.l, n: l.n };
+      return { d, label: DS[i] + " " + parseISO(d).getDate() + " " + MON[parseISO(d).getMonth()], plan: pl.map(x => { const l = ln.get(x.t.id) || { l: 0, n: 1 }; const o = { t: hide ? "Занято" : tName(x.t), s: x.s, e: x.e, done: !!x.t.done, c: nameKey(x.t), k: colorOf(x.t), l: l.l, n: l.n };
           if (!hide) { const cm = catMain(x.t), ls = S.lists[x.t.list_id]; o.f = String(x.t.title || "").slice(0, 400); if (cm) { o.cat = cm.name; o.grp = cm.grp || ""; } if (ls && ls.group_name !== ARCH && ls.name !== "↻ Копии плана") o.ls = ls.name; if (x.t.due) o.due = String(x.t.due).slice(0, 10); if (SH.notes === "1" && x.t.note) o.nt = String(x.t.note).slice(0, 800); }
           return o; }),
         fact: factOf(d).map(x => ({ t: hide ? (x.l.type || "Работа") : (x.l.title || ""), s: x.s, e: x.e })) }; }) };
@@ -436,13 +437,40 @@ window.WKP_INIT = function (X) {
     const k = (t, v, d) => '<div class="wpa-k"><small>' + t + "</small><b>" + v + "</b><em>" + (d || "&nbsp;") + "</em></div>";
     return '<div class="wpa-ks">' + k("План выполнен по объёму", pc(c.vol), dp(c.vol, p.vol)) + k("В запланированное время", pc(c.tim), dp(c.tim, p.tim)) + k("Сделано вне плана", fh(c.un), dh(c.un, p.un, true)) + k("Сорвано задач", c.miss + " из " + c.n, p.n ? (c.miss === p.miss ? "≈" : '<span class="' + (c.miss < p.miss ? "wpa-ok" : "wpa-up") + '">' + (c.miss > p.miss ? "▲ +" : "▼ −") + Math.abs(c.miss - p.miss) + "</span>") : "") + '</div><div class="wpa-n" style="margin:-4px 0 8px">Сравнение с предыдущим таким же периодом. «По объёму» — сколько запланированного времени по категориям нашлось в факте; «в своё время» — в плановых окнах шла запись той же категории.</div>';
   }
+  /* план ↔ факт по каждой утверждённой ревизии: период действия ревизии (от «действует с» до начала следующей), слоты из снимка ревизии */
+  const PFRP = {};
+  const pfD = x => { const d = parseISO(x); return ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"][d.getDay()] + " " + d.getDate() + "." + pad2(d.getMonth() + 1); };
+  function pfRevs(a, b) {
+    const today = todayISO(), nowM = new Date().getHours() * 60 + new Date().getMinutes(), out = [];
+    for (let m = wkMon(a), g = 0; m <= b && g++ < 60; m = addDays(m, 7)) {
+      if (!PFRP[m]) { PFRP[m] = 1; const n0 = revGet(m).revs.length; revPull(m).then(() => { if (revGet(m).revs.length !== n0 && AN.tab === "pf" && viewOn()) render(); }); }
+      const R = revGet(m).revs; R.forEach((rv, i) => {
+        const lo = rv.from > a ? rv.from : a, hiR = i + 1 < R.length ? addDays(R[i + 1].from, -1) : addDays(m, 6), hi = [hiR, b, today].reduce((x, y) => x < y ? x : y);
+        if (lo > hi) return; let P = 0, V = 0, T = 0, TT = 0, F = 0, miss = 0, n = 0; const cat = {};
+        for (let d = lo, q = 0; d <= hi && q++ < 10; d = addDays(d, 1)) {
+          const fr = factOf(d).filter(anWk), fc = {}; fr.forEach(r => { F += r.d; const k = wnrm(r.cat || "?"); fc[k] = (fc[k] || 0) + r.d; });
+          rv.slots.filter(x => x.day === d).sort((x, y) => x.s - y.s).forEach(x => {
+            if (d === today && x.s + x.m > nowM) return; const k = wnrm(x.cat || "?"), nm = x.cat || "Без категории", c = cat[nm] || (cat[nm] = { p: 0, f: 0 }); n++; P += x.m; c.p += x.m;
+            const take = Math.min(x.m, fc[k] || 0); fc[k] = (fc[k] || 0) - take; V += take; c.f += take; if (take < x.m * 0.5) miss++;
+            TT += x.m; fr.forEach(r => { if (wnrm(r.cat || "?") === k) T += Math.max(0, Math.min(r.e, x.s + x.m) - Math.max(r.s, x.s)); });
+          });
+        }
+        if (n) out.push({ rv, lo, hi, P, V, T, TT, F, miss, n, cat });
+      });
+    }
+    if (!out.length) return "";
+    const pc = (x, y) => y ? Math.round(Math.min(1, x / y) * 100) + "%" : "–";
+    return '<div class="wpa-card"><h4>По утверждённым планам <small>каждая ревизия сравнивается с фактом только за время, пока она действовала</small></h4><table class="wpa-t"><tr><th>Ревизия</th><th>Период</th><th>План</th><th>Выполнено по объёму</th><th>В своё время</th><th>Сорвано</th></tr>'
+      + out.map(o => '<tr><td><b>№' + (o.rv.n || "?") + '</b> · ' + esc(wzAt(o.rv.at)) + (o.rv.reason ? '<br><small>' + esc(o.rv.reason) + "</small>" : "") + "</td><td>" + pfD(o.lo) + (o.hi !== o.lo ? " – " + pfD(o.hi) : "") + "</td><td>" + fh(o.P) + "</td><td><b>" + pc(o.V, o.P) + "</b> <small>" + fh(o.V) + " из " + fh(o.P) + "</small></td><td>" + pc(o.T, o.TT) + "</td><td>" + o.miss + " из " + o.n + "</td></tr>"
+        + '<tr><td colspan="6" style="padding-top:0"><details><summary><small>по категориям</small></summary>' + Object.keys(o.cat).sort((x, y) => o.cat[y].p - o.cat[x].p).map(k => "<small>" + esc(k) + ": " + fh(o.cat[k].f) + " из " + fh(o.cat[k].p) + " (" + pc(o.cat[k].f, o.cat[k].p) + ")</small>").join("<br>") + "</details></td></tr>").join("") + "</table></div>";
+  }
   function anPf(a, b, rows) {
     const pl = {}; let d = a, g = 0, nT = 0, nD = 0; const last = b < todayISO() ? b : todayISO();
     while (d <= last && g++ < 1500) { planOf(d).forEach(x => { const k = catMain(x.t) ? catMain(x.t).name : "Без категории"; const e = pl[k] || (pl[k] = { k, p: 0, f: 0, g: catMain(x.t) ? catMain(x.t).grp : "" }); e.p += x.d; nT++; if (x.t.done) nD++; }); d = addDays(d, 1); }
     anSum(rows, r => r.cat || "Без категории").forEach(e => { const q = pl[e.k] || (pl[e.k] = { k: e.k, p: 0, f: 0, g: e.g }); q.f = e.d; });
     const L = Object.values(pl).sort((x, y) => (y.p + y.f) - (x.p + x.f)), P = L.reduce((s, e) => s + e.p, 0), F = L.reduce((s, e) => s + e.f, 0);
-    if (!P) return '<div class="wpa-n">В этом периоде в плане нет задач с временем — нечего сравнивать.</div>';
-    return pfReview(a, b, addDays(a, -((parseISO(b) - parseISO(a)) / 864e5 + 1)), addDays(a, -1)) + '<div class="wpa-ks"><div class="wpa-k"><small>В плане</small><b>' + fh(P) + '</b></div><div class="wpa-k"><small>Факт</small><b>' + fh(F) + '</b></div><div class="wpa-k"><small>Разница</small><b>' + (F >= P ? "+" : "−") + fh(Math.abs(F - P)) + '</b></div><div class="wpa-k"><small>Выполнено задач плана</small><b>' + nD + " из " + nT + "</b><em>" + Math.round(nD / nT * 100) + '%</em></div></div><table class="wpa-t"><tr><th>Категория</th><th>План</th><th>Факт</th><th>Разница</th><th>Совпадение</th></tr>' + L.map(e => { const ac = e.p && e.f ? Math.round(Math.min(e.p, e.f) / Math.max(e.p, e.f) * 100) : 0; return '<tr data-a="wpac" data-k="' + esc(e.k) + '"><td><i style="background:' + cc(e.k) + '"></i>' + esc(e.k) + "</td><td>" + (e.p ? fh(e.p) : "–") + "</td><td>" + (e.f ? fh(e.f) : "–") + "</td><td>" + (e.p || e.f ? (e.f >= e.p ? "+" : "−") + fh(Math.abs(e.f - e.p)) : "") + '</td><td><div class="wpa-bar"><i style="width:' + ac + '%;background:' + (ac >= 70 ? "#199e70" : ac >= 40 ? "#c98500" : "#d13438") + '"></i></div></td></tr>'; }).join("") + '</table><div class="wpa-n" style="margin-top:6px">«Совпадение» — насколько факт близок к плану по категории (100% — точно). Пусто в плане и есть факт — делал не запланированное.</div>';
+    if (!P) return pfRevs(a, b) + '<div class="wpa-n">В этом периоде в плане нет задач с временем — нечего сравнивать.</div>';
+    return pfRevs(a, b) + pfReview(a, b, addDays(a, -((parseISO(b) - parseISO(a)) / 864e5 + 1)), addDays(a, -1)) + '<div class="wpa-ks"><div class="wpa-k"><small>В плане</small><b>' + fh(P) + '</b></div><div class="wpa-k"><small>Факт</small><b>' + fh(F) + '</b></div><div class="wpa-k"><small>Разница</small><b>' + (F >= P ? "+" : "−") + fh(Math.abs(F - P)) + '</b></div><div class="wpa-k"><small>Выполнено задач плана</small><b>' + nD + " из " + nT + "</b><em>" + Math.round(nD / nT * 100) + '%</em></div></div><table class="wpa-t"><tr><th>Категория</th><th>План</th><th>Факт</th><th>Разница</th><th>Совпадение</th></tr>' + L.map(e => { const ac = e.p && e.f ? Math.round(Math.min(e.p, e.f) / Math.max(e.p, e.f) * 100) : 0; return '<tr data-a="wpac" data-k="' + esc(e.k) + '"><td><i style="background:' + cc(e.k) + '"></i>' + esc(e.k) + "</td><td>" + (e.p ? fh(e.p) : "–") + "</td><td>" + (e.f ? fh(e.f) : "–") + "</td><td>" + (e.p || e.f ? (e.f >= e.p ? "+" : "−") + fh(Math.abs(e.f - e.p)) : "") + '</td><td><div class="wpa-bar"><i style="width:' + ac + '%;background:' + (ac >= 70 ? "#199e70" : ac >= 40 ? "#c98500" : "#d13438") + '"></i></div></td></tr>'; }).join("") + '</table><div class="wpa-n" style="margin-top:6px">«Совпадение» — насколько факт близок к плану по категории (100% — точно). Пусто в плане и есть факт — делал не запланированное.</div>';
   }
   /* --- ещё вкладки: С кем, Темы, Цели, Качество, Типичная неделя --- */
   const anGet = (k, d) => { try { return localStorage.getItem("mytasks_wpan_" + k) || d; } catch (e) { return d; } }, anSet = (k, v) => { try { localStorage.setItem("mytasks_wpan_" + k, v); } catch (e) {} };

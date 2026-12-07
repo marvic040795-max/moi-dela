@@ -45,7 +45,7 @@ function draw(){var S=D.snapshot||{days:[]},md=S.mode||D.mode||"both",days=S.day
   h+='<div class="grid"><div class="gut"><div class="ch">&nbsp;<small>&nbsp;</small></div><div style="position:relative;height:'+H+'px">';for(var k=lo;k<=hi;k++)h+='<i style="top:'+(k-lo)*HP+'px">'+k+':00</i>';h+='</div></div>';
   show.forEach(function(d){var dn=d.d===td;h+='<div class="col"><div class="ch">'+esc(d.label)+'<small>'+(dn?"сегодня":"&nbsp;")+'</small></div><div class="body" style="height:'+H+'px;--hp:'+HP+'px">';
     var sp=md==="both"&&d.d<=td;h+='<div class="pa'+(md==="both"?" both":"")+'" style="'+(md==="fact"?"display:none":"")+(md==="both"&&d.d>td?";right:0":"")+'">';
-    if(md!=="fact")(d.plan||[]).forEach(function(x,xi){var ht=Math.max(16,(x.e-x.s)*PM-2);h+='<div class="t'+(x.done?" dn":"")+'" data-k="p" data-d="'+d.d+'" data-i="'+xi+'" style="top:'+(x.s-lo*60)*PM+'px;height:'+ht+'px;left:'+(x.l||0)*(100/(x.n||1))+'%;width:calc('+100/(x.n||1)+'% - 3px);--c:'+colorOf(x.c)+'"><b>'+esc(x.t||"")+'</b>'+(ht>28?'<span>'+hh(x.s)+'–'+hh(x.e)+'</span>':'')+'</div>'});
+    if(md!=="fact")(d.plan||[]).forEach(function(x,xi){var ht=Math.max(16,(x.e-x.s)*PM-2);h+='<div class="t'+(x.done?" dn":"")+'" data-k="p" data-d="'+d.d+'" data-i="'+xi+'" style="top:'+(x.s-lo*60)*PM+'px;height:'+ht+'px;left:'+(x.l||0)*(100/(x.n||1))+'%;width:calc('+100/(x.n||1)+'% - 3px);--c:'+(x.k||colorOf(x.c))+'"><b>'+esc(x.t||"")+'</b>'+(ht>28?'<span>'+hh(x.s)+'–'+hh(x.e)+'</span>':'')+'</div>'});
     h+='</div>';
     if(md!=="plan"&&d.d<=td){h+='<div class="fl'+(md==="fact"?" full":"")+'">';(d.fact||[]).forEach(function(x,xi){h+='<div class="f" data-k="f" data-d="'+d.d+'" data-i="'+xi+'" style="top:'+(x.s-lo*60)*PM+'px;height:'+Math.max(3,(x.e-x.s)*PM-1)+'px" title="'+esc(hh(x.s)+'–'+hh(x.e)+' '+(x.t||""))+'">'+((x.e-x.s)*PM>13?esc(x.t||""):"")+'</div>'});h+='</div>'}
     if(dn&&nm>=lo*60&&nm<=hi*60)h+='<div class="now" style="top:'+(nm-lo*60)*PM+'px"></div>';h+='</div></div>'});
@@ -56,7 +56,7 @@ function draw(){var S=D.snapshot||{days:[]},md=S.mode||D.mode||"both",days=S.day
   var o=$("ovl");if(o){o.onclick=function(e){if(e.target===o||e.target.className==="x"){pick=null;draw()}}}}
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&pick){pick=null;draw()}else if(view==="day"&&D&&!/INPUT|TEXTAREA/.test((e.target||{}).tagName||"")&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){var ds=((D.snapshot||{}).days||[]).map(function(d){return d.d}),i=ds.indexOf(sel)+(e.key==="ArrowRight"?1:-1);if(i>=0&&i<ds.length){sel=ds[i];pick=null;draw()}}});
 function cardHTML(days,md){if(!pick)return"";var d=days.filter(function(x){return x.d===pick.d})[0];if(!d)return"";var x=((pick.k==="p"?d.plan:d.fact)||[])[pick.i];if(!x)return"";
-  var dur=x.e-x.s,c=colorOf(x.c||x.t),rows="";function row(k,v){if(v)rows+='<dt>'+k+'</dt><dd>'+v+'</dd>'}
+  var dur=x.e-x.s,c=(pick.k==='p'&&x.k)||colorOf(x.c||x.t),rows="";function row(k,v){if(v)rows+='<dt>'+k+'</dt><dd>'+v+'</dd>'}
   row("День",esc(d.label));row("Время",hh(x.s)+"–"+hh(x.e)+" · "+(dur>=60?Math.floor(dur/60)+" ч"+(dur%60?" "+dur%60+" мин":""):dur+" мин"));
   if(pick.k==="p"){if(x.cat)row("Категория",'<span class="pill">'+esc(x.cat)+'</span>'+(x.grp?" · "+esc(x.grp):""));row("Список",esc(x.ls||""));row("Срок",x.due?esc(x.due.split("-").reverse().join(".")):"");row("Статус",x.done?"выполнено":"в плане");row("Заметка",esc(x.nt||""))}
   else row("Источник","фактически сделано");
