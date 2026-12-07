@@ -710,6 +710,10 @@ window.WKP_INIT = function (X) {
       + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="wp-b" data-a="wprnw">＋ Добавить запись</button><button class="wp-b" data-a="wprx">⧉ Для Excel</button><button class="wp-b" data-a="wprxl">⬇ .xlsx</button><button class="wp-b" data-a="wprrs">Сбросить фильтры</button></div></div>';
     return h + rcEdHTML() + '<div id="wpr-out">' + rcOut(rows) + "</div>";
   }
+  function rcXRows() {   // настоящие числа Excel (дата, время, длительность), а не текст — чтобы выделение давало сумму времени
+    const ser = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000) + 25569;
+    return RCR.slice().sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.s - y.s).map(r => [{ t: "n", v: ser(r.day), z: "dd.mm.yyyy" }, { t: "n", v: r.s / 1440, z: "h:mm" }, { t: "n", v: (r.s + r.d) / 1440, z: "h:mm" }, { t: "n", v: r.d / 1440, z: "[h]:mm" }, r.grp ? r.grp + " задачи" : "", r.cat, String(r.t || "").replace(/[\t\r\n]+/g, " ")]);
+  }
   function rcTsv() { return RCR.slice().sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.s - y.s).map(r => { const d = parseISO(r.day); return [pad2(d.getDate()) + "." + pad2(d.getMonth() + 1) + "." + d.getFullYear(), hh(r.s), hh(r.s + r.d), fdur(r.d), r.grp ? r.grp + " задачи" : "", r.cat, r.t.replace(/[\t\r\n]+/g, " ")]; }); }
   const rcRead = () => { const g = id => document.getElementById(id), e = RC.ed; if (!e || !g("wpr-d")) return null; return Object.assign(e, { day: g("wpr-d").value, s: rcTm(g("wpr-s").value), e: rcTm(g("wpr-e").value), cat: g("wpr-c").value.trim(), grp: g("wpr-g").value, t: g("wpr-t").value.trim() }); };
   function anSrc(a, b, rows) {
@@ -808,7 +812,7 @@ window.WKP_INIT = function (X) {
       rcSave(); RC.ed = null; toast("Сохранено"); render(); },
     wprdl() { const e = RC.ed; if (!e) return; if (W.off) { if (e.lid) delLog(e.lid); RC.ed = null; toast("Запись удалена из базы"); render(); return; } if (e.ad) W.ed.a = W.ed.a.filter(x => x.id !== e.ad); else if (e.sg) W.ed.m[e.sg] = 1; rcSave(); RC.ed = null; toast("Запись удалена из отчётов приложения (в самом Excel она остаётся)"); render(); },
     wprx() { const t = rcTsv().map(r => r.join("\t")).join("\n"); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Скопировано строк: " + RCR.length + " (Дата, Начало, Конец, пусто, Задача, Тип, Описание)"), () => toast("Не вышло скопировать")); },
-    async wprxl() { try { await loadXlsx(); const ws = XLSX.utils.aoa_to_sheet([["Дата", "Время начала задачи", "Время окончания задачи", "Время выполнения задачи", "Задача", "Тип задачи", "Подробное описание работ"]].concat(rcTsv())), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Записи"); XLSX.writeFile(wb, "zapisi_" + todayISO() + ".xlsx"); } catch (e) { toast("Не вышло: " + (e.message || e)); } },
+    async wprxl() { try { await loadXlsx(); const ws = XLSX.utils.aoa_to_sheet([["Дата", "Время начала задачи", "Время окончания задачи", "Время выполнения задачи", "Задача", "Тип задачи", "Подробное описание работ"]].concat(rcXRows()), { cellDates: false }), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Записи"); XLSX.writeFile(wb, "zapisi_" + todayISO() + ".xlsx"); } catch (e) { toast("Не вышло: " + (e.message || e)); } },
     wpnc() { ncRun(); render(); },
     wpncgo() {
       const U = []; let n = 0;
