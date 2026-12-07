@@ -782,7 +782,7 @@ window.WKP_INIT = function (X) {
     wpth(a) { W.th = a.dataset.k; try { localStorage.setItem("mytasks_wpth", W.th); } catch (e) {} render(); },
     wprsem() { RC.sem = !RC.sem; if (RC.sem) rcSemLoad(() => { RSEM && RSEM.onMode({ mode: "s" }); rcRefresh(); }); render(); }, wprsemgo() { rcSemLoad(() => { RSEM && RSEM.ensure(); rcRefresh(); }); },
     wprg(a) { RC.g = a.dataset.k; RC.lim = 200; render(); }, wprs(a) { const k = a.dataset.k; if (RC.so === k) RC.dr = -RC.dr; else { RC.so = k; RC.dr = k === "d" || k === "h" ? -1 : 1; } render(); },
-    wprc(a) { const k = a.dataset.k; RC.cats = RC.cats.length === 1 && RC.cats[0] === k ? [] : [k]; RC.lim = 200; render(); }   // клик — только эта категория; повторный клик по ней — снова все, wprmore() { RC.lim += 300; render(); },
+    wprc(a) { const k = a.dataset.k; RC.cats = RC.cats.length === 1 && RC.cats[0] === k ? [] : [k]; RC.lim = 200; render(); }, wprmore() { RC.lim += 300; render(); },
     wprrs() { Object.assign(RC, { g: "", cats: [], q: "", mn: "", mx: "", lim: 200 }); render(); },
     wprnw() { const [, b] = anRange(AN.p, AN.sh); RC.ed = { day: b > todayISO() ? todayISO() : b, s: 540, e: 600, cat: "", grp: "", t: "" }; render(); },
     wpre(a) { const r = RCR[+a.dataset.k]; if (!r) return; RC.ed = { day: r.day, s: r.s, e: r.s + r.d, cat: r.cat, grp: r.grp, t: r.t, sg: r.sg, ad: r.ad, lid: r.lid }; render(); const el = document.querySelector(".wpa-ed2"); if (el) el.scrollIntoView({ block: "nearest" }); }, wprcn() { RC.ed = null; render(); },
