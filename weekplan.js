@@ -695,7 +695,7 @@ window.WKP_INIT = function (X) {
       + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="wp-b" data-a="wprnw">＋ Добавить запись</button><button class="wp-b" data-a="wprx">⧉ Для Excel</button><button class="wp-b" data-a="wprxl">⬇ .xlsx</button><button class="wp-b" data-a="wprrs">Сбросить фильтры</button></div></div>';
     return h + rcEdHTML() + '<div id="wpr-out">' + rcOut(rows) + "</div>";
   }
-  function rcTsv() { return RCR.slice().sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.s - y.s).map(r => { const d = parseISO(r.day); return [pad2(d.getDate()) + "." + pad2(d.getMonth() + 1) + "." + d.getFullYear(), hh(r.s), hh(r.s + r.d), "", r.grp ? r.grp + " задачи" : "", r.cat, r.t.replace(/[\t\r\n]+/g, " ")]; }); }
+  function rcTsv() { return RCR.slice().sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.s - y.s).map(r => { const d = parseISO(r.day); return [pad2(d.getDate()) + "." + pad2(d.getMonth() + 1) + "." + d.getFullYear(), hh(r.s), hh(r.s + r.d), fdur(r.d), r.grp ? r.grp + " задачи" : "", r.cat, r.t.replace(/[\t\r\n]+/g, " ")]; }); }
   const rcRead = () => { const g = id => document.getElementById(id), e = RC.ed; if (!e || !g("wpr-d")) return null; return Object.assign(e, { day: g("wpr-d").value, s: rcTm(g("wpr-s").value), e: rcTm(g("wpr-e").value), cat: g("wpr-c").value.trim(), grp: g("wpr-g").value, t: g("wpr-t").value.trim() }); };
   function anSrc(a, b, rows) {
     const all = {}; [W.hist, W.xl && W.xl.mtime ? W.xl.by : null].forEach(m => m && Object.keys(m).forEach(d => all[d] = 1)); if (W.off) Object.values(S.time_log).forEach(l => { if (l.start_at && l.wcat) all[dayOf(l.start_at)] = 1; }); const ds = Object.keys(all).sort(), inf = W.xl && W.xl.info;
