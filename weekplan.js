@@ -339,6 +339,8 @@ window.WKP_INIT = function (X) {
     else { let mn = todayISO(); if (W.xl && W.xl.by) Object.keys(W.xl.by).forEach(d => { if (d < mn) mn = d; }); if (W.hist) Object.keys(W.hist).forEach(d => { if (d < mn) mn = d; }); Object.values(S.time_log).forEach(l => { const d = l.start_at && dayOf(l.start_at); if (d && d < mn) mn = d; }); a = parseISO(mn); b = t; }
     return [isoD(a), isoD(b)];
   }
+  /* обед не считается рабочим временем */
+  const noLunch = r => !(r.grp === "Обед" || catGroup(r.cat) === "Обед" || /^обед/i.test(r.cat || ""));
   function anRows(a, b) {
     const own = !TLX; if (own) TLX = tlIndex(); try { return anRows0(a, b); } finally { if (own) TLX = null; }
   }
@@ -597,7 +599,7 @@ window.WKP_INIT = function (X) {
   /* --- поиск по смыслу (тот же движок, что в Журнале: jrsem/, модель e5-small на устройстве; векторы — в IDB moidela-jrsem с ключами rc:…) --- */
   let RSEM = null, RSEML = false, RCX = null, RCP = null, rcTm0 = 0;
   const rcId = r => "rc:" + (r.ad ? "a" + r.ad : r.sg || r.day + "|" + r.s + "|" + r.d);
-  const rcAllRows = first => anRows(first, todayISO()).filter(r => r.t || r.cat);
+  const rcAllRows = first => anRows(first, todayISO()).filter(noLunch).filter(r => r.t || r.cat);
   function rcFirstDay() { const ks = new Set(Object.keys(W.hist || {})); if (W.xl && W.xl.mtime) Object.keys(W.xl.by).forEach(k => ks.add(k)); (W.ed.a || []).forEach(x => ks.add(x.day)); Object.values(S.time_log).forEach(l => { if (l.start_at) ks.add(dayOf(l.start_at)); }); return [...ks].sort()[0] || addDays(todayISO(), -365); }
   function rcAllDocs() {
     const ks = new Set(Object.keys(W.hist || {})); if (W.xl && W.xl.mtime) Object.keys(W.xl.by).forEach(k => ks.add(k)); (W.ed.a || []).forEach(x => ks.add(x.day)); Object.values(S.time_log).forEach(l => { if (l.start_at) ks.add(dayOf(l.start_at)); });
@@ -724,7 +726,7 @@ window.WKP_INIT = function (X) {
     return t ? '<div class="wpa-src">' + t + "</div>" : "";
   }
   function anHTML(vi) {
-    if (["ov", "pf", "tr", "fo", "rh", "gl"].indexOf(AN.tab) < 0) AN.tab = "ov"; const [a, b] = anRange(AN.p, AN.sh), n = (parseISO(b) - parseISO(a)) / 864e5 + 1, pa = addDays(a, -n), pb = addDays(a, -1), rows = anRows(a, b), prev = anRows(pa, pb); anPal(rows);
+    if (["ov", "pf", "tr", "fo", "rh", "gl"].indexOf(AN.tab) < 0) AN.tab = "ov"; const [a, b] = anRange(AN.p, AN.sh), n = (parseISO(b) - parseISO(a)) / 864e5 + 1, pa = addDays(a, -n), pb = addDays(a, -1), rows = anRows(a, b).filter(noLunch), prev = anRows(pa, pb).filter(noLunch); anPal(rows);
     const chip = (k, t) => '<button type="button" class="wp-b' + (AN.p === k ? " on" : "") + '" data-a="wpap" data-k="' + k + '">' + t + "</button>", tab = (k, t) => '<button type="button" class="wp-b' + (AN.tab === k ? " on" : "") + '" data-a="wpat" data-k="' + k + '">' + t + "</button>";
     let h = '<div id="main" class="pane" style="flex:1">' + (narrow() ? mtopHTML(vi, 1, "") : "") + '<div class="scroll" id="list"><div class="wpa">'
       + '<div class="wp-bar"><button class="wp-b" data-a="wpan" title="Назад к плану" aria-label="К плану">← План</button>' + (AN.p === "all" || AN.p === "c" ? "" : '<button class="wp-b" data-a="wpas" data-k="-1" aria-label="Назад">‹</button>') + (AN.p === "c" ? '<div class="lbl"><input type="date" id="wpa-df" value="' + a + '"> – <input type="date" id="wpa-dt" value="' + b + '"></div>' : '<div class="lbl">' + anLbl(a, b) + "</div>") + (AN.p === "all" || AN.p === "c" ? "" : '<button class="wp-b" data-a="wpas" data-k="1" aria-label="Вперёд">›</button>') + '<span class="sp"></span><span class="wp-seg">' + chip("w", "Неделя") + chip("m", "Месяц") + chip("q", "90 дн.") + chip("y", "Год") + chip("all", "Всё") + chip("c", "Свои даты") + '</span><span class="wp-seg">' + [["w", "Работа"], ["p", "Личное"], ["a", "Всё"]].map(x => '<button type="button" class="wp-b' + (AN.ws === x[0] ? " on" : "") + '" data-a="wpws" data-k="' + x[0] + '">' + x[1] + "</button>").join("") + "</span></div>"
