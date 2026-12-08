@@ -1149,9 +1149,9 @@ window.WKP_INIT = function (X) {
     const rw = b.wfree > 0 ? b.wsp / b.wfree : (b.wsp > 0 ? 9 : 0), wl = b.wfree - b.wsp, wcol = rw >= 1 ? "#d93636" : rw >= 0.8 ? "#e0a100" : "#2f9e5f";
     const tip = "Резерв на отвлечения. День: свободного времени в плане " + t(b.free) + ", ушло вне плана " + t(b.sp) + ". Неделя: " + t(b.wfree) + " / " + t(b.wsp) + ".";
     if (cp) return '<div class="bdc" title="' + tip + '"><div class="bb"><i style="width:' + w + "%;background:" + col + '"></i></div><span style="color:' + col + '">' + (left >= 0 ? "резерв " + t(left) : "лимит −" + t(left)) + "</span></div>";
-    return '<div class="bd" title="' + tip + '"><div class="bt"><span>Резерв на отвлечения · день</span><b style="color:' + col + '">' + (left >= 0 ? "осталось " + t(left) : "превышен на " + t(left)) + " из " + t(b.free) + '</b></div><div class="bb"><i style="width:' + w + "%;background:" + col + '"></i></div>'
+    return '<div class="bd" title="' + tip + '"><div class="bt"><span>Резерв на день: ' + t(b.free) + '</span><b style="color:' + col + '">' + (left >= 0 ? "ушло вне плана " + t(b.sp) + " · осталось " + t(left) : "ушло вне плана " + t(b.sp) + " (на " + t(left) + " больше)") + '</b></div><div class="bb"><i style="width:' + w + "%;background:" + col + '"></i></div>'
       + (r >= 1 ? '<div class="bx">Лимит выбран — работаем строго по плану. Всё новое — в «Работа» ниже, планируем отдельно.</div>' : "")
-      + '<div class="bt bw"><span>Неделя</span><b style="color:' + wcol + '">' + (wl >= 0 ? "осталось " + t(wl) : "превышен на " + t(wl)) + " из " + t(b.wfree) + "</b></div></div>";
+      + '<div class="bt bw"><span>Резерв на неделю: ' + t(b.wfree) + '</span><b style="color:' + wcol + '">' + (wl >= 0 ? "ушло вне плана " + t(b.wsp) + " · осталось " + t(wl) : "ушло вне плана " + t(b.wsp) + " (на " + t(wl) + " больше)") + "</b></div></div>";
   }
   function wgStrip(day) {
     const s0 = wgMs(WS(), day), n = Date.now(), e0 = Math.max(wgMs(WE(), day), day === todayISO() ? n + 1800000 : 0), span = e0 - s0; if (span <= 0) return "";
