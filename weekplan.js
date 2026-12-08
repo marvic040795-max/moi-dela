@@ -1129,16 +1129,18 @@ window.WKP_INIT = function (X) {
   let WGBC = { k: "", v: null };
   function wgBudFree(day) {
     const ws = WS(), we = WE(), busy = new Uint8Array(1441); for (let m = LUNCH[0]; m < LUNCH[1]; m++) busy[m] = 1;
-    const pl = planOf(day), pc = {}; pl.forEach(x => { for (let m = Math.max(ws, x.s); m < Math.min(we, x.e); m++) busy[m] = 1; const cm = catMain(x.t), k = wnrm(cm ? cm.name : "?"); pc[k] = (pc[k] || 0) + x.d; });
-    let free = 0; for (let m = ws; m < we; m++) if (!busy[m]) free++; return { free: pl.length ? free : 0, pc, none: !pl.length };
+    const pl = planOf(day), pc = {}, op = {}; pl.forEach(x => { for (let m = Math.max(ws, x.s); m < Math.min(we, x.e); m++) busy[m] = 1; const cm = catMain(x.t), k = wnrm(cm ? cm.name : "?"); pc[k] = (pc[k] || 0) + x.d; if (!x.t.done) op[k] = 1; });
+    let free = 0; for (let m = ws; m < we; m++) if (!busy[m]) free++; return { free: pl.length ? free : 0, pc, op, none: !pl.length };
   }
   function wgBudFact(day) { const fc = {}; factOf(day).filter(isWk).filter(noLunch).forEach(r => { const k = wnrm(r.cat || "?"); fc[k] = (fc[k] || 0) + r.d; }); return fc; }
+  /* вне плана = перерасход по категориям; недобор возвращается в резерв, только если задачи категории закрыты (или период уже прошёл) */
+  function wgNet(fc, pc, op, past) { let sp = 0, cr = 0; Object.keys(fc).forEach(k => { const d = fc[k] - (pc[k] || 0); if (d > 0) sp += d; }); Object.keys(pc).forEach(k => { const d = (fc[k] || 0) - pc[k]; if (d < 0 && (past || !op[k])) cr -= d; }); return Math.max(0, sp - cr); }
   function wgBud(day) {
-    const key = day + "|" + Math.floor(Date.now() / 15000) + "|" + Object.keys(S.time_log).length + "|" + Object.keys(S.tasks).length; if (WGBC.k === key) return WGBC.v;
-    const D = wgBudFree(day), fc = wgBudFact(day); let sp = 0; Object.keys(fc).forEach(k => { sp += Math.max(0, fc[k] - (D.pc[k] || 0)); });
-    const mon = wkMon(day), wp = {}, wf = {}; let wfree = 0, wsp = 0, wl = todayISO();
-    for (let i = 0; i < 5; i++) { const d = addDays(mon, i), B = wgBudFree(d); wfree += B.free; Object.keys(B.pc).forEach(k => { wp[k] = (wp[k] || 0) + B.pc[k]; }); if (d <= wl) { const f = wgBudFact(d); Object.keys(f).forEach(k => { wf[k] = (wf[k] || 0) + f[k]; }); } }
-    Object.keys(wf).forEach(k => { wsp += Math.max(0, wf[k] - (wp[k] || 0)); });
+    const key = day + "|" + Math.floor(Date.now() / 15000) + "|" + Object.keys(S.time_log).length + "|" + Object.keys(S.tasks).length + "|" + Object.values(S.tasks).filter(t => t.done && t.plan_start).length; if (WGBC.k === key) return WGBC.v;
+    const D = wgBudFree(day), fc = wgBudFact(day); const sp = wgNet(fc, D.pc, D.op, day < todayISO());
+    const mon = wkMon(day), wp = {}, wf = {}, wo = {}; let wfree = 0, wsp = 0, wl = todayISO();
+    for (let i = 0; i < 5; i++) { const d = addDays(mon, i), B = wgBudFree(d); wfree += B.free; Object.keys(B.pc).forEach(k => { wp[k] = (wp[k] || 0) + B.pc[k]; }); Object.keys(B.op).forEach(k => { wo[k] = 1; }); if (d <= wl) { const f = wgBudFact(d); Object.keys(f).forEach(k => { wf[k] = (wf[k] || 0) + f[k]; }); } }
+    wsp = wgNet(wf, wp, wo, addDays(mon, 4) < wl);
     const v = { free: D.free, sp, wfree, wsp, none: D.none }; WGBC = { k: key, v }; return v;
   }
   function wgBudHTML(day, cp) {
