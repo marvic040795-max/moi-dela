@@ -1669,9 +1669,11 @@ window.WKP_INIT = function (X) {
     return '<div class="wz-pp"><div><b>' + esc(ttl) + " · " + (E.d ? WZD[days().indexOf(E.d)] : "") + '</b><div style="margin:10px 0">Длительность: <input class="wz-in s" id="wz-edv" data-z="edv" value="' + hm(E.v) + '" size="6"> <span class="wz-n">90 = минуты, 2 или 1,5 = часы, 1:30</span></div>' + body + "</div></div>";
   }
   const wzSlot = (d, k) => { const D = WZ.lay && WZ.lay.days[d]; return D && D.sl.find(x => x.k === k); };
+  /* фиксированное дело/событие нельзя перетащить на другой день — переносим через меню: ПКМ → «Перенести на: Пн Вт …» */
+  const wzMvRow = cur => { const fr = wzFrom(), ds = days().filter(d => d !== cur && d >= fr); if (!ds.length) return ""; return '<div class="wz-ci sep" style="cursor:default;display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="wz-n" style="margin:0 4px 0 0">📅 Перенести на:</span>' + ds.map(d => '<span class="wz-ci" data-z="cm" data-a="mvd' + days().indexOf(d) + '" style="padding:2px 9px;border:1px solid rgba(110,125,145,.45);border-radius:6px;min-width:0">' + WZD[days().indexOf(d)] + "</span>").join("") + "</div>"; };
   function wzCmHTML() {
     const m = WZ.cm; if (!m) return ""; const sl = wzSlot(m.d, m.k); if (!sl) return ""; const pinned = Object.keys(WZ.pin).some(q => q === m.k || q.indexOf(m.k + "|") === 0), it = (a, t, sep) => '<div class="wz-ci' + (sep ? " sep" : "") + '" data-z="cm" data-a="' + a + '">' + t + "</div>"; let h;
-    if (sl.fx) h = it("dur", "⏱ Длительность…") + it("time", "🕒 Время начала…") + it("cat", "🏷 Категория…" + (sl.cat ? " (" + esc(sl.cat) + ")" : "")) + (sl.ev ? it("rmev", "🗑 Удалить событие", 1) : it("rmday", "✕ Убрать из этого дня", 1));
+    if (sl.fx) h = it("dur", "⏱ Длительность…") + it("time", "🕒 Время начала…") + it("cat", "🏷 Категория…" + (sl.cat ? " (" + esc(sl.cat) + ")" : "")) + wzMvRow(m.d) + (sl.ev ? it("rmev", "🗑 Удалить событие", 1) : it("rmday", "✕ Убрать из этого дня", 1));
     else h = it("dur", "⏱ Длительность…") + it("time", "🕒 Время начала…") + it("cat", "🏷 Категория…" + (sl.cat ? " (" + esc(sl.cat) + ")" : "")) + it("pinall", "📍 Оставить на " + hh(sl.s) + " во все дни", 1) + it("pinday", "📍 Оставить на " + hh(sl.s) + " только в этот день") + (pinned ? it("unpin", "↺ Вернуть в общий поток (убрать ручное время)") : "") + it("skipday", "✕ Убрать из этого дня", 1) + it("skipwk", "⛔ Убрать с недели");
     return '<div class="wz-cm" style="left:' + Math.min(m.x, innerWidth - 270) + "px;top:" + Math.min(m.y, innerHeight - 260) + 'px"><div class="wz-n" style="margin:2px 10px 4px">' + esc(sl.t) + " · " + WZD[days().indexOf(m.d)] + " " + hh(sl.s) + "–" + hh(sl.s + sl.d) + "</div>" + h + "</div>";
   }
@@ -1808,6 +1810,7 @@ window.WKP_INIT = function (X) {
       else if (a === "skipday") WZ.skip[m.k + "|" + m.d] = 1;
       else if (a === "skipwk") { const c0 = WZ.cats.find(x => x.k === m.k); if (c0) c0.on = false; }
       else if (a === "rmev") WZ.rules.splice(+ri, 1);
+      else if (/^mvd\d$/.test(a)) { const r0 = WZ.rules[+ri], j = +a.slice(3); if (r0 && di >= 0 && j >= 0) { r0.days[di] = false; r0.days[j] = true; } }
       else if (a === "rmday") { const r0 = WZ.rules[+ri]; if (r0 && di >= 0) r0.days[di] = false; }
       if (a === "pinall" || a === "pinday") wzResolve(m.k, a === "pinday" ? m.d : null); wzSave(); return wzDraw(); }
     if (z === "epx") { WZ.ep = null; return wzDraw(); }
