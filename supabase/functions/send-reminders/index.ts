@@ -163,14 +163,20 @@ Deno.serve(async (req) => {
     } catch (err) { console.error("b24cal " + (err as Error).message); }
     // «После обеда» в 12:30 по будням (пояс +5, как у пользователя; окно 12:30–12:45, раз в день): сводка запланированных дел на вторую половину дня (tasks.plan_start), пустой день — тишина
     try {
-      const owner = Deno.env.get("TG_USER") ?? Deno.env.get("TRACK_USER"), ln = new Date(Date.now() + 5 * 3600e3), lhm = ln.toISOString().slice(11, 16), lday = ln.toISOString().slice(0, 10), lw = ln.getUTCDay();
-      if (owner && lw >= 1 && lw <= 5 && lhm >= "12:30" && lhm < "12:45") {
+      const owner = Deno.env.get("TG_USER") ?? Deno.env.get("TRACK_USER");
+      // время и «вкл» — из приложения (lunch:cfg), пояс — по последнему входу с телефона (lunch:tz, минуты от UTC), по умолчанию +5
+      const lcfg = owner ? ((await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "lunch:cfg").maybeSingle()).data?.data as any) || {} : {};
+      const ltz = owner ? Number(((await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "lunch:tz").maybeSingle()).data?.data as any)?.off) : NaN;
+      const loff = Number.isFinite(ltz) && ltz >= -720 && ltz <= 840 ? ltz : 300, lt = /^\d{2}:\d{2}$/.test(lcfg.t || "") ? String(lcfg.t) : "12:30";
+      const ln = new Date(Date.now() + loff * 60e3), lhm = ln.toISOString().slice(11, 16), lday = ln.toISOString().slice(0, 10), lw = ln.getUTCDay();
+      const lend = (() => { const m = +lt.slice(0, 2) * 60 + +lt.slice(3) + 15; return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); })();
+      if (owner && lcfg.on !== false && lw >= 1 && lw <= 5 && lhm >= lt && lhm < lend) {
         const { data: lr } = await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "lunch:push").maybeSingle();
         if ((lr?.data as any)?.day !== lday) {
           const d0 = new Date(ln.getTime() - 864e5).toISOString().slice(0, 10), d1 = new Date(ln.getTime() + 2 * 864e5).toISOString().slice(0, 10);
           const { data: ts } = await sb.from("tasks").select("title,plan_start,est_minutes").eq("user_id", owner).eq("done", false).not("plan_start", "is", null).gte("plan_start", d0).lt("plan_start", d1);
-          const items = (ts ?? []).map((t: any) => { const l = new Date(new Date(t.plan_start).getTime() + 5 * 3600e3), iso = isNaN(l.getTime()) ? "" : l.toISOString(); return { day: iso.slice(0, 10), hm: iso.slice(11, 16), name: String(t.title || "").split("__")[0].split("\n")[0].trim().slice(0, 80) || "Дело", m: Number(t.est_minutes) || 0 }; })
-            .filter((x: any) => x.day === lday && x.hm >= "12:30").sort((x: any, y: any) => x.hm.localeCompare(y.hm));
+          const items = (ts ?? []).map((t: any) => { const l = new Date(new Date(t.plan_start).getTime() + loff * 60e3), iso = isNaN(l.getTime()) ? "" : l.toISOString(); return { day: iso.slice(0, 10), hm: iso.slice(11, 16), name: String(t.title || "").split("__")[0].split("\n")[0].trim().slice(0, 80) || "Дело", m: Number(t.est_minutes) || 0 }; })
+            .filter((x: any) => x.day === lday && x.hm >= lt).sort((x: any, y: any) => x.hm.localeCompare(y.hm));
           if (items.length) {
             const dur = (m: number) => (m ? " (" + (m >= 60 ? Math.floor(m / 60) + " ч" + (m % 60 ? " " + (m % 60) + " мин" : "") : m + " мин") + ")" : "");
             const f = items[0], title = "🍽 После обеда: " + f.hm + " " + f.name, body = items.slice(0, 5).map((x: any) => x.hm + " " + x.name + dur(x.m)).join("\n") + (items.length > 5 ? "\n…и ещё " + (items.length - 5) : "");

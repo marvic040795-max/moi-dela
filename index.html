@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "10.12 07:37";
+const BUILD = "10.12 07:41";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4731,6 +4731,8 @@ function settingsHTML() {
       R("Как показывать", stickOn() ? "Висят на экране, пока не нажмёшь (откроется задача)" : "Тихо, в трее: исчезают сами", BT("nstick", stickOn() ? "📌 Висят" : "🔕 В трее")) +
       R("Пуши в фоне", pushOn() ? "Включены: приходят и при закрытой вкладке" : "Выключены", BT("pushtog", pushOn() ? "Выключить" : "Включить")) +
       R("Проверка пушей", "Диагностика доставки", BT("pushdiag", "🩺 Проверить"))) +
+    G("Пуш «После обеда»", (LNC.loaded ? "" : (lncLoad(), "")) +
+      R("Сводка дел после обеда", LNC.on ? "Будни, в " + LNC.t + " по часам твоего телефона: что запланировано на вторую половину дня" : "Выключена", BT("lnctog", LNC.on ? "🔔 Включена" : "🔕 Выключена") + ' <input type="time" id="lnc-t" value="' + esc(LNC.t) + '" style="width:92px">')) +
     '<div class="sgn">Звук и вибрация уведомлений настраиваются в Android: долгое нажатие на уведомление, затем «Настройки».</div>' + vcHTML();
 
   else if (tab === "droid") b =
@@ -4784,7 +4786,13 @@ function setupHTML() {
     '<input id="c-key" class="inp" placeholder="anon / publishable ключ" style="margin-bottom:12px" value="' + esc(cfg.key) + '">' +
     '<div style="display:flex;gap:8px"><button class="btn" data-a="savecfg" style="flex:1">Сохранить</button><button class="btn ghost" data-a="ping">📡 Проверить связь</button></div>' + msgHTML() + "</div></div>";
 }
-const B24 = { url: "", loaded: false };   // вебхук Битрикс24: хранится в user_settings (b24:cfg), читается серверной функцией b24-cal / send-reminders
+const B24 = { url: "", loaded: false };
+const LNC = { on: true, t: "12:30", loaded: false };
+async function lncLoad() { LNC.loaded = true; try { if (!sb || !S.user) { LNC.loaded = false; return; } const r = await sb.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", "lunch:cfg").maybeSingle(); const d = r.data && r.data.data; if (d) { LNC.on = d.on !== false; if (/^\d{2}:\d{2}$/.test(d.t || "")) LNC.t = d.t; } render(); } catch (e) {} }
+async function lncSave() { try { const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "lunch:cfg", data: { on: LNC.on, t: LNC.t }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (r.error) throw r.error; toast(LNC.on ? "Пуш «После обеда» — в " + LNC.t : "Пуш «После обеда» выключен"); } catch (e) { toast("Не сохранилось: " + (e.message || e)); } }
+// часовой пояс телефона для серверных пушей «по местному времени»: пишет только Android-устройство (ПК не перебивает)
+async function lncTz() { try { if (!/Android/i.test(navigator.userAgent) || !sb || !S.user) return; const off = -new Date().getTimezoneOffset(); if (String(off) === localStorage.getItem("mytasks_lntz")) return; const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "lunch:tz", data: { off }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (!r.error) localStorage.setItem("mytasks_lntz", String(off)); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") lncTz(); });   // вебхук Битрикс24: хранится в user_settings (b24:cfg), читается серверной функцией b24-cal / send-reminders
 function b24Say(h) { ui.b24r = h; const el = $("b24-res"); if (el) el.innerHTML = h; }
 async function b24Load() { B24.loaded = true; try { if (!sb || !S.user) return; const r = await sb.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", "b24:cfg").maybeSingle(); B24.url = String((r.data && r.data.data && r.data.data.url) || ""); try { if (B24.url) localStorage.setItem("mytasks_b24on", "1"); else localStorage.removeItem("mytasks_b24on"); } catch (e) {} render(); } catch (e) {} }
 async function b24Call(body) { try { const s = (await sb.auth.getSession()).data.session; const r = await fetch(sb.supabaseUrl + "/functions/v1/b24-cal", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.access_token, apikey: sb.supabaseKey }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, error: e && e.name === "TimeoutError" ? "нет ответа за 30 с" : String(e.message || e) }; } }
@@ -5713,7 +5721,7 @@ function setUser(u) {
   const c = jget(LSK.cache, null);
   S.lists = {}; S.tasks = {}; S.time_log = {}; S.foods = {}; S.food_log = {}; S.weight_log = {}; S.user_settings = {};
   if (c && c.user && c.user.id === u.id) { S.lists = c.lists || {}; S.tasks = c.tasks || {}; S.time_log = c.time_log || {}; S.foods = c.foods || {}; S.food_log = c.food_log || {}; S.weight_log = c.weight_log || {}; S.user_settings = c.user_settings || {}; }
-  ui.msg = ""; ui.mfaGate = isOwnerNow() ? { wait: 1 } : null; render(); subRt(); setTimeout(loadAll, 0); UIS.loaded = false; UIS.boot = JSON.stringify(uiPart()); setTimeout(uiPull, 800); setTimeout(() => { try { if (!B24.loaded) b24Load(); } catch (e) {} }, 2000); if (ui.mfaGate) mfaCheck(); NG.at = 0; NG.rule = (NG.rule && NG.rule.uid === u.id) ? NG.rule : null; setTimeout(() => ngLoad(true), 1500);
+  ui.msg = ""; ui.mfaGate = isOwnerNow() ? { wait: 1 } : null; render(); subRt(); setTimeout(loadAll, 0); UIS.loaded = false; UIS.boot = JSON.stringify(uiPart()); setTimeout(uiPull, 800); setTimeout(() => { try { if (!B24.loaded) b24Load(); lncTz(); } catch (e) {} }, 2000); if (ui.mfaGate) mfaCheck(); NG.at = 0; NG.rule = (NG.rule && NG.rule.uid === u.id) ? NG.rule : null; setTimeout(() => ngLoad(true), 1500);
 }
 async function logout() {
   if (pendCount() && !confirm("Есть неотправленные изменения (" + pendCount() + "). Выйти и потерять их?")) return;
@@ -5976,6 +5984,7 @@ const acts = {
   async b24save() { const v = String(($("b24-url") || {}).value || "").trim(); ui.b24v = v; b24Say("⏳ Сохраняю…");
     if (v && !/^https:\/\/[^/\s]+\/rest\/\d+\/[^/\s]+\/?$/.test(v)) { b24Say('<span style="color:#dc2626">✗ Это не похоже на входящий вебхук (нужно https://компания.bitrix24.ru/rest/1/код/)</span>'); return; }
     try { const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "b24:cfg", data: { url: v }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (r.error) throw r.error; B24.url = v; try { if (v) localStorage.setItem("mytasks_b24on", "1"); else localStorage.removeItem("mytasks_b24on"); } catch (e) {} ui.b24v = null; b24Say(v ? '<span style="color:#16a34a">✓ Сохранено. Нажми «Проверить», чтобы убедиться, что он работает.</span>' : "Адрес пустой — календарь отключён."); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
+  lnctog() { LNC.on = !LNC.on; lncSave(); render(); },
   async b24test() { const v = String(($("b24-url") || {}).value || "").trim(); if (!v) { b24Say('<span style="color:#dc2626">Сначала вставь адрес вебхука</span>'); return; } b24Say("⏳ Спрашиваю Битрикс24…");
     const j = await b24Call({ a: "test", url: v }); if (!j || !j.ok) { b24Say('<span style="color:#dc2626">✗ ' + esc((j && j.error) || "нет ответа") + "</span>"); return; }
     b24Say('<span style="color:#16a34a;font-weight:600">✓ Работает.</span> Встреч сегодня: <b>' + j.today + "</b>" + (j.sample && j.sample.length ? "<br>" + j.sample.map(esc).join("<br>") : "") + (v !== B24.url ? '<br><span style="color:var(--sub)">Адрес ещё не сохранён — нажми «Сохранить».</span>' : "")); },
@@ -7475,6 +7484,7 @@ function init() {
     if (e.target.id === "fq") { ui.fq = e.target.value; clearTimeout(qt); qt = setTimeout(renderSoon, 130); return; }
     if (e.target.id === "ds-q") { dayInput("ds-q", e.target.value); return; }
     if (e.target.id === "b24-url") { ui.b24v = e.target.value; return; }
+    if (e.target.id === "lnc-t") { if (/^\d{2}:\d{2}$/.test(e.target.value)) { LNC.t = e.target.value; lncSave(); } return; }
     if (e.target.id === "qa-input") { ui.qaText = e.target.value; const sb = document.querySelector(".qsend"); if (sb) sb.classList.toggle("on", !!e.target.value.trim()); return; }   // черновик текста не теряется при выборе даты/времени
     if (e.target.id !== "q") return;
     const v = e.target.value; ui.q = v;
