@@ -110,6 +110,7 @@ Deno.serve(async (req) => {
         const { data: row } = await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "b24:cal").maybeSingle();
         const st: { uid?: string; morning?: string; seen?: Record<string, string>; h?: string } = (row?.data as any) || {};
         if (st.h !== hook.slice(-10)) { st.uid = ""; st.seen = undefined; st.h = hook.slice(-10); }   // вебхук сменили — забываем прежнего пользователя и список встреч
+        if (!st.uid) { const m = /\/rest\/(\d+)\//.exec(hk); if (m) st.uid = m[1]; }
         if (!st.uid) { const ur = await (await fetch(hk + "user.current.json")).json().catch(() => ({})); st.uid = String(ur?.result?.ID || ""); }
         if (st.uid) {
           const to = new Date(nl.getTime() + 14 * 864e5).toISOString().slice(0, 10);

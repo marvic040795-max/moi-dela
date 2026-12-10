@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "10.12 06:44";
+const BUILD = "10.12 07:06";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4742,7 +4742,7 @@ function settingsHTML() {
     G("Искусственный интеллект", R("Проверка Gemini", "Работает ли умная разметка журнала и питание. Занимает до 10 секунд.", BT("gdiag", "🧠 Проверить")) + '<div class="srw col"><div id="gres" class="gres">' + (ui.gres || '<span style="color:var(--sub)">Нажми «Проверить» — здесь появится результат по моделям.</span>') + "</div></div>") +
     '<div class="sgn">Весь ИИ в приложении (разметка журнала, питание, итоги, поиск продукта) работает через Gemini бесплатно. Если Gemini не ответит, подключается запасная нейросеть, а в подписи будет причина.</div>';
   else if (tab === "cal") { if (!B24.loaded) b24Load();
-    b = G("Календарь Битрикс24", '<div class="srw col"><div class="srt"><b>Входящий вебхук</b><span>Битрикс24 → Разработчикам → Другое → Входящий вебхук, права «Календарь» (calendar) и «Пользователи» (user). Скопируй адрес и вставь сюда. Он хранится только в твоём аккаунте.</span></div><div class="src full"><input id="b24-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://компания.bitrix24.ru/rest/1/код/" style="width:100%" value="' + esc(ui.b24v != null ? ui.b24v : B24.url) + '"></div></div>' +
+    b = G("Календарь Битрикс24", '<div class="srw col"><div class="srt"><b>Входящий вебхук</b><span>Битрикс24 → Разработчикам → Другое → Входящий вебхук, только право «Календарь» (calendar), остальные не нужны. Скопируй адрес и вставь сюда. Он хранится только в твоём аккаунте.</span></div><div class="src full"><input id="b24-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://компания.bitrix24.ru/rest/1/код/" style="width:100%" value="' + esc(ui.b24v != null ? ui.b24v : B24.url) + '"></div></div>' +
       R("Действия", B24.url ? "Вебхук сохранён: встречи подтягиваются." : "Пока не задан — календарь не используется.", BT("b24save", "💾 Сохранить") + " " + BT("b24test", "🔎 Проверить") + " " + BT("b24del", "🗑 Удалить", "color:#dc2626")) +
       '<div class="srw col"><div id="b24-res" class="gres">' + (ui.b24r || '<span style="color:var(--sub)">Нажми «Проверить» — покажу, сколько встреч сегодня.</span>') + "</div></div>") +
     '<div class="sgn">Что даёт вебхук: утром в будни приходит сводка «сегодня N встреч», новые и перенесённые встречи — уведомлением, а в «Плане недели» → мастер → шаг 5 кнопка «📅 Встречи из календаря» ставит их занятыми окнами. Удалишь адрес — приложение перестанет обращаться к календарю.</div>'; }

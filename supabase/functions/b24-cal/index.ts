@@ -15,6 +15,7 @@ const hookOk = (u: string) => { try { const x = new URL(u); return x.protocol ==
 
 async function load(hook: string, from: string, to: string, uid?: string) {
   const hk = hook.endsWith("/") ? hook : hook + "/";
+  if (!uid) { const m = /\/rest\/(\d+)\//.exec(hk); if (m) uid = m[1]; }   // ID пользователя зашит в адрес вебхука — отдельное право «Пользователи» не нужно
   if (!uid) { const ur = await (await fetch(hk + "user.current.json", { signal: AbortSignal.timeout(15000) })).json().catch(() => ({})); if (ur?.error) throw new Error(String(ur.error_description || ur.error)); uid = String(ur?.result?.ID || ""); if (!uid) throw new Error("Битрикс не вернул пользователя"); }
   const er = await (await fetch(hk + "calendar.event.get.json?type=user&ownerId=" + uid + "&from=" + from + "&to=" + to, { signal: AbortSignal.timeout(20000) })).json().catch(() => ({}));
   if (er?.error) throw new Error(String(er.error_description || er.error));
