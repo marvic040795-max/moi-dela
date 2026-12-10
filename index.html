@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0f172a">
+<script src="tz.js"></script>
 <link rel="manifest" href="manifest.json" id="mf">
 <script>try{var _a=new URLSearchParams(location.search).get("app");if(/^(tasks|journal|food)$/.test(_a)){document.getElementById("mf").href="manifest-"+_a+".json";var _ti=document.querySelector('link[rel=apple-touch-icon]');if(_ti)_ti.href="icon-"+_a+"-192.png";}}catch(e){}</script>
 <link rel="icon" href="icon-192.png">
@@ -66,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "10.12 21:15";
+const BUILD = "10.12 21:38";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -204,6 +205,11 @@ UIS.boot = JSON.stringify(uiPart());
 function uiApply(c, d) {
   if (c && c.th) { Object.keys(TH).forEach(k => { if (UI_TH_LOC.indexOf(k) < 0) delete TH[k]; }); Object.assign(TH, UI_TH_DEF, c.th); }
   if (c && c.pr) { Object.keys(PR).forEach(k => { if (UI_PR_LOC.indexOf(k) < 0) delete PR[k]; }); Object.assign(PR, UI_PR_DEF, c.pr); }
+  let tzLoc = ""; try { tzLoc = localStorage.getItem("mytasks_tz") || ""; } catch (e) {}
+  if (c && c.pr) {   // пояс приложения общий для всех устройств; облако без поля tz — оставляем локальный
+    if ("tz" in c.pr && (c.pr.tz || "") !== tzLoc && !sessionStorage.getItem("mytasks_tzr")) { try { sessionStorage.setItem("mytasks_tzr", "1"); c.pr.tz ? localStorage.setItem("mytasks_tz", c.pr.tz) : localStorage.removeItem("mytasks_tz"); setTimeout(() => location.reload(), 300); } catch (e) {} }
+    else if (!("tz" in c.pr) && tzLoc) PR.tz = tzLoc;
+  }
   if (d) { if (PLAT_M && d.size) { TH.size = d.size; TH.sz2 = 1; TH.sz3 = 1; } else if (!PLAT_M && d.sizeW) TH.sizeW = d.sizeW; }
   jset(LSK.theme, TH); jset(LSK.prefs, PR);
   try { applyTheme(); applyFav(); } catch (e) {} renderSoon();
@@ -4718,6 +4724,8 @@ function settingsHTML() {
       R("Рабочих дней в неделе", "Определяет потолок лимита: 8 ч × число дней", sel("s-wd", PR.wdays || 5, [1, 2, 3, 4, 5, 6, 7].map(d => [d, d]))) +
       R("Лимит недели, часов (список «Работа»)", "Любое значение от 0 до " + 8 * (PR.wdays || 5) + " (0 = без лимита). При переполнении предупрежу и предложу ближайшую свободную неделю", '<input id="s-wl" class="inp" type="number" min="0" max="' + 8 * (PR.wdays || 5) + '" step="0.5" inputmode="decimal" value="' + (PR.wlim || 0) + '" style="width:90px">') +
       R("Резерв времени", "Запас на непредвиденное в плане дня", sel("s-rs", PR.reserve, [0, 10, 20, 25, 30, 40].map(p => [p, p + "%"])))) +
+    G("Часовой пояс", (() => { const cur = PR.tz || "", zs = (() => { try { return Intl.supportedValuesOf("timeZone"); } catch (e) { return ["Asia/Almaty", "Europe/Moscow", "Europe/Kaliningrad", "Asia/Yekaterinburg", "Asia/Novosibirsk", "Asia/Tashkent", "Asia/Dubai", "Europe/Istanbul", "Europe/Berlin", "Europe/London", "Asia/Shanghai", "America/New_York"]; } })(), dev = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })(), nowT = (() => { try { return new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } })(); if (cur && zs.indexOf(cur) < 0) zs.unshift(cur);
+      return R("Пояс приложения", "Дата и время в «Делах», плане недели и аналитике считаются в этом поясе. Сейчас по нему: " + nowT + ". Смена перезагрузит приложение. Будильники и виджеты Android живут по часам телефона.", sel("s-tz", cur, [["", "Авто — как на устройстве" + (dev ? " (" + dev + ")" : "")]].concat(zs.map(z => [z, z.replace(/_/g, " ")])))); })()) +
     G("Цвета категорий (список «Работа» и план недели)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catColor(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--ch:' + hh + '">' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>")).join(""); })()) +
     G("План и напоминания",
       (isLite() ? "" : R("Утренний план", "Сам открывается при первом входе за день", TG("s-rit", !PR.ritOff && !PR.ritHide))) +
@@ -4791,7 +4799,7 @@ const LNC = { on: true, t: "12:30", loaded: false };
 async function lncLoad() { LNC.loaded = true; try { if (!sb || !S.user) { LNC.loaded = false; return; } const r = await sb.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", "lunch:cfg").maybeSingle(); const d = r.data && r.data.data; if (d) { LNC.on = d.on !== false; if (/^\d{2}:\d{2}$/.test(d.t || "")) LNC.t = d.t; } render(); } catch (e) {} }
 async function lncSave() { try { const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "lunch:cfg", data: { on: LNC.on, t: LNC.t }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (r.error) throw r.error; toast(LNC.on ? "Пуш «После обеда» — в " + LNC.t : "Пуш «После обеда» выключен"); } catch (e) { toast("Не сохранилось: " + (e.message || e)); } }
 // часовой пояс телефона для серверных пушей «по местному времени»: пишет только Android-устройство (ПК не перебивает)
-async function lncTz() { try { if (!/Android/i.test(navigator.userAgent) || !sb || !S.user) return; const off = -new Date().getTimezoneOffset(); if (String(off) === localStorage.getItem("mytasks_lntz")) return; const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "lunch:tz", data: { off }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (!r.error) localStorage.setItem("mytasks_lntz", String(off)); } catch (e) {} }
+async function lncTz() { try { if ((!/Android/i.test(navigator.userAgent) && !window.__tzZone) || !sb || !S.user) return; const off = -new Date().getTimezoneOffset(); if (String(off) === localStorage.getItem("mytasks_lntz")) return; const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "lunch:tz", data: { off }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (!r.error) localStorage.setItem("mytasks_lntz", String(off)); } catch (e) {} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") lncTz(); });   // вебхук Битрикс24: хранится в user_settings (b24:cfg), читается серверной функцией b24-cal / send-reminders
 function b24Say(h) { ui.b24r = h; const el = $("b24-res"); if (el) el.innerHTML = h; }
 async function b24Load() { B24.loaded = true; try { if (!sb || !S.user) return; const r = await sb.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", "b24:cfg").maybeSingle(); B24.url = String((r.data && r.data.data && r.data.data.url) || ""); try { if (B24.url) localStorage.setItem("mytasks_b24on", "1"); else localStorage.removeItem("mytasks_b24on"); } catch (e) {} render(); } catch (e) {} }
@@ -7397,6 +7405,7 @@ const changes = {
   "s-stlim"(v) { PR.stGB = +v; savePrefs(); render(); },
   "s-size"(v) { if (PLAT_M) TH.size = v; else TH.sizeW = v; saveTheme(); render(); },
   "s-fx"(v) { TH.fx = v !== "off"; saveTheme(); render(); },
+  "s-tz"(v) { PR.tz = v; savePrefs(); try { v ? localStorage.setItem("mytasks_tz", v) : localStorage.removeItem("mytasks_tz"); localStorage.removeItem("mytasks_lntz"); } catch (e) {} setTimeout(() => location.reload(), 400); toast("Применяю пояс…"); },
   "s-dfx"(v) { TH.dfx = v; if (v === "") TH.fx = true; saveTheme(); render(); },
   "s-tc"(v) { PR.tc = PR.tc || {}; PR.tc[view] = v; savePrefs(); render(); }
 };
