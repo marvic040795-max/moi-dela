@@ -296,12 +296,12 @@ window.WKP_INIT = function (X) {
   function pFocus() { const c = W.pfc; if (!c) return; W.pfc = null; const go = () => { const e = document.querySelector('.wp-pi[data-id="' + c.id + '"] .wp-rin[data-f="' + c.f + '"]'); if (e && document.activeElement !== e) { e.focus(); e.select(); } }; go(); setTimeout(go, 30); }
   function catFieldHTML(t) { const m = catMain(t), cd = catDict(), opts = Object.keys(cd).filter(k => k !== "Обед").map(k => cd[k].map(c => '<option value="' + esc(c) + '">' + esc(k) + "</option>").join("")).join("");
     return '<label class="wp-lb">Категория (справочник) <span style="opacity:.6">' + esc(m ? m.grp : "") + '</span><input class="wp-tc" list="wp-cl" placeholder="начни вводить: коорд…" autocomplete="off" value="' + esc(m ? m.name : "") + '"><datalist id="wp-cl">' + opts + "</datalist></label>"; }
-  function catPick(v) { v = String(v || "").trim(); const t = S.tasks[W.ed]; if (!t) return; if (!v) { catSet(t.id, ""); render(); return; } const q = v.toLowerCase(), all = []; const cd = catDict(); Object.keys(cd).forEach(k => { if (k !== "Обед") cd[k].forEach(c => all.push(c)); });
+  function catPick(v) { v = String(v || "").trim(); const t = S.tasks[W.ec]; if (!t) return; if (!v) { catSet(t.id, ""); render(); return; } const q = v.toLowerCase(), all = []; const cd = catDict(); Object.keys(cd).forEach(k => { if (k !== "Обед") cd[k].forEach(c => all.push(c)); });
     const hit = all.filter(c => c.toLowerCase() === q), m = hit.length ? hit : all.filter(c => c.toLowerCase().startsWith(q)), m2 = m.length ? m : all.filter(c => c.toLowerCase().indexOf(q) >= 0);
     if (m2.length === 1) { catSet(t.id, m2[0]); render(); } else { toast(m2.length ? "Уточни: " + m2.slice(0, 4).join(", ") + (m2.length > 4 ? "…" : "") : "Нет такой категории в справочнике"); edRefresh(); } }
   function edHTML() {
     if (W.shw) return shHTML();
-    const t = W.ed && S.tasks[W.ed]; if (!t || !t.plan_start) return "";
+    const t = W.ec && S.tasks[W.ec]; if (!t || !t.plan_start) return "";
     const s = minOf(t.plan_start), d = t.est_minutes || 30, e = Math.min(s + d, 1440);
     const lk = locked(), hx = '<div class="wp-ed"><div class="wp-edt"><b title="' + esc(t.title || "") + '">' + esc(tName(t)) + '</b><button type="button" data-a="wped0" aria-label="Закрыть карточку">✕</button></div>'
       + (lk ? '<div class="wp-lkb">🔒 План утверждён — время, длительность и название менять через мастер <button type="button" class="wp-b" data-a="wzopen">✎ Изменить в мастере</button></div>' : '')
@@ -314,7 +314,7 @@ window.WKP_INIT = function (X) {
   }
   function edRefresh() { const el = document.querySelector(".wp-edh"); if (el) el.innerHTML = edHTML(); }
   function edCommit(f, v) { if (locked()) { lockHint(); edRefresh(); return; }
-    const t = W.ed && S.tasks[W.ed]; if (!t || !t.plan_start) return; const day = dayOf(t.plan_start); let s = minOf(t.plan_start), d = t.est_minutes || 30, e = Math.min(s + d, 1440);
+    const t = W.ec && S.tasks[W.ec]; if (!t || !t.plan_start) return; const day = dayOf(t.plan_start); let s = minOf(t.plan_start), d = t.est_minutes || 30, e = Math.min(s + d, 1440);
     if (f === "s") { const m = pTime(v); if (m == null || m >= 1440) { toast("Не понял время начала — например 9:30 или 930"); edRefresh(); return; } s = m; }
     else if (f === "e") { const m = pTime(v); if (m == null) { toast("Не понял время конца — например 11:00 или 1100"); edRefresh(); return; } if (m <= s) { toast("Конец должен быть позже начала"); edRefresh(); return; } d = m - s; }
     else { const m = pDur(v); if (!m) { toast("Не понял длительность — 90, 1:30 или 1,5"); edRefresh(); return; } d = m; }
@@ -340,6 +340,7 @@ window.WKP_INIT = function (X) {
   const anSave = () => { try { localStorage.setItem("mytasks_wpan", JSON.stringify({ p: AN.p, tab: AN.tab, ws: AN.ws })); } catch (e) {} };
   const GC = { "Обязательные": "#2a78d6", "Резервные": "#eb6834", "": "#8b919b" };
   const isoD = dt => dt.getFullYear() + "-" + pad2(dt.getMonth() + 1) + "-" + pad2(dt.getDate());
+  let ANP = { pa: "", pb: "", part: false };   // с чем сравниваем: тот же по длине отрезок прошлого периода (текущий ещё не закончен)
   function anRange(p, sh) {
     const t = parseISO(todayISO()); let a, b;
     if (p === "w") { a = parseISO(addDays(wkMon(isoD(t)), sh * 7)); b = new Date(a); b.setDate(b.getDate() + 6); }
@@ -408,11 +409,11 @@ window.WKP_INIT = function (X) {
   }
   function anRec(rows) { const q = wnrm(AN.q); return rows.filter(r => (!AN.cat || (r.cat || "Без категории") === AN.cat) && (!q || wnrm(r.t + " " + r.cat).indexOf(q) >= 0)).sort((x, y) => x.day < y.day ? 1 : x.day > y.day ? -1 : y.s - x.s).slice(0, 120).map(r => "<div><span>" + parseISO(r.day).getDate() + " " + MON[parseISO(r.day).getMonth()] + " " + hh(r.s) + "</span><em>" + fdur(r.d) + "</em><b>" + esc(r.t || "—") + "</b><u>" + esc(r.cat) + "</u></div>").join("") || '<div class="wpa-n">Ничего нет</div>'; }
   function anTr(rows, a, b) {
-    const wk = [], t0 = wkMon(b); for (let i = 11; i >= 0; i--) wk.push(addDays(t0, -7 * i));
+    const wk = [], t0 = wkMon(b), pt = addDays(t0, 6) > todayISO() ? 1 : 0; for (let i = 11; i >= 0; i--) wk.push(addDays(t0, -7 * i));   // pt: текущая неделя ещё не закончилась — в сравнение и среднее не берём
     const m = {}; rows.forEach(r => { const w = wkMon(r.day), i = wk.indexOf(w); if (i < 0) return; const k = r.cat || "Без категории"; (m[k] = m[k] || { k, g: r.grp, v: new Array(12).fill(0) }).v[i] += r.d; });
-    const L = Object.values(m).map(e => { const s = e.v.reduce((x, y) => x + y, 0), r4 = e.v.slice(8).reduce((x, y) => x + y, 0), p4 = e.v.slice(4, 8).reduce((x, y) => x + y, 0); return Object.assign(e, { s, dl: r4 - p4 }); }).sort((x, y) => y.s - x.s).slice(0, 12);
+    const L = Object.values(m).map(e => { const s = e.v.slice(0, 12 - pt).reduce((x, y) => x + y, 0), r4 = e.v.slice(8 - pt, 12 - pt).reduce((x, y) => x + y, 0), p4 = e.v.slice(4 - pt, 8 - pt).reduce((x, y) => x + y, 0); return Object.assign(e, { s, dl: r4 - p4 }); }).sort((x, y) => y.s - x.s).slice(0, 12);
     const up = L.filter(e => e.dl > 0).sort((x, y) => y.dl - x.dl).slice(0, 3), dn = L.filter(e => e.dl < 0).sort((x, y) => x.dl - y.dl).slice(0, 3);
-    return '<div class="wpa-n" style="margin:0 0 8px">Часы по неделям, последние 12 недель до конца периода. Стрелка — последние 4 недели против предыдущих 4.</div>' + '<table class="wpa-t">' + L.map(e => '<tr data-a="wpac" data-k="' + esc(e.k) + '"><td><i style="background:' + cc(e.k) + '"></i>' + esc(e.k) + "</td><td>" + anSpark(e.v, 150, 26, cc(e.k)) + "</td><td>" + fh(e.s / 12 * 1) + " /нед</td><td>" + (e.dl > 0 ? '<span class="wpa-up">▲ ' : e.dl < 0 ? '<span class="wpa-dn">▼ ' : "<span>") + fh(Math.abs(e.dl)) + "</span></td></tr>").join("") + "</table>"
+    return '<div class="wpa-n" style="margin:0 0 8px">Часы по неделям (последняя точка — текущая неделя, пока она не закончилась, в среднее и стрелку не входит). Стрелка — последние 4 полные недели против предыдущих 4.</div>' + '<table class="wpa-t">' + L.map(e => '<tr data-a="wpac" data-k="' + esc(e.k) + '"><td><i style="background:' + cc(e.k) + '"></i>' + esc(e.k) + "</td><td>" + anSpark(e.v, 150, 26, cc(e.k)) + "</td><td>" + fh(e.s / (12 - pt)) + " /нед</td><td>" + (e.dl > 0 ? '<span class="wpa-up">▲ ' : e.dl < 0 ? '<span class="wpa-dn">▼ ' : "<span>") + fh(Math.abs(e.dl)) + "</span></td></tr>").join("") + "</table>"
       + (L.length ? '<div class="wpa-n" style="margin-top:8px">Что тянет время: ' + (up.map(e => "<b>" + esc(e.k) + "</b> +" + fh(e.dl)).join(", ") || "—") + ". Освободилось: " + (dn.map(e => "<b>" + esc(e.k) + "</b> −" + fh(-e.dl)).join(", ") || "—") + ".</div>" : "");
   }
   function anFo(rows) {
@@ -478,7 +479,7 @@ window.WKP_INIT = function (X) {
     anSum(rows, r => r.cat || "Без категории").forEach(e => { const q = pl[e.k] || (pl[e.k] = { k: e.k, p: 0, f: 0, g: e.g }); q.f = e.d; });
     const L = Object.values(pl).sort((x, y) => (y.p + y.f) - (x.p + x.f)), P = L.reduce((s, e) => s + e.p, 0), F = L.reduce((s, e) => s + e.f, 0);
     if (!P) return pfRevs(a, b) + '<div class="wpa-n">В этом периоде в плане нет задач с временем — нечего сравнивать.</div>';
-    return pfRevs(a, b) + pfReview(a, b, addDays(a, -((parseISO(b) - parseISO(a)) / 864e5 + 1)), addDays(a, -1)) + '<div class="wpa-ks"><div class="wpa-k"><small>В плане</small><b>' + fh(P) + '</b></div><div class="wpa-k"><small>Факт</small><b>' + fh(F) + '</b></div><div class="wpa-k"><small>Разница</small><b>' + (F >= P ? "+" : "−") + fh(Math.abs(F - P)) + '</b></div><div class="wpa-k"><small>Выполнено задач плана</small><b>' + nD + " из " + nT + "</b><em>" + Math.round(nD / nT * 100) + '%</em></div></div><table class="wpa-t"><tr><th>Категория</th><th>План</th><th>Факт</th><th>Разница</th><th>Совпадение</th></tr>' + L.map(e => { const ac = e.p && e.f ? Math.round(Math.min(e.p, e.f) / Math.max(e.p, e.f) * 100) : 0; return '<tr data-a="wpac" data-k="' + esc(e.k) + '"><td><i style="background:' + cc(e.k) + '"></i>' + esc(e.k) + "</td><td>" + (e.p ? fh(e.p) : "–") + "</td><td>" + (e.f ? fh(e.f) : "–") + "</td><td>" + (e.p || e.f ? (e.f >= e.p ? "+" : "−") + fh(Math.abs(e.f - e.p)) : "") + '</td><td><div class="wpa-bar"><i style="width:' + ac + '%;background:' + (ac >= 70 ? "#199e70" : ac >= 40 ? "#c98500" : "#d13438") + '"></i></div></td></tr>'; }).join("") + '</table><div class="wpa-n" style="margin-top:6px">«Совпадение» — насколько факт близок к плану по категории (100% — точно). Пусто в плане и есть факт — делал не запланированное.</div>';
+    return pfRevs(a, b) + pfReview(a, b, ANP.pa || addDays(a, -((parseISO(b) - parseISO(a)) / 864e5 + 1)), ANP.pb || addDays(a, -1)) + '<div class="wpa-ks"><div class="wpa-k"><small>В плане</small><b>' + fh(P) + '</b></div><div class="wpa-k"><small>Факт</small><b>' + fh(F) + '</b></div><div class="wpa-k"><small>Разница</small><b>' + (F >= P ? "+" : "−") + fh(Math.abs(F - P)) + '</b></div><div class="wpa-k"><small>Выполнено задач плана</small><b>' + nD + " из " + nT + "</b><em>" + Math.round(nD / nT * 100) + '%</em></div></div><table class="wpa-t"><tr><th>Категория</th><th>План</th><th>Факт</th><th>Разница</th><th>Совпадение</th></tr>' + L.map(e => { const ac = e.p && e.f ? Math.round(Math.min(e.p, e.f) / Math.max(e.p, e.f) * 100) : 0; return '<tr data-a="wpac" data-k="' + esc(e.k) + '"><td><i style="background:' + cc(e.k) + '"></i>' + esc(e.k) + "</td><td>" + (e.p ? fh(e.p) : "–") + "</td><td>" + (e.f ? fh(e.f) : "–") + "</td><td>" + (e.p || e.f ? (e.f >= e.p ? "+" : "−") + fh(Math.abs(e.f - e.p)) : "") + '</td><td><div class="wpa-bar"><i style="width:' + ac + '%;background:' + (ac >= 70 ? "#199e70" : ac >= 40 ? "#c98500" : "#d13438") + '"></i></div></td></tr>'; }).join("") + '</table><div class="wpa-n" style="margin-top:6px">«Совпадение» — насколько факт близок к плану по категории (100% — точно). Пусто в плане и есть факт — делал не запланированное.</div>';
   }
   /* --- ещё вкладки: С кем, Темы, Цели, Качество, Типичная неделя --- */
   const anGet = (k, d) => { try { return localStorage.getItem("mytasks_wpan_" + k) || d; } catch (e) { return d; } }, anSet = (k, v) => { try { localStorage.setItem("mytasks_wpan_" + k, v); } catch (e) {} };
@@ -502,7 +503,7 @@ window.WKP_INIT = function (X) {
     const goals = (() => { try { return JSON.parse(anGet("goals", "{}")); } catch (e) { return {}; } })(), t0 = wkMon(b), wk = []; for (let i = 7; i >= 0; i--) wk.push(addDays(t0, -7 * i));
     const m = {}; rows.forEach(r => { const i = wk.indexOf(wkMon(r.day)); if (i < 0) return; const k = r.cat || "Без категории"; (m[k] = m[k] || new Array(8).fill(0))[i] += r.d; });
     const names = Object.keys(m).sort((x, y) => m[y].reduce((p, q) => p + q, 0) - m[x].reduce((p, q) => p + q, 0)).slice(0, 14);
-    return '<div class="wpa-n" style="margin:0 0 8px">Цель — «не больше N часов в неделю» (для «слишком многого») или оставь пустым. Тренд — по последним 8 неделям до конца периода.</div><table class="wpa-t"><tr><th>Категория</th><th>8 недель</th><th>В среднем</th><th>Эта неделя</th><th>Цель, ч/нед</th><th>Тренд</th></tr>' + names.map(k => { const v = m[k].map(x => x / 60), av = v.reduce((p, q) => p + q, 0) / v.length, cur = v[7], g = goals[k], tr = anLin(v), ok = g ? av <= g : null;
+    return '<div class="wpa-n" style="margin:0 0 8px">Цель — «не больше N часов в неделю» (для «слишком многого») или оставь пустым. Среднее и тренд — по полным неделям (текущая в них не входит, пока не закончилась).</div><table class="wpa-t"><tr><th>Категория</th><th>8 недель</th><th>В среднем</th><th>Эта неделя</th><th>Цель, ч/нед</th><th>Тренд</th></tr>' + names.map(k => { const v = m[k].map(x => x / 60), pt = addDays(t0, 6) > todayISO() ? 1 : 0, vt = v.slice(0, 8 - pt), av = vt.reduce((p, q) => p + q, 0) / vt.length, cur = v[7], g = goals[k], tr = anLin(vt), ok = g ? av <= g : null;
       return "<tr><td>" + esc(k) + "</td><td>" + anSpark(v, 110, 22, "#2a78d6") + "</td><td>" + (Math.round(av * 10) / 10).toString().replace(".", ",") + " ч</td><td>" + (Math.round(cur * 10) / 10).toString().replace(".", ",") + ' ч' + (g ? (cur > g ? ' <span class="wpa-up">▲ выше цели</span>' : ' <span class="wpa-ok">в норме</span>') : "") + '</td><td><input class="wpa-g" data-k="' + esc(k) + '" value="' + (g || "") + '" inputmode="decimal" placeholder="—"></td><td>' + (tr ? (Math.abs(tr.m) < 0.05 ? "держится" : (tr.m > 0 ? '<span class="wpa-up">▲ растёт' : '<span class="wpa-ok">▼ снижается') + " на " + (Math.round(Math.abs(tr.m) * 10) / 10).toString().replace(".", ",") + " ч/нед</span>") + (tr.r2 < 0.2 ? ' <span class="wpa-n">(слабый)</span>' : "") : '<span class="wpa-n">мало данных</span>') + "</td></tr>"; }).join("") + "</table>";
   }
   /* --- «Без категории»: подбор по похожим записям (с предпросмотром и отменой) --- */
@@ -722,7 +723,7 @@ window.WKP_INIT = function (X) {
     if (!fl) {
       let wd = 0, d = a, gd = 0; while (d <= last && gd++ < 1500) { const w = parseISO(d).getDay(); if (w > 0 && w < 6) wd++; d = addDays(d, 1); }
       const norm = wd * 480, g = anSum(F, r => r.grp || "").reduce((o, e) => (o[e.k] = e.d, o), {}), ptot = prev.reduce((q, r) => q + r.d, 0);
-      const pill = ptot ? '<span class="wpa-pill ' + (tot >= ptot ? "up" : "dn") + '">' + (tot >= ptot ? "▲ " : "▼ ") + dl(tot, ptot) + " (" + (tot >= ptot ? "+" : "−") + Math.abs(Math.round((tot - ptot) / ptot * 100)) + "%) к прошлому периоду</span>" : "";
+      const pill = ptot ? '<span class="wpa-pill ' + (tot >= ptot ? "up" : "dn") + '">' + (tot >= ptot ? "▲ " : "▼ ") + dl(tot, ptot) + " (" + (tot >= ptot ? "+" : "−") + Math.abs(Math.round((tot - ptot) / ptot * 100)) + "%) " + (ANP.part && ANP.pa ? "· к тем же дням прошлого периода" : "к прошлому периоду") + "</span>" : "";
       h += '<div class="wpa-ks">' + kp("Всего часов", fh(tot).replace(" ч", " <u>ч</u>"), pill) + kp("К норме", norm ? Math.round(tot / norm * 100) + "<u>%</u>" : "—", norm ? fh(tot) + " из " + fh(norm) + " · " + wd + " раб. дн." : "нет рабочих дней", norm ? tot / norm * 100 : null)
         + kp("В среднем в день", dayN ? fh(tot / dayN).replace(" ч", " <u>ч</u>") : "—", dayN + " дн. с записями") + kp("Обязательные", pr(g["Обязательные"] || 0) + "<u>%</u>", fh(g["Обязательные"] || 0) + " · резервные " + fh(g["Резервные"] || 0), pr(g["Обязательные"] || 0), "#2a78d6") + "</div>";
     } else h += '<div class="wpa-ks">' + kp("Найдено", fh(tot).replace(" ч", " <u>ч</u>"), F.length + " записей") + kp("Доля от всего времени", all ? Math.round(tot / all * 100) + "<u>%</u>" : "—", "из " + fh(all) + " за период", all ? tot / all * 100 : null) + kp("Дней с такими записями", String(dayN), dayN ? "в такой день в среднем " + fh(tot / dayN) : "") + kp("Средняя запись", F.length ? Math.round(tot / F.length) + " <u>мин</u>" : "—", "") + "</div>";
@@ -764,13 +765,13 @@ window.WKP_INIT = function (X) {
     return t ? '<div class="wpa-src">' + t + "</div>" : "";
   }
   function anHTML(vi) {
-    if (["ov", "pf", "tr", "fo", "rh", "gl"].indexOf(AN.tab) < 0) AN.tab = "ov"; const [a, b] = anRange(AN.p, AN.sh), n = (parseISO(b) - parseISO(a)) / 864e5 + 1, pa = addDays(a, -n), pb = addDays(a, -1), rows = anRows(a, b).filter(noLunch), prev = anRows(pa, pb).filter(noLunch); anPal(rows);
+    if (["ov", "pf", "tr", "fo", "rh", "gl"].indexOf(AN.tab) < 0) AN.tab = "ov"; const [a, b] = anRange(AN.p, AN.sh), td = todayISO(), be = b > td ? td : b, n = (parseISO(be) - parseISO(a)) / 864e5 + 1; let pa = addDays(a, -n), pb = addDays(a, -1); if (AN.p === "w" || AN.p === "m" || AN.p === "y") { const q = anRange(AN.p, AN.sh - 1); pa = q[0]; pb = addDays(pa, n - 1); if (pb > q[1]) pb = q[1]; } ANP = { pa, pb, part: be < b }; const rows = anRows(a, b).filter(noLunch), prev = anRows(pa, pb).filter(noLunch); anPal(rows);
     const chip = (k, t) => '<button type="button" class="wp-b' + (AN.p === k ? " on" : "") + '" data-a="wpap" data-k="' + k + '">' + t + "</button>", tab = (k, t) => '<button type="button" class="wp-b' + (AN.tab === k ? " on" : "") + '" data-a="wpat" data-k="' + k + '">' + t + "</button>";
     let h = '<div id="main" class="pane" style="flex:1">' + (narrow() ? mtopHTML(vi, 1, "") : "") + '<div class="scroll" id="list"><div class="wpa">'
       + '<div class="wp-bar"><button class="wp-b" data-a="wpan" title="Назад к плану" aria-label="К плану">← План</button>' + (AN.p === "all" || AN.p === "c" ? "" : '<button class="wp-b" data-a="wpas" data-k="-1" aria-label="Назад">‹</button>') + (AN.p === "c" ? '<div class="lbl"><input type="date" id="wpa-df" value="' + a + '"> – <input type="date" id="wpa-dt" value="' + b + '"></div>' : '<div class="lbl">' + anLbl(a, b) + "</div>") + (AN.p === "all" || AN.p === "c" ? "" : '<button class="wp-b" data-a="wpas" data-k="1" aria-label="Вперёд">›</button>') + '<span class="sp"></span><span class="wp-seg">' + chip("w", "Неделя") + chip("m", "Месяц") + chip("q", "90 дн.") + chip("y", "Год") + chip("all", "Всё") + chip("c", "Свои даты") + '</span><span class="wp-seg">' + [["w", "Работа"], ["p", "Личное"], ["a", "Всё"]].map(x => '<button type="button" class="wp-b' + (AN.ws === x[0] ? " on" : "") + '" data-a="wpws" data-k="' + x[0] + '">' + x[1] + "</button>").join("") + "</span></div>"
       + '<div class="wp-bar">' + tab("ov", "Обзор") + tab("pf", "План ↔ факт") + tab("tr", "Динамика") + tab("fo", "Фокус") + tab("rh", "Ритм недели") + tab("gl", "Цели") + '<span class="wp-xn">' + ("Источник: " + [W.xl && W.xl.mtime ? "Excel «" + esc(W.xl.name || "") + "»" : "", W.hist ? "история (" + Object.keys(W.hist).length + " дн.)" : "", "журнал приложения"].filter(Boolean).join(" + ")) + "</span></div>";
     h += anSrc(a, b, rows);
-    const T = AN.tab; h += T === "ov" ? anOv(a, b, rows, prev) : T === "rh" ? anRh(b) : T === "pf" ? anPf(a, b, rows) : !rows.length ? '<div class="wpa-n" style="padding:30px 0">За этот период записей нет.</div>' : T === "tr" ? anTr(rows, a, b) : T === "fo" ? anFo(rows) : anGl(anRows(addDays(b, -56), b), a, b);
+    const T = AN.tab; h += T === "ov" ? anOv(a, b, rows, prev) : T === "rh" ? anRh(be) : T === "pf" ? anPf(a, be, rows) : !rows.length ? '<div class="wpa-n" style="padding:30px 0">За этот период записей нет.</div>' : T === "tr" ? anTr(anRows(addDays(wkMon(be), -77), be).filter(noLunch), a, be) : T === "fo" ? anFo(rows) : anGl(anRows(addDays(be, -56), be), a, be);
     return h + "</div></div></div>";
   }
   function html(vi) {
@@ -880,7 +881,7 @@ window.WKP_INIT = function (X) {
     wpfw() { W.fw = !W.fw; try { localStorage.setItem("mytasks_wpfw", W.fw ? "1" : ""); } catch (e) {} railSet(W.fw); render(); },
     wpday(a) { W.day = a.dataset.d; render(); },
     wpdone(a, e) { if (e && e.stopPropagation) e.stopPropagation(); toggleDone(a.dataset.id); render(); },
-    wped0() { W.ed = null; edRefresh(); },
+    wped0() { W.ec = null; edRefresh(); },
     wppf(a) { W.pf = a.dataset.k; render(); },
     wpsrc(a) { const k = a.dataset.k; if (!k) W.src = []; else { const i = W.src.indexOf(k); if (i >= 0) W.src.splice(i, 1); else W.src.push(k); } try { localStorage.setItem("mytasks_wpsrc", JSON.stringify(W.src)); } catch (e) {} render(); },
     wpbuild() { autoPlace(panelItems(), "День построен", curDay(), true); },
@@ -976,7 +977,7 @@ window.WKP_INIT = function (X) {
     if (g.mode === "rsz") { try { localStorage.setItem("mytasks_wppw", W.pw); } catch (e) {} const z = document.getElementById("wp-rsz"); if (z) z.classList.remove("on"); return; }
     if (g.mode === "pal") { if (!g.moved) { quick(g.id); return; } const c = colAt(ev.clientX); const r = document.querySelector(".wp-body"); if (c && r) { const rb = r.getBoundingClientRect(); if (ev.clientY >= rb.top && ev.clientY <= rb.bottom) { const dur = (S.tasks[g.id] || {}).est_minutes || 60; place(g.id, c.dataset.d, clamp(snap(minAt(c, ev.clientY) - dur / 2), W.lo * 60, Math.max(W.lo * 60, W.hi * 60 - dur)), dur); } } return; }
     if (g.mode === "rt") { if (g.moved && g.ns != null && g.ns !== g.s) { upd(g.id, { plan_start: isoAt(g.day, g.ns), est_minutes: g.s + g.dur - g.ns }); render(); } else if (g.moved) render(); return; }
-    if (g.mode === "mv" && !g.moved) { W.ed = g.id; W.shw = false; edRefresh(); return; }
+    if (g.mode === "mv" && !g.moved) { W.ec = g.id; W.shw = false; edRefresh(); return; }
     if (g.mode === "mv") { if (g.copy && g.moved) { const s0 = S.tasks[g.id]; if (s0) cloneTask(s0, g.nd, g.nm, s0.est_minutes); else render(); return; } if (g.moved && (g.nd !== g.day || g.nm !== g.s)) { upd(g.id, { plan_start: isoAt(g.nd, g.nm) }); W.day = g.nd; render(); } else if (g.moved) render(); return; }
     if (g.mode === "rz") { if (g.moved && g.ndur !== g.dur) { upd(g.id, { est_minutes: g.ndur }); render(); } else if (g.moved) render(); return; }
     if (g.mode === "new") { W.inl = { d: g.d, m: g.m, dur: g.moved && g.dur ? g.dur : 0 }; render(); }
@@ -1014,8 +1015,8 @@ window.WKP_INIT = function (X) {
     if (c.contains("wp-rin")) { rinCommit(el); return; }
     if (c.contains("wp-tc")) { catPick(el.value); return; }
     if (c.contains("wp-tf")) { const nx = { s: "e", e: "d", d: "s" }; if (W.ef == null) W.ef = el.dataset.f; edCommit(el.dataset.f, el.value); }
-    else if (c.contains("wp-tt")) { if (locked()) return; const t = S.tasks[W.ed]; if (t && el.value.trim() && el.value !== t.title) { upd(t.id, { title: el.value.trim() }); render(); } }
-    else if (c.contains("wp-tn")) { const t = S.tasks[W.ed]; if (t && el.value !== (t.note || "")) upd(t.id, { note: el.value }); }
+    else if (c.contains("wp-tt")) { if (locked()) return; const t = S.tasks[W.ec]; if (t && el.value.trim() && el.value !== t.title) { upd(t.id, { title: el.value.trim() }); render(); } }
+    else if (c.contains("wp-tn")) { const t = S.tasks[W.ec]; if (t && el.value !== (t.note || "")) upd(t.id, { note: el.value }); }
   });
   document.addEventListener("keydown", ev => {
     if (viewOn() && ev.target.classList && ev.target.classList.contains("wp-rin") && (ev.key === "Enter" || ev.key === "Tab")) {
@@ -1025,7 +1026,7 @@ window.WKP_INIT = function (X) {
     if (!viewOn() || !ev.target.classList || !ev.target.classList.contains("wp-tf")) return; const f = ev.target.dataset.f, nx = { s: "e", e: "d", d: "s" }, pv = { s: "d", e: "s", d: "e" };
     if (ev.key === "Enter") { ev.preventDefault(); W.ef = nx[f]; ev.target.blur(); if (W.ef) setTimeout(() => { const e = document.querySelector('.wp-tf[data-f="' + W.ef + '"]'); if (e) { e.focus(); e.select(); } W.ef = null; }, 60); }
     else if (ev.key === "Tab") { ev.preventDefault(); W.ef = ev.shiftKey ? pv[f] : nx[f]; ev.target.blur(); setTimeout(() => { const e = document.querySelector('.wp-tf[data-f="' + W.ef + '"]'); if (e) { e.focus(); e.select(); } W.ef = null; }, 60); }
-    else if (ev.key === "Escape") { ev.preventDefault(); W.ed = null; edRefresh(); }
+    else if (ev.key === "Escape") { ev.preventDefault(); W.ec = null; edRefresh(); }
   });
   document.addEventListener("mouseup", ev => { const c = ev.target.classList; if (viewOn() && c && (c.contains("wp-rin") || c.contains("wp-tf") || ev.target.id === "wp-t0") && ev.target.selectionStart === 0 && ev.target.selectionEnd === ev.target.value.length) ev.preventDefault(); });   // клик не снимает выделение
   document.addEventListener("contextmenu", ev => { if (!viewOn()) return; const r = ev.target.closest && ev.target.closest(".wp-t[data-id],.wp-pi[data-id]"); if (!r || !S.tasks[r.dataset.id]) return; ev.preventDefault(); ev.stopPropagation(); catMenu(r.dataset.id, ev.clientX, ev.clientY); }, true);   // правый клик по плитке или задаче панели: быстрая категория
