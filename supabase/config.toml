@@ -16,3 +16,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.plan-share]
 verify_jwt = false
+[functions.b24-cal]
+verify_jwt = false

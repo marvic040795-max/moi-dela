@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "10.12 06:29";
+const BUILD = "10.12 06:44";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4686,14 +4686,14 @@ function settingsHTML() {
   const freshS = !lastSettings; lastSettings = true; const tab = ui.stab || "view";
   const sel = (id, cur, opts) => '<select id="' + id + '" class="inp">' + opts.map(o => '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>";
   const sec = (t, inner) => '<section class="sset"><h3>' + t + '</h3><div class="ssb">' + inner + "</div></section>";
-  const TABS = [["view", "🎨 Вид"], ["work", "🗓️ Дела"], ["notif", "🔔 Уведомления"], ["ai", "🤖 ИИ (Gemini)"], ["droid", "📱 Android"], ["snd", "🔊 Звуки"]].concat(isMobile() ? [] : [["keys", "⌨️ Клавиши"]]).concat([["bk", "💾 Данные"], ["acc", "👤 Аккаунт"]]);
+  const TABS = [["view", "🎨 Вид"], ["work", "🗓️ Дела"], ["notif", "🔔 Уведомления"], ["ai", "🤖 ИИ (Gemini)"], ["cal", "📅 Календарь"], ["droid", "📱 Android"], ["snd", "🔊 Звуки"]].concat(isMobile() ? [] : [["keys", "⌨️ Клавиши"]]).concat([["bk", "💾 Данные"], ["acc", "👤 Аккаунт"]]);
   let b = "";
   const R = (t, h, c, cls) => '<div class="srw' + (cls ? " " + cls : "") + '"><div class="srt"><b>' + t + "</b>" + (h ? "<span>" + h + "</span>" : "") + '</div><div class="src">' + c + "</div></div>";
   const G = (t, rows) => '<div class="sgl">' + t + '</div><div class="sgc">' + rows + "</div>";
   const TG = (id, on) => '<input type="checkbox" class="sw" id="' + id + '"' + (on ? " checked" : "") + ">";
   const BT = (a, label, st) => '<button class="btn ghost" data-a="' + a + '"' + (st ? ' style="' + st + '"' : "") + ">" + label + "</button>";
   const smenu = isMobile() && ui.smenu;
-  const SHINT = { view: "тема, цвет, шрифт", work: "рабочий день, Мой день", notif: "пуши в браузере и в фоне", ai: "проверка Gemini, разметка и питание", droid: "подключение, запуск, голос", snd: "звуки событий", bk: "место и резервные копии", acc: "почта, выход", keys: "" };
+  const SHINT = { view: "тема, цвет, шрифт", work: "рабочий день, Мой день", notif: "пуши в браузере и в фоне", ai: "проверка Gemini, разметка и питание", cal: "встречи из Битрикс24", droid: "подключение, запуск, голос", snd: "звуки событий", bk: "место и резервные копии", acc: "почта, выход", keys: "" };
   if (smenu) b = '<div class="smenu">' + TABS.map(t => '<button class="smi" data-a="stab" data-v="' + t[0] + '"><span class="smt">' + t[1] + '</span><i>' + (SHINT[t[0]] || "") + '</i>' + ic("chevr", 16) + "</button>").join("") + '</div><div class="sub" style="margin:14px 4px;color:var(--sub);font-size:calc(12px*var(--z,1))">' + esc(S.user ? S.user.email : "") + " · сборка " + BUILD + "</div>";
   else if (tab === "view") b =
     G("Оформление",
@@ -4741,6 +4741,11 @@ function settingsHTML() {
   else if (tab === "ai") b =
     G("Искусственный интеллект", R("Проверка Gemini", "Работает ли умная разметка журнала и питание. Занимает до 10 секунд.", BT("gdiag", "🧠 Проверить")) + '<div class="srw col"><div id="gres" class="gres">' + (ui.gres || '<span style="color:var(--sub)">Нажми «Проверить» — здесь появится результат по моделям.</span>') + "</div></div>") +
     '<div class="sgn">Весь ИИ в приложении (разметка журнала, питание, итоги, поиск продукта) работает через Gemini бесплатно. Если Gemini не ответит, подключается запасная нейросеть, а в подписи будет причина.</div>';
+  else if (tab === "cal") { if (!B24.loaded) b24Load();
+    b = G("Календарь Битрикс24", '<div class="srw col"><div class="srt"><b>Входящий вебхук</b><span>Битрикс24 → Разработчикам → Другое → Входящий вебхук, права «Календарь» (calendar) и «Пользователи» (user). Скопируй адрес и вставь сюда. Он хранится только в твоём аккаунте.</span></div><div class="src full"><input id="b24-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://компания.bitrix24.ru/rest/1/код/" style="width:100%" value="' + esc(ui.b24v != null ? ui.b24v : B24.url) + '"></div></div>' +
+      R("Действия", B24.url ? "Вебхук сохранён: встречи подтягиваются." : "Пока не задан — календарь не используется.", BT("b24save", "💾 Сохранить") + " " + BT("b24test", "🔎 Проверить") + " " + BT("b24del", "🗑 Удалить", "color:#dc2626")) +
+      '<div class="srw col"><div id="b24-res" class="gres">' + (ui.b24r || '<span style="color:var(--sub)">Нажми «Проверить» — покажу, сколько встреч сегодня.</span>') + "</div></div>") +
+    '<div class="sgn">Что даёт вебхук: утром в будни приходит сводка «сегодня N встреч», новые и перенесённые встречи — уведомлением, а в «Плане недели» → мастер → шаг 5 кнопка «📅 Встречи из календаря» ставит их занятыми окнами. Удалишь адрес — приложение перестанет обращаться к календарю.</div>'; }
   else if (tab === "snd") b = sndHTML();
   else if (tab === "keys" && !isMobile()) b = hkHTML();
   else if (tab === "bk") b = bkHTML();
@@ -4779,6 +4784,10 @@ function setupHTML() {
     '<input id="c-key" class="inp" placeholder="anon / publishable ключ" style="margin-bottom:12px" value="' + esc(cfg.key) + '">' +
     '<div style="display:flex;gap:8px"><button class="btn" data-a="savecfg" style="flex:1">Сохранить</button><button class="btn ghost" data-a="ping">📡 Проверить связь</button></div>' + msgHTML() + "</div></div>";
 }
+const B24 = { url: "", loaded: false };   // вебхук Битрикс24: хранится в user_settings (b24:cfg), читается серверной функцией b24-cal / send-reminders
+function b24Say(h) { ui.b24r = h; const el = $("b24-res"); if (el) el.innerHTML = h; }
+async function b24Load() { B24.loaded = true; try { if (!sb || !S.user) return; const r = await sb.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", "b24:cfg").maybeSingle(); B24.url = String((r.data && r.data.data && r.data.data.url) || ""); render(); } catch (e) {} }
+async function b24Call(body) { try { const s = (await sb.auth.getSession()).data.session; const r = await fetch(sb.supabaseUrl + "/functions/v1/b24-cal", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.access_token, apikey: sb.supabaseKey }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, error: e && e.name === "TimeoutError" ? "нет ответа за 30 с" : String(e.message || e) }; } }
 function showMsg(text, ok) { ui.msg = text; ui.msgOk = ok; const el = $("msg"); if (el) { el.textContent = text; el.style.color = ok ? "#16a34a" : "#dc2626"; } }
 
 /* ===== утренний план: хвосты, сегодня, зависшие ===== */
@@ -5964,6 +5973,14 @@ const acts = {
   export() { closePop(); exportJson(); render(); }, ping() { ping(); }, logout() { closePop(); logout(); },
   icsfile() { if (selId && exportIcs(selId)) toast("📅 Файл скачан — откройте его в Календаре. Если событие уже было, оно обновится", { ms: 6000 }); },
   ics() { const u = selId && gcalUrl(S.tasks[selId]); if (u) window.open(u, "_blank", "noopener"); },
+  async b24save() { const v = String(($("b24-url") || {}).value || "").trim(); ui.b24v = v; b24Say("⏳ Сохраняю…");
+    if (v && !/^https:\/\/[^/\s]+\/rest\/\d+\/[^/\s]+\/?$/.test(v)) { b24Say('<span style="color:#dc2626">✗ Это не похоже на входящий вебхук (нужно https://компания.bitrix24.ru/rest/1/код/)</span>'); return; }
+    try { const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "b24:cfg", data: { url: v }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (r.error) throw r.error; B24.url = v; ui.b24v = null; b24Say(v ? '<span style="color:#16a34a">✓ Сохранено. Нажми «Проверить», чтобы убедиться, что он работает.</span>' : "Адрес пустой — календарь отключён."); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
+  async b24test() { const v = String(($("b24-url") || {}).value || "").trim(); if (!v) { b24Say('<span style="color:#dc2626">Сначала вставь адрес вебхука</span>'); return; } b24Say("⏳ Спрашиваю Битрикс24…");
+    const j = await b24Call({ a: "test", url: v }); if (!j || !j.ok) { b24Say('<span style="color:#dc2626">✗ ' + esc((j && j.error) || "нет ответа") + "</span>"); return; }
+    b24Say('<span style="color:#16a34a;font-weight:600">✓ Работает.</span> Встреч сегодня: <b>' + j.today + "</b>" + (j.sample && j.sample.length ? "<br>" + j.sample.map(esc).join("<br>") : "") + (v !== B24.url ? '<br><span style="color:var(--sub)">Адрес ещё не сохранён — нажми «Сохранить».</span>' : "")); },
+  async b24del() { if (!B24.url && !($("b24-url") || {}).value) return; if (!confirm("Удалить вебхук? Сводки и встречи в плане перестанут работать.")) return;
+    try { const r = await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cfg"); if (r.error) throw r.error; await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cal"); B24.url = ""; ui.b24v = null; ui.b24r = ""; toast("Вебхук удалён"); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
   async gdiag() {
     const put = h => { ui.gres = h; const el = $("gres"); if (el) el.innerHTML = h; };
     put('<span style="color:var(--sub)">⏳ Спрашиваю Google…</span>');
@@ -7457,6 +7474,7 @@ function init() {
     if (e.target.id && e.target.id.indexOf("nu-") === 0) { nuInput(e.target); return; }
     if (e.target.id === "fq") { ui.fq = e.target.value; clearTimeout(qt); qt = setTimeout(renderSoon, 130); return; }
     if (e.target.id === "ds-q") { dayInput("ds-q", e.target.value); return; }
+    if (e.target.id === "b24-url") { ui.b24v = e.target.value; return; }
     if (e.target.id === "qa-input") { ui.qaText = e.target.value; const sb = document.querySelector(".qsend"); if (sb) sb.classList.toggle("on", !!e.target.value.trim()); return; }   // черновик текста не теряется при выборе даты/времени
     if (e.target.id !== "q") return;
     const v = e.target.value; ui.q = v;

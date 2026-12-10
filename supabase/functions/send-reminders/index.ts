@@ -98,15 +98,18 @@ Deno.serve(async (req) => {
         await sb.from("tasks").update({ remind_at: nx, remind_sent_for: null }).eq("id", t.id);
       }
     } catch (err) { console.error("rep " + (err as Error).message); }
-    // Календарь Битрикс24 (входящий вебхук B24_WEBHOOK): в будни в 08:00 сводка «сегодня N встреч» и каждые 10 минут проверка новых/перенесённых встреч на 14 дней
+    // Календарь Битрикс24 (входящий вебхук из Настроек приложения, user_settings b24:cfg): в будни в 08:00 сводка «сегодня N встреч» и каждые 10 минут проверка новых/перенесённых встреч на 14 дней
     try {
-      const hook = Deno.env.get("B24_WEBHOOK"), owner = Deno.env.get("TG_USER") ?? Deno.env.get("TRACK_USER");
+      const owner = Deno.env.get("TG_USER") ?? Deno.env.get("TRACK_USER");
+      const { data: cfg } = owner ? await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "b24:cfg").maybeSingle() : { data: null };   // вебхук вписан в приложении: Настройки → Календарь
+      const hook = String((cfg?.data as any)?.url || "").trim();
       const nl = new Date(Date.now() + 7 * 3600e3), hm = nl.toISOString().slice(11, 16), day = nl.toISOString().slice(0, 10), wdn = nl.getUTCDay();
       const morning = hm >= "08:00" && hm < "08:10" && wdn >= 1 && wdn <= 5;
       if (hook && owner && (morning || nl.getUTCMinutes() % 10 === 5)) {
         const hk = hook.endsWith("/") ? hook : hook + "/";
         const { data: row } = await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "b24:cal").maybeSingle();
-        const st: { uid?: string; morning?: string; seen?: Record<string, string> } = (row?.data as any) || {};
+        const st: { uid?: string; morning?: string; seen?: Record<string, string>; h?: string } = (row?.data as any) || {};
+        if (st.h !== hook.slice(-10)) { st.uid = ""; st.seen = undefined; st.h = hook.slice(-10); }   // вебхук сменили — забываем прежнего пользователя и список встреч
         if (!st.uid) { const ur = await (await fetch(hk + "user.current.json")).json().catch(() => ({})); st.uid = String(ur?.result?.ID || ""); }
         if (st.uid) {
           const to = new Date(nl.getTime() + 14 * 864e5).toISOString().slice(0, 10);

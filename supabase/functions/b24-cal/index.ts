@@ -1,0 +1,53 @@
+// «b24-cal»: календарь Битрикс24 через ВХОДЯЩИЙ ВЕБХУК, который пользователь сам вписал в Настройки → Календарь
+// (хранится в user_settings, ключ b24:cfg, RLS — только владелец). Вызов с сессией пользователя:
+//   {a:"test", url}            — проверить вебхук (имя пользователя Битрикс и число встреч на сегодня), ничего не сохраняя
+//   {a:"events", from, to}     — встречи за период (YYYY-MM-DD), вебхук берётся из настроек этого пользователя
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const pd = (x: string): string | null => {   // «08.11.2026 09:00:00» или «2026-11-08 09:00:00» -> «2026-11-08 09:00»
+  const m1 = /^(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}:\d{2})/.exec(x || ""), m2 = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(x || "");
+  return m1 ? m1[3] + "-" + m1[2] + "-" + m1[1] + " " + m1[4] : m2 ? m2[1] + "-" + m2[2] + "-" + m2[3] + " " + m2[4] : null;
+};
+const hookOk = (u: string) => { try { const x = new URL(u); return x.protocol === "https:" && /\/rest\/\d+\/[^/]+\/?$/.test(x.pathname) && !/^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[)/i.test(x.hostname); } catch { return false; } };
+
+async function load(hook: string, from: string, to: string, uid?: string) {
+  const hk = hook.endsWith("/") ? hook : hook + "/";
+  if (!uid) { const ur = await (await fetch(hk + "user.current.json", { signal: AbortSignal.timeout(15000) })).json().catch(() => ({})); if (ur?.error) throw new Error(String(ur.error_description || ur.error)); uid = String(ur?.result?.ID || ""); if (!uid) throw new Error("Битрикс не вернул пользователя"); }
+  const er = await (await fetch(hk + "calendar.event.get.json?type=user&ownerId=" + uid + "&from=" + from + "&to=" + to, { signal: AbortSignal.timeout(20000) })).json().catch(() => ({}));
+  if (er?.error) throw new Error(String(er.error_description || er.error));
+  const raw: any[] = Array.isArray(er?.result) ? er.result : [];
+  const evs = raw.filter((e) => e && e.MEETING_STATUS !== "N" && e.DELETED !== "Y").map((e) => {
+    const a = pd(e.DATE_FROM) || "", allDay = e.SKIP_TIME === "Y" || e.DT_SKIP_TIME === "Y";
+    let b = pd(e.DATE_TO) || ""; if (!b || b <= a) { const ln = Number(e.DT_LENGTH) || 0; if (ln && a) { const d = new Date(a.replace(" ", "T") + ":00Z"); d.setUTCSeconds(d.getUTCSeconds() + ln); b = d.toISOString().slice(0, 16).replace("T", " "); } }
+    return { id: String(e.ID) + "@" + a.slice(0, 10), name: String(e.NAME || "Событие").slice(0, 200), at: a, end: b, allDay };
+  }).filter((e) => e.at);
+  return { uid, evs };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const SU = Deno.env.get("SUPABASE_URL")!, sk = Deno.env.get("SERVICE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const ur = await fetch(SU + "/auth/v1/user", { headers: { Authorization: req.headers.get("authorization") || "", apikey: Deno.env.get("SUPABASE_ANON_KEY") || sk } });
+    const u = ur.ok ? await ur.json() : null; if (!u || !u.id) return out({ error: "нет входа" }, 401);
+    const b = await req.json().catch(() => ({})), day = (n: number) => new Date(Date.now() + 5 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+    if (b.a === "test") {
+      const url = String(b.url || "").trim(); if (!hookOk(url)) return out({ ok: false, error: "Это не похоже на входящий вебхук Битрикс24 (нужен адрес вида https://компания.bitrix24.ru/rest/1/код/)" });
+      const { evs } = await load(url, day(0), day(0));
+      return out({ ok: true, today: evs.filter((e) => e.at.slice(0, 10) === day(0)).length, sample: evs.slice(0, 3).map((e) => e.at.slice(11) + " " + e.name) });
+    }
+    if (b.a === "events") {
+      const sb = createClient(SU, sk, { auth: { persistSession: false } });
+      const { data: row } = await sb.from("user_settings").select("data").eq("user_id", u.id).eq("key", "b24:cfg").maybeSingle();
+      const url = String((row?.data as any)?.url || "").trim(); if (!url) return out({ ok: false, error: "no_hook" });
+      if (!hookOk(url)) return out({ ok: false, error: "Сохранённый адрес не похож на вебхук Битрикс24" });
+      const f = /^\d{4}-\d{2}-\d{2}$/.test(String(b.from)) ? String(b.from) : day(0), t = /^\d{4}-\d{2}-\d{2}$/.test(String(b.to)) ? String(b.to) : day(7);
+      const { evs } = await load(url, f, t);
+      return out({ ok: true, events: evs.filter((e) => e.at.slice(0, 10) >= f && e.at.slice(0, 10) <= t) });
+    }
+    return out({ error: "unknown" }, 400);
+  } catch (e) { return out({ ok: false, error: String((e as Error).message || e) }, 200); }
+});
