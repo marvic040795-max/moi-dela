@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "10.12 20:19";
+const BUILD = "10.12 20:36";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2217,14 +2217,14 @@ body .pop.dtp .dtp-time .tb{min-width:44px;font-size:calc(14px*var(--z,1))}body 
 `;
 
 // ---- p8: удобство и визуал: свайпы, «Завтра» на просроченных, цвета категорий, значок-счётчик, анимация, любимое время ----
-const CATD_DEF = { "Обязательные": ["Планирование и АНР", "Координация", "Личные встречи с сотрудниками", "Проверка работ сотрудников", "Премиальные задачи", "Консультации с сотрудниками", "Проверка отчетов и Б24", "Встреча с сотрудниками недельная", "Проверка ЛД", "ИО. Итоги прошлой недели. Планы на текущую", "ИО. Итоги прошлой недели. Подготовка ко встрече"], "Резервные": ["Сотрудник", "Инструмент", "Развитие", "Найм", "Совещание", "Ежемесячные задачи", "Прочее"], "Обед": ["Обед"] };   // запасной справочник; настоящий читается из xlsm (лист «Служебное», «Тип_Задачи_РИО»)
-function catDict() { try { const o = JSON.parse(localStorage.getItem("mytasks_catd") || "null"); if (o && o.g && Object.keys(o.g).length) return o.g; } catch (e) {} return CATD_DEF; }
+const CATD_DEF = { "Обязательные": ["Планирование и АНР", "Координация", "Личные встречи с сотрудниками", "Проверка работ сотрудников", "Премиальные задачи", "Консультации с сотрудниками", "Проверка отчетов и Б24", "Встреча с сотрудниками недельная", "Проверка ЛД", "ИО. Итоги прошлой недели. Планы на текущую", "ИО. Итоги прошлой недели. Подготовка ко встрече"], "Резервные": ["Сотрудник", "Инструмент", "Развитие", "Найм", "Совещание", "Ежемесячные задачи", "Прочее"], "Обед": ["Обед"], "Отсутствие": ["Отсутствие"] };   // запасной справочник; настоящий читается из xlsm (лист «Служебное», «Тип_Задачи_РИО»)
+function catDict() { try { const o = JSON.parse(localStorage.getItem("mytasks_catd") || "null"); if (o && o.g && Object.keys(o.g).length) return o.g["Отсутствие"] ? o.g : Object.assign({}, o.g, { "Отсутствие": ["Отсутствие"] }); } catch (e) {} return CATD_DEF; }
 function catdSave(g) { try { localStorage.setItem("mytasks_catd", JSON.stringify({ g, at: Date.now() })); } catch (e) {} }
 function catGroup(name) { const n = String(name || "").trim().toLowerCase(), g = catDict(); for (const k in g) if (g[k].some(x => String(x).toLowerCase() === n)) return k; return ""; }
 function catCanon(name) { const n = String(name || "").trim().toLowerCase(), g = catDict(); for (const k in g) { const f = g[k].find(x => String(x).toLowerCase() === n); if (f) return f; } return String(name || "").trim(); }
 function catMain(t) { const cs = String(t && t.category || "").split(",").map(x => x.trim()).filter(Boolean); for (const c of cs) { const g = catGroup(c); if (g) return { name: catCanon(c), grp: g }; } return null; }   // категория из справочника (одна на задачу) и её тип
 function catSet(id, name) { const t = S.tasks[id]; if (!t) return; const cs = String(t.category || "").split(",").map(x => x.trim()).filter(x => x && !catGroup(x)); if (name) cs.unshift(catCanon(name)); upd(id, { category: cs.join(", ") || null }); }
-const CAT_BASE = { "Обязательные": [205, 40], "Резервные": [18, 28], "Обед": [140, 10] };   // тон по умолчанию: обязательные — синие, резервные — оранжевые
+const CAT_BASE = { "Обязательные": [205, 40], "Резервные": [18, 28], "Обед": [140, 10], "Отсутствие": [220, 4] };   // тон по умолчанию: обязательные — синие, резервные — оранжевые
 function catColor(name) {
   let h = 0; const s = String(name || "").toLowerCase();
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
