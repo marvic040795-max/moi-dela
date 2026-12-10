@@ -20,7 +20,7 @@ async function load(hook: string, from: string, to: string, uid?: string) {
   const er = await (await fetch(hk + "calendar.event.get.json?type=user&ownerId=" + uid + "&from=" + from + "&to=" + to, { signal: AbortSignal.timeout(20000) })).json().catch(() => ({}));
   if (er?.error) throw new Error(String(er.error_description || er.error));
   const raw: any[] = Array.isArray(er?.result) ? er.result : [];
-  const evs = raw.filter((e) => e && e.MEETING_STATUS !== "N" && e.DELETED !== "Y").map((e) => {
+  const evs = raw.filter((e) => e && e.MEETING_STATUS !== "N" && !["Y", "y", true, "1", 1].includes(e.DELETED)).map((e) => {
     const a = pd(e.DATE_FROM) || "", allDay = e.SKIP_TIME === "Y" || e.DT_SKIP_TIME === "Y";
     let b = pd(e.DATE_TO) || ""; if (!b || b <= a) { const ln = Number(e.DT_LENGTH) || 0; if (ln && a) { const d = new Date(a.replace(" ", "T") + ":00Z"); d.setUTCSeconds(d.getUTCSeconds() + ln); b = d.toISOString().slice(0, 16).replace("T", " "); } }
     return { id: String(e.ID) + "@" + a.slice(0, 10), name: String(e.NAME || "Событие").slice(0, 200), at: a, end: b, allDay, dbg: [e.DATE_FROM, e.DATE_TO, e.TZ_FROM, e.RRULE ? "повтор" : "", e.DT_LENGTH, e.MEETING_STATUS].join(" | ") };
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     if (b.a === "test") {
       const url = String(b.url || "").trim(); if (!hookOk(url)) return out({ ok: false, error: "Это не похоже на входящий вебхук Битрикс24 (нужен адрес вида https://компания.bitrix24.ru/rest/1/код/)" });
       const { evs } = await load(url, day(0), day(0));
-      return out({ ok: true, today: evs.filter((e) => e.at.slice(0, 10) === day(0)).length, sample: evs.slice(0, 8).map((e) => e.at + "–" + e.end.slice(11) + " " + e.name + "  [" + e.dbg + "]") });
+      return out({ ok: true, today: evs.filter((e) => e.at.slice(0, 10) === day(0)).length, sample: evs.filter((e) => e.at.slice(0, 10) === day(0)).slice(0, 8).map((e) => e.at.slice(11) + "–" + e.end.slice(11) + " " + e.name) });
     }
     if (b.a === "events") {
       const sb = createClient(SU, sk, { auth: { persistSession: false } });
