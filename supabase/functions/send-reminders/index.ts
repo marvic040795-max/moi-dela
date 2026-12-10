@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
             const rev = revC[mon]; if (!rev) return null;
             const mm = (x: string) => +x.slice(11, 13) * 60 + +x.slice(14, 16), a = mm(e.at); let b = e.end && e.end.slice(0, 10) === dd ? mm(e.end) : a + 60; if (b <= a) b = a + 60;
             const key = e.id + "|" + dd, hit = (rev.slots || []).find((x: any) => x.day === dd && x.b24 !== key && x.s < b && x.s + x.m > a);
-            return hit ? String(hit.t || hit.cat || "дело плана") : null;
+            return hit ? String(hit.t || hit.cat || "дело плана") : (a < 780 && b > 720 ? "обед" : null);
           };
           const seen = st.seen || null, ns: Record<string, string> = {};
           for (const e of evs) ns[e.id] = e.at;
