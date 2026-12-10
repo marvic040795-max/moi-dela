@@ -1581,7 +1581,33 @@ window.WKP_INIT = function (X) {
           if (b - a >= WG.ids * 60000 && n.getDay() % 6 !== 0 && h >= WS() && h <= 1439 && a > wgMarkMs() - 60000) { wgNotify("Тебя не было " + wgHM(a) + "–" + wgHM(b), "Что это было? Нажми — внести отрезок.", "wg-i", { wga: 1, gap: 1 }); try { if (wgOpened() && !WGF) wgForm(true, { a, b, day: todayISO() }); } catch (e) {} } } });
       WGIDD.start({ threshold: Math.max(60000, WG.ids * 60000) }).catch(() => { WGIDD = null; }); }).catch(() => {}); } catch (e) {}
   }
+  /* ===== крупное предупреждение о совещании (за 10 мин): плашка на странице + в окне виджета, системное уведомление, звук ===== */
+  const MT = { snz: {}, on: null, shown: null };
+  const mtLead = () => { try { const v = +localStorage.getItem("mytasks_mtlead"); return v > 0 ? v : 10; } catch (e) { return 10; } };
+  const mtOnCfg = () => { try { return localStorage.getItem("mytasks_mtoff") !== "1"; } catch (e) { return true; } };
+  function mtList() { const td = todayISO(), n = wgNow(), a = []; for (const id in S.tasks) { const t = S.tasks[id]; if (t.done || !t.plan_start || dayOf(t.plan_start) !== td) continue; const cm = catMain(t); if (!cm || !/совещан/i.test(cm.name)) continue; const s = minOf(t.plan_start), e = Math.min(s + (t.est_minutes || 30), 1440); if (n < e) a.push({ t, s, e, k: t.id + "@" + t.plan_start }); } return a.sort((x, y) => x.s - y.s); }
+  function mtHTML(m, n) { const left = m.s - n, ttl = left > 0 ? "Совещание через " + wgDur(left) : "Совещание уже идёт", nm = tName(m.t); return '<div class="mt-c"><div class="mt-i">🗓</div><div class="mt-h">' + esc(ttl) + '</div><div class="mt-n">' + esc(nm) + '</div><div class="mt-t">' + hh(m.s) + "–" + hh(m.e) + '</div><div class="mt-b"><button type="button" data-mt="ok">Понял</button><button type="button" data-mt="snz">Напомнить через 5 мин</button></div></div>'; }
+  const MTCSS = ".mt-ov{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.62);font:16px system-ui,sans-serif;animation:mtIn .25s ease}@keyframes mtIn{from{opacity:0}to{opacity:1}}.mt-c{background:#fff;color:#1d2733;border-radius:20px;padding:26px 32px;text-align:center;min-width:300px;max-width:min(520px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4);border-top:8px solid #e8590c}.mt-i{font-size:44px}.mt-h{font-size:22px;font-weight:700;margin:6px 0 10px;color:#c2410c}.mt-n{font-size:20px;font-weight:600;word-break:break-word}.mt-t{font-size:16px;color:#556;margin:6px 0 18px}.mt-b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.mt-b button{font:inherit;font-weight:600;padding:12px 22px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#1d2733}.mt-b button[data-mt=ok]{background:#e8590c;border-color:#e8590c;color:#fff}.mt-b button:hover{filter:brightness(.95)}@media(prefers-reduced-motion:reduce){.mt-ov{animation:none}}";
+  function mtDocs() { const a = [document]; try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.document) a.push(WGW.document); } catch (e) {} return a; }
+  function mtHide(snooze) { const m = MT.shown; if (!m) return; if (snooze) MT.snz[m.k] = Date.now() + 5 * 60000; else wgOnce("mtd" + m.k); mtDocs().forEach(d => { const o = d.getElementById("mt-ov"); if (o) o.remove(); }); try { if (MT.wsz && WGW && !WGW.closed) WGW.resizeTo(MT.wsz[0], MT.wsz[1]); } catch (e) {} MT.wsz = null; MT.shown = null; }
+  function mtShow(m, n) {
+    const first = !MT.shown || MT.shown.k !== m.k; MT.shown = m;
+    mtDocs().forEach(d => { let o = d.getElementById("mt-ov"); if (!o) { if (!d.getElementById("mt-css")) { const st = d.createElement("style"); st.id = "mt-css"; st.textContent = MTCSS; (d.head || d.documentElement).appendChild(st); } o = d.createElement("div"); o.id = "mt-ov"; o.className = "mt-ov"; o.setAttribute("role", "alertdialog"); o.setAttribute("aria-label", "Совещание"); d.body.appendChild(o);
+      o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-mt]"); if (b) mtHide(b.dataset.mt === "snz"); }); }
+      const h = mtHTML(m, n); if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } });
+    if (first) { try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 420), Math.max(MT.wsz[1], 360)); WGW.focus && WGW.focus(); } } catch (e) {} try { window.focus(); } catch (e) {}
+      wgNotify("🗓 Совещание через " + wgDur(Math.max(1, m.s - n)) + ": " + tName(m.t), hh(m.s) + "–" + hh(m.e) + " · нажми, чтобы открыть", "wg-mt", { wga: 0 });
+      let k = 0; const bp = () => { wgBeep(); if (++k < 3 && MT.shown === m) setTimeout(bp, 700); }; bp(); }
+  }
+  function mtTick() {
+    if (!mtOnCfg()) { if (MT.shown) mtHide(true); return; }
+    const n = wgNow(), lead = mtLead(), list = mtList();
+    if (MT.shown && !list.some(x => x.k === MT.shown.k)) { mtHide(true); return; }
+    if (MT.shown) { mtShow(list.find(x => x.k === MT.shown.k), n); return; }
+    for (const m of list) { if (m.s - n > lead || n >= m.e) continue; if ((MT.snz[m.k] || 0) > Date.now()) continue; try { if (wgSent.k["mtd" + m.k]) continue; } catch (e) {} mtShow(m, n); break; }
+  }
   function wgTick() {
+    try { mtTick(); } catch (e) {}
     wgDraw(); if (!WG.on) return;
     const st = wgState(), n = st.n, c = st.cur, x = st.nxt;
     if (+WG.gp && !WGF) { const nd = new Date(), nm = nd.getHours() * 60 + nd.getMinutes();

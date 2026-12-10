@@ -192,6 +192,31 @@ Deno.serve(async (req) => {
         }
       }
     } catch (err) { console.error("lunch " + (err as Error).message); }
+    // «Совещание через 10 минут»: задачи плана с категорией «Совещание» (tasks.plan_start), пуш на телефон один раз на встречу
+    try {
+      const owner = Deno.env.get("TG_USER") ?? Deno.env.get("TRACK_USER");
+      if (owner) {
+        const t0 = new Date(), t1 = new Date(t0.getTime() + 10 * 60e3);
+        const { data: ms } = await sb.from("tasks").select("id,title,plan_start,est_minutes,category").eq("user_id", owner).eq("done", false).ilike("category", "%совещан%").gt("plan_start", new Date(t0.getTime() - 60e3).toISOString()).lte("plan_start", t1.toISOString());
+        if (ms && ms.length) {
+          const { data: mr } = await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "mtg:push").maybeSingle();
+          const sent: string[] = Array.isArray((mr?.data as any)?.k) ? (mr!.data as any).k : [];
+          const ltz2 = Number(((await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "lunch:tz").maybeSingle()).data?.data as any)?.off), off2 = Number.isFinite(ltz2) && ltz2 >= -720 && ltz2 <= 840 ? ltz2 : 300;
+          const fresh = ms.filter((t: any) => !sent.includes(t.id + "@" + t.plan_start));
+          for (const t of fresh) {
+            const st = new Date(t.plan_start), hm = new Date(st.getTime() + off2 * 60e3).toISOString().slice(11, 16), left = Math.max(1, Math.round((st.getTime() - t0.getTime()) / 60e3));
+            const name = String(t.title || "").split("__")[0].split("\n")[0].trim().slice(0, 80) || "Совещание";
+            const { data: ss } = await sb.from("push_subs").select("endpoint,p256dh,auth").eq("user_id", owner), pl = JSON.stringify({ title: "🗓 Совещание через " + left + " мин: " + name, body: "Начало в " + hm + (t.est_minutes ? " · " + t.est_minutes + " мин" : ""), tag: "meet-" + t.id, requireInteraction: true });
+            await Promise.all((ss ?? []).map(async (x: { endpoint: string; p256dh: string; auth: string }) => {
+              try { await webpush.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, pl, { TTL: 900, urgency: "high", timeout: 10000 }); }
+              catch (e) { const sc = (e as { statusCode?: number }).statusCode; if (sc === 404 || sc === 410) await sb.from("push_subs").delete().eq("endpoint", x.endpoint); }
+            }));
+            sent.push(t.id + "@" + t.plan_start);
+          }
+          if (fresh.length) await sb.from("user_settings").upsert({ user_id: owner, key: "mtg:push", data: { k: sent.slice(-60) }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
+        }
+      }
+    } catch (err) { console.error("meet " + (err as Error).message); }
     const now = new Date(), since = new Date(now.getTime() - 24 * 3600e3);
     const { data: tasks, error } = await sb.from("tasks")
       .select("id,user_id,title,remind_at,remind_sent_for,due,list_id,remind_via")
