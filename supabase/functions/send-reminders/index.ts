@@ -161,6 +161,31 @@ Deno.serve(async (req) => {
         }
       }
     } catch (err) { console.error("b24cal " + (err as Error).message); }
+    // «После обеда» в 12:30 по будням (пояс +5, как у пользователя; окно 12:30–12:45, раз в день): сводка запланированных дел на вторую половину дня (tasks.plan_start), пустой день — тишина
+    try {
+      const owner = Deno.env.get("TG_USER") ?? Deno.env.get("TRACK_USER"), ln = new Date(Date.now() + 5 * 3600e3), lhm = ln.toISOString().slice(11, 16), lday = ln.toISOString().slice(0, 10), lw = ln.getUTCDay();
+      if (owner && lw >= 1 && lw <= 5 && lhm >= "12:30" && lhm < "12:45") {
+        const { data: lr } = await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "lunch:push").maybeSingle();
+        if ((lr?.data as any)?.day !== lday) {
+          const d0 = new Date(ln.getTime() - 864e5).toISOString().slice(0, 10), d1 = new Date(ln.getTime() + 2 * 864e5).toISOString().slice(0, 10);
+          const { data: ts } = await sb.from("tasks").select("title,plan_start,est_minutes").eq("user_id", owner).eq("done", false).not("plan_start", "is", null).gte("plan_start", d0).lt("plan_start", d1);
+          const items = (ts ?? []).map((t: any) => { const l = new Date(new Date(t.plan_start).getTime() + 5 * 3600e3), iso = isNaN(l.getTime()) ? "" : l.toISOString(); return { day: iso.slice(0, 10), hm: iso.slice(11, 16), name: String(t.title || "").split("__")[0].split("\n")[0].trim().slice(0, 80) || "Дело", m: Number(t.est_minutes) || 0 }; })
+            .filter((x: any) => x.day === lday && x.hm >= "12:30").sort((x: any, y: any) => x.hm.localeCompare(y.hm));
+          if (items.length) {
+            const dur = (m: number) => (m ? " (" + (m >= 60 ? Math.floor(m / 60) + " ч" + (m % 60 ? " " + (m % 60) + " мин" : "") : m + " мин") + ")" : "");
+            const f = items[0], title = "🍽 После обеда: " + f.hm + " " + f.name, body = items.slice(0, 5).map((x: any) => x.hm + " " + x.name + dur(x.m)).join("\n") + (items.length > 5 ? "\n…и ещё " + (items.length - 5) : "");
+            const { data: ss } = await sb.from("push_subs").select("endpoint,p256dh,auth").eq("user_id", owner), pl = JSON.stringify({ title, body, tag: "lunch-next" });
+            await Promise.all((ss ?? []).map(async (x: { endpoint: string; p256dh: string; auth: string }) => {
+              try { await webpush.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, pl, { TTL: 3600, urgency: "high", timeout: 10000 }); }
+              catch (e) { const sc = (e as { statusCode?: number }).statusCode; if (sc === 404 || sc === 410) await sb.from("push_subs").delete().eq("endpoint", x.endpoint); }
+            }));
+            const tt = Deno.env.get("TG_TOKEN"), tc = Deno.env.get("TG_CHAT");
+            if (tt && tc) await fetch("https://api.telegram.org/bot" + tt + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: tc, text: title + "\n" + body }) }).catch(() => {});
+          }
+          await sb.from("user_settings").upsert({ user_id: owner, key: "lunch:push", data: { day: lday }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
+        }
+      }
+    } catch (err) { console.error("lunch " + (err as Error).message); }
     const now = new Date(), since = new Date(now.getTime() - 24 * 3600e3);
     const { data: tasks, error } = await sb.from("tasks")
       .select("id,user_id,title,remind_at,remind_sent_for,due,list_id,remind_via")
