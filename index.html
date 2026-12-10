@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "10.12 21:51";
+const BUILD = "10.12 21:53";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4689,19 +4689,31 @@ function popHTML() {
   return (dt ? '<div class="dtpb"' + (p.mid ? ' style="background:rgba(0,0,0,.22)"' : lst ? ' style="background:transparent"' : anc && !ui.qa ? ' style="background:rgba(0,0,0,.12)"' : anc ? ' style="background:transparent"' : "") + "></div>" : "") + '<div class="pop' + (dt ? (lst ? " dtl" : " dtp") : "") + (p.type === "mmenu" && mob ? " mm" : "") + (p.type === "mctx" && mob ? " mtp" : "") + (p.type === "repeat" && mob ? " rep" : "") + (p.type === "remind" && mob ? " rmd" : "") + (first ? (p.mid ? " pin mid" : p.bot ? " pin up" : " pin") : "") + '" id="pop" style="left:' + x + "px;" + (anc && p.mid ? "top:" + Math.max(8, Math.round((Math.max(window.__fullH || 0, innerHeight) - p.mid) / 2 - 20)) + "px!important;bottom:auto!important" : anc && p.bot ? "top:auto!important;bottom:" + p.bot + "px!important" : "top:" + y + "px" + (anc ? "!important" : "")) + '">' + h + "</div>";
 }
 function settingsHTML() {
-  const freshS = !lastSettings; lastSettings = true; const tab = ui.stab || "view";
+  const freshS = !lastSettings; lastSettings = true; const tab = ({ work: "plan", cal: "integ", ai: "integ", droid: "integ", snd: "notif" })[ui.stab] || ui.stab || "gen";
   const sel = (id, cur, opts) => '<select id="' + id + '" class="inp">' + opts.map(o => '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>";
   const sec = (t, inner) => '<section class="sset"><h3>' + t + '</h3><div class="ssb">' + inner + "</div></section>";
-  const TABS = [["view", "🎨 Вид"], ["work", "🗓️ Дела"], ["notif", "🔔 Уведомления"], ["ai", "🤖 ИИ (Gemini)"], ["cal", "📅 Календарь"], ["droid", "📱 Android"], ["snd", "🔊 Звуки"]].concat(isMobile() ? [] : [["keys", "⌨️ Клавиши"]]).concat([["bk", "💾 Данные"], ["acc", "👤 Аккаунт"]]);
+  const TABS = [["gen", "⚙️ Общие"], ["view", "🎨 Вид"], ["plan", "🗓️ План и время"], ["notif", "🔔 Уведомления и звуки"], ["integ", "🔌 Интеграции"]].concat(isMobile() ? [] : [["keys", "⌨️ Клавиши"]]).concat([["bk", "💾 Данные"], ["acc", "👤 Аккаунт"]]);
   let b = "";
   const R = (t, h, c, cls) => '<div class="srw' + (cls ? " " + cls : "") + '"><div class="srt"><b>' + t + "</b>" + (h ? "<span>" + h + "</span>" : "") + '</div><div class="src">' + c + "</div></div>";
   const G = (t, rows) => '<div class="sgl">' + t + '</div><div class="sgc">' + rows + "</div>";
   const TG = (id, on) => '<input type="checkbox" class="sw" id="' + id + '"' + (on ? " checked" : "") + ">";
   const BT = (a, label, st) => '<button class="btn ghost" data-a="' + a + '"' + (st ? ' style="' + st + '"' : "") + ">" + label + "</button>";
   const smenu = isMobile() && ui.smenu;
-  const SHINT = { view: "тема, цвет, шрифт", work: "рабочий день, Мой день", notif: "пуши в браузере и в фоне", ai: "проверка Gemini, разметка и питание", cal: "встречи из Битрикс24", droid: "подключение, запуск, голос", snd: "звуки событий", bk: "место и резервные копии", acc: "почта, выход", keys: "" };
+  const SHINT = { gen: "часовой пояс, рабочий день, лимит недели", view: "тема, шрифт, цвета категорий", plan: "утренний план, Мой день, меню", notif: "пуши, «После обеда», звуки", integ: "Битрикс24, Gemini, Android", bk: "место и резервные копии", acc: "почта, выход", keys: "" };
   if (smenu) b = '<div class="smenu">' + TABS.map(t => '<button class="smi" data-a="stab" data-v="' + t[0] + '"><span class="smt">' + t[1] + '</span><i>' + (SHINT[t[0]] || "") + '</i>' + ic("chevr", 16) + "</button>").join("") + '</div><div class="sub" style="margin:14px 4px;color:var(--sub);font-size:calc(12px*var(--z,1))">' + esc(S.user ? S.user.email : "") + " · сборка " + BUILD + "</div>";
+  else if (tab === "gen") b =
+
+    G("Рабочий день",
+      R("Начало дня", "Для плана и сетки «День»", sel("s-ds", PR.dayStart, [6, 7, 8, 9, 10].map(h => [h, "с " + h + ":00"]))) +
+      R("Конец дня", "", sel("s-de", PR.dayEnd, [14, 15, 16, 17, 18, 19, 20, 21, 22].map(h => [h, "до " + h + ":00"]))) +
+      R("Рабочих дней в неделе", "Определяет потолок лимита: 8 ч × число дней", sel("s-wd", PR.wdays || 5, [1, 2, 3, 4, 5, 6, 7].map(d => [d, d]))) +
+      R("Лимит недели, часов (список «Работа»)", "Любое значение от 0 до " + 8 * (PR.wdays || 5) + " (0 = без лимита). При переполнении предупрежу и предложу ближайшую свободную неделю", '<input id="s-wl" class="inp" type="number" min="0" max="' + 8 * (PR.wdays || 5) + '" step="0.5" inputmode="decimal" value="' + (PR.wlim || 0) + '" style="width:90px">') +
+      R("Резерв времени", "Запас на непредвиденное в плане дня", sel("s-rs", PR.reserve, [0, 10, 20, 25, 30, 40].map(p => [p, p + "%"])))) +
+
+    G("Часовой пояс", (() => { const cur = PR.tz || "", zs = (() => { try { return Intl.supportedValuesOf("timeZone"); } catch (e) { return ["Asia/Almaty", "Europe/Moscow", "Europe/Kaliningrad", "Asia/Yekaterinburg", "Asia/Novosibirsk", "Asia/Tashkent", "Asia/Dubai", "Europe/Istanbul", "Europe/Berlin", "Europe/London", "Asia/Shanghai", "America/New_York"]; } })(), dev = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })(), nowT = (() => { try { return new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } })(); if (cur && zs.indexOf(cur) < 0) zs.unshift(cur);
+      return R("Пояс приложения", "Дата и время в «Делах», плане недели и аналитике считаются в этом поясе. Сейчас по нему: " + nowT + ". Смена перезагрузит приложение. Будильники и виджеты Android живут по часам телефона.", sel("s-tz", cur, [["", "Авто — как на устройстве" + (dev ? " (" + dev + ")" : "")]].concat(zs.map(z => { let o = 0, l = ""; try { l = new Intl.DateTimeFormat("en", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find(p => p.type === "timeZoneName").value.replace("GMT", "UTC"); const m = l.match(/([+-])(\d+)(?::(\d+))?/); o = m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0)) : 0; if (l === "UTC") l = "UTC+0"; } catch (e) {} return { z, o, t: "(" + (l || "UTC") + ") " + z.replace(/_/g, " ") }; }).sort((a, b) => a.o - b.o || a.z.localeCompare(b.z)).map(x => [x.z, x.t])))); })());
   else if (tab === "view") b =
+
     G("Оформление",
       '<div class="srw col"><div class="srt"><b>Тема</b><span>Внешний вид всего приложения</span></div><div class="src full"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + Object.keys(THEMES).map(k => { const T = THEMES[k], on = TH.theme === k; return '<button data-a="theme" data-v="' + k + '" style="background:' + T.bg + ";border:" + (on ? "3px solid " + T.acc : (T.bd && T.bd[0] !== "0" ? T.bd : "1px solid rgba(0,0,0,.15)")) + ";color:" + (T.tx || "#222") + ";border-radius:" + T.rad + ";font-family:" + FONTS[T.font] + ";box-shadow:" + (T.sh || "none") + ';padding:10px 6px 9px;font-size:calc(13px*var(--z,1));font-weight:' + (T.tw || 500) + ';text-align:center"><div style="height:8px;border-radius:' + T.rad + ";background:" + T.acc + ';margin:0 8px 7px"></div>' + T.n + "</button>"; }).join("") + "</div></div></div>" +
       R("Анимация закрытия", "Что происходит со строкой, когда задача выполнена", sel("s-dfx", TH.dfx || ((THEMES[TH.theme] || {}).fx ? (TH.fx === false ? "off" : "") : "off"), [["off", "Без анимации"]].concat((THEMES[TH.theme] || {}).fx ? [["", "По теме (эмодзи и т.п.)"]] : []).concat(FX2N)) + BT("fxtest", "▶ Показать")) +
@@ -4716,17 +4728,11 @@ function settingsHTML() {
     G("Фон",
       R("Фон-картинка", "", '<label class="btn ghost bgpick">' + ic("img", 18) + " " + (isMobile() ? "Из галереи" : "Выбрать файл") + '<input type="file" id="s-bgfile" accept="image/*" hidden></label>' + (TH.bg ? BT("bgclear", "Убрать") : "")) +
       (TH.bg ? '<div class="srw col"><div class="bgprev" style="background-image:url(\'' + TH.bg.replace(/['"\\\n]/g, "") + '\')"></div></div>' : "") +
-      R("Стеклянные панели", "Размытие фона под панелями", TG("s-glass", TH.glass)));
-  else if (tab === "work") b =
-    G("Рабочий день",
-      R("Начало дня", "Для плана и сетки «День»", sel("s-ds", PR.dayStart, [6, 7, 8, 9, 10].map(h => [h, "с " + h + ":00"]))) +
-      R("Конец дня", "", sel("s-de", PR.dayEnd, [14, 15, 16, 17, 18, 19, 20, 21, 22].map(h => [h, "до " + h + ":00"]))) +
-      R("Рабочих дней в неделе", "Определяет потолок лимита: 8 ч × число дней", sel("s-wd", PR.wdays || 5, [1, 2, 3, 4, 5, 6, 7].map(d => [d, d]))) +
-      R("Лимит недели, часов (список «Работа»)", "Любое значение от 0 до " + 8 * (PR.wdays || 5) + " (0 = без лимита). При переполнении предупрежу и предложу ближайшую свободную неделю", '<input id="s-wl" class="inp" type="number" min="0" max="' + 8 * (PR.wdays || 5) + '" step="0.5" inputmode="decimal" value="' + (PR.wlim || 0) + '" style="width:90px">') +
-      R("Резерв времени", "Запас на непредвиденное в плане дня", sel("s-rs", PR.reserve, [0, 10, 20, 25, 30, 40].map(p => [p, p + "%"])))) +
-    G("Часовой пояс", (() => { const cur = PR.tz || "", zs = (() => { try { return Intl.supportedValuesOf("timeZone"); } catch (e) { return ["Asia/Almaty", "Europe/Moscow", "Europe/Kaliningrad", "Asia/Yekaterinburg", "Asia/Novosibirsk", "Asia/Tashkent", "Asia/Dubai", "Europe/Istanbul", "Europe/Berlin", "Europe/London", "Asia/Shanghai", "America/New_York"]; } })(), dev = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })(), nowT = (() => { try { return new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } })(); if (cur && zs.indexOf(cur) < 0) zs.unshift(cur);
-      return R("Пояс приложения", "Дата и время в «Делах», плане недели и аналитике считаются в этом поясе. Сейчас по нему: " + nowT + ". Смена перезагрузит приложение. Будильники и виджеты Android живут по часам телефона.", sel("s-tz", cur, [["", "Авто — как на устройстве" + (dev ? " (" + dev + ")" : "")]].concat(zs.map(z => { let o = 0, l = ""; try { l = new Intl.DateTimeFormat("en", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find(p => p.type === "timeZoneName").value.replace("GMT", "UTC"); const m = l.match(/([+-])(\d+)(?::(\d+))?/); o = m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0)) : 0; if (l === "UTC") l = "UTC+0"; } catch (e) {} return { z, o, t: "(" + (l || "UTC") + ") " + z.replace(/_/g, " ") }; }).sort((a, b) => a.o - b.o || a.z.localeCompare(b.z)).map(x => [x.z, x.t])))); })()) +
-    G("Цвета категорий (список «Работа» и план недели)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catColor(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--ch:' + hh + '">' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>")).join(""); })()) +
+      R("Стеклянные панели", "Размытие фона под панелями", TG("s-glass", TH.glass))) +
+
+    G("Цвета категорий (список «Работа» и план недели)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catColor(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--ch:' + hh + '">' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>")).join(""); })());
+  else if (tab === "plan") b =
+
     G("План и напоминания",
       (isLite() ? "" : R("Утренний план", "Сам открывается при первом входе за день", TG("s-rit", !PR.ritOff && !PR.ritHide))) +
       R("Задачи без движения", "Напомнить, если задача долго не менялась", sel("s-stall", PR.stall === 0 ? 0 : (PR.stall || 3), [[0, "Не напоминать"], [2, "через 2 дня"], [3, "через 3 дня"], [5, "через 5 дней"], [7, "через неделю"]]))) +
@@ -4734,6 +4740,7 @@ function settingsHTML() {
       R("«День по часам»", "Показывать пункт в меню", TG("s-showday", PR.showDay)) +
       R("«Мой день»", "Список на сегодня, каждое утро с нуля: вы сами выбираете, что берёте в работу. Если хватает «Запланировано» (по датам), оставьте выключенным.", TG("s-myday", PR.myday)));
   else if (tab === "notif") b =
+
     G("Уведомления",
       R("В браузере", "Разрешить показывать оповещения", BT("notify", "🔔 Разрешить")) +
       R("Как показывать", stickOn() ? "Висят на экране, пока не нажмёшь (откроется задача)" : "Тихо, в трее: исчезают сами", BT("nstick", stickOn() ? "📌 Висят" : "🔕 В трее")) +
@@ -4741,22 +4748,21 @@ function settingsHTML() {
       R("Проверка пушей", "Диагностика доставки", BT("pushdiag", "🩺 Проверить"))) +
     G("Пуш «После обеда»", (LNC.loaded ? "" : (lncLoad(), "")) +
       R("Сводка дел после обеда", LNC.on ? "Будни, в " + LNC.t + " по часам твоего телефона: что запланировано на вторую половину дня" : "Выключена", BT("lnctog", LNC.on ? "🔔 Включена" : "🔕 Выключена") + ' <input type="time" id="lnc-t" value="' + esc(LNC.t) + '" style="width:92px">')) +
-    '<div class="sgn">Звук и вибрация уведомлений настраиваются в Android: долгое нажатие на уведомление, затем «Настройки».</div>' + vcHTML();
-
-  else if (tab === "droid") b =
-    G("Приложение для Android",
-      R("Подключение", "Связать приложение с этим аккаунтом", BT("devlink", "🤖 Подключить")) +
-      R("Запуск с «Новая задача»", "Окно добавления открывается сразу", BT("openadd", jget("mytasks_openadd", false) ? "✅ Включено" : "⬜ Выключено")) +
-      (/Android/i.test(navigator.userAgent) ? R("Голосовое добавление", "Микрофон и ответы голосом", BT("voiceset", "🎤 Настроить")) + R("Тексты песен", "Яндекс Музыка: текст и перевод в шторке под плеером", BT("lyrset", "🎵 Включить")) + R("Совещания", "Запись и расшифровка текста на телефоне, без интернета", BT("meetset", "🎙 Открыть")) + R("Домофон", "Виджеты домофона с именами («калитка 1», «подъезд») — голосом «открой калитку 1»", BT("doorset", "🚪 Настроить")) : ""));
-  else if (tab === "ai") b =
-    G("Искусственный интеллект", R("Проверка Gemini", "Работает ли умная разметка журнала и питание. Занимает до 10 секунд.", BT("gdiag", "🧠 Проверить")) + '<div class="srw col"><div id="gres" class="gres">' + (ui.gres || '<span style="color:var(--sub)">Нажми «Проверить» — здесь появится результат по моделям.</span>') + "</div></div>") +
-    '<div class="sgn">Весь ИИ в приложении (разметка журнала, питание, итоги, поиск продукта) работает через Gemini бесплатно. Если Gemini не ответит, подключается запасная нейросеть, а в подписи будет причина.</div>';
-  else if (tab === "cal") { if (!B24.loaded) b24Load();
+    '<div class="sgn">На Android звук и вибрация пушей настраиваются так: долгое нажатие на уведомление, затем «Настройки».</div>' + vcHTML() +
+    sndHTML();
+  else if (tab === "integ") { if (!B24.loaded) b24Load();
     b = G("Календарь Битрикс24", '<div class="srw col"><div class="srt"><b>Входящий вебхук</b><span>Битрикс24 → Разработчикам → Другое → Входящий вебхук, только право «Календарь» (calendar), остальные не нужны. Скопируй адрес и вставь сюда. Он хранится только в твоём аккаунте.</span></div><div class="src full"><input id="b24-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://компания.bitrix24.ru/rest/1/код/" style="width:100%" value="' + esc(ui.b24v != null ? ui.b24v : B24.url) + '"></div></div>' +
       R("Действия", B24.url ? "Вебхук сохранён: встречи подтягиваются." : "Пока не задан — календарь не используется.", BT("b24save", "💾 Сохранить") + " " + BT("b24test", "🔎 Проверить") + " " + BT("b24del", "🗑 Удалить", "color:#dc2626")) +
       '<div class="srw col"><div id="b24-res" class="gres">' + (ui.b24r || '<span style="color:var(--sub)">Нажми «Проверить» — покажу, сколько встреч сегодня.</span>') + "</div></div>") +
-    '<div class="sgn">Что даёт вебхук: утром в будни приходит сводка «сегодня N встреч», новые и перенесённые встречи — уведомлением, а в «Плане недели» → мастер → шаг 5 кнопка «📅 Встречи из календаря» ставит их занятыми окнами. Удалишь адрес — приложение перестанет обращаться к календарю.</div>'; }
-  else if (tab === "snd") b = sndHTML();
+    '<div class="sgn">Что даёт вебхук: утром в будни приходит сводка «сегодня N встреч», новые и перенесённые встречи — уведомлением, а в «Плане недели» → мастер → шаг 5 кнопка «📅 Встречи из календаря» ставит их занятыми окнами. Удалишь адрес — приложение перестанет обращаться к календарю.</div>' +
+
+    G("Искусственный интеллект", R("Проверка Gemini", "Работает ли умная разметка журнала и питание. Занимает до 10 секунд.", BT("gdiag", "🧠 Проверить")) + '<div class="srw col"><div id="gres" class="gres">' + (ui.gres || '<span style="color:var(--sub)">Нажми «Проверить» — здесь появится результат по моделям.</span>') + "</div></div>") +
+    '<div class="sgn">Весь ИИ в приложении (разметка журнала, питание, итоги, поиск продукта) работает через Gemini бесплатно. Если Gemini не ответит, подключается запасная нейросеть, а в подписи будет причина.</div>' +
+
+    G("Приложение для Android",
+      R("Подключение", "Связать приложение с этим аккаунтом", BT("devlink", "🤖 Подключить")) +
+      R("Запуск с «Новая задача»", "Окно добавления открывается сразу", BT("openadd", jget("mytasks_openadd", false) ? "✅ Включено" : "⬜ Выключено")) +
+      (/Android/i.test(navigator.userAgent) ? R("Голосовое добавление", "Микрофон и ответы голосом", BT("voiceset", "🎤 Настроить")) + R("Тексты песен", "Яндекс Музыка: текст и перевод в шторке под плеером", BT("lyrset", "🎵 Включить")) + R("Совещания", "Запись и расшифровка текста на телефоне, без интернета", BT("meetset", "🎙 Открыть")) + R("Домофон", "Виджеты домофона с именами («калитка 1», «подъезд») — голосом «открой калитку 1»", BT("doorset", "🚪 Настроить")) : "")); }
   else if (tab === "keys" && !isMobile()) b = hkHTML();
   else if (tab === "bk") b = bkHTML();
   else b =
