@@ -1546,7 +1546,7 @@ window.WKP_INIT = function (X) {
     d.addEventListener("keydown", wgHotkey);
     d.getElementById("wg").addEventListener("keydown", ev => { if (WGE) { if (ev.key === "Escape") { ev.preventDefault(); WGE = null; WGH = ""; wgDraw(); } else if (ev.key === "Enter") { ev.preventDefault(); wgEditSave(); } return; } const f = WGF; if (!f) return; const t = ev.target;
       if (ev.key === "Escape") { ev.preventDefault(); wgForm(false); return; }
-      if (t.id === "wf-d" && (ev.key === "ArrowDown" || ev.key === "ArrowUp") && f.sg.length) { ev.preventDefault(); f.si = (f.si + (ev.key === "ArrowDown" ? 1 : f.sg.length - 1)) % f.sg.length; f.catAuto = true; wgSugDraw(); return; }
+      if (t.id === "wf-d" && (ev.key === "ArrowDown" || ev.key === "ArrowUp") && f.sg.length && !((t.clientHeight > (parseFloat(getComputedStyle(t).lineHeight) || 20) * 1.6) && !ev.altKey && (ev.key === "ArrowUp" ? t.selectionStart > 0 : t.selectionEnd < t.value.length))) { ev.preventDefault(); f.si = (f.si + (ev.key === "ArrowDown" ? 1 : f.sg.length - 1)) % f.sg.length; f.catAuto = true; wgSugDraw(); return; }
       if (ev.key !== "Enter") return; ev.preventDefault();
       const D = WGW.document;
       if (t.id === "wf-d") { const e = f.sg[f.si]; if (e && wnrm(e.t) !== wnrm(t.value)) { wgPick(f.si); return; } if (!t.value.trim() && f.rows.length && !D.getElementById("wf-m").value.trim()) { wgFCommit(true); return; } D.getElementById("wf-m").focus(); return; }
