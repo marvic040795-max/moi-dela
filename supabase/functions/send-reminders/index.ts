@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
             const m1 = /^(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}:\d{2})/.exec(x || ""), m2 = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(x || "");
             return m1 ? m1[3] + "-" + m1[2] + "-" + m1[1] + " " + m1[4] : m2 ? m2[1] + "-" + m2[2] + "-" + m2[3] + " " + m2[4] : null;
           };
-          const evs = raw.filter((e) => e && e.MEETING_STATUS !== "N" && e.DELETED !== "Y").map((e) => ({ id: String(e.ID) + "@" + (pd(e.DATE_FROM) || "").slice(0, 10), name: String(e.NAME || "Событие"), at: pd(e.DATE_FROM) || "", allDay: e.SKIP_TIME === "Y" || e.DT_SKIP_TIME === "Y" })).filter((e) => e.at && e.at.slice(0, 10) >= day).sort((x, y) => x.at.localeCompare(y.at));
+          const evs = raw.filter((e) => e && e.MEETING_STATUS !== "N" && e.DELETED !== "Y").map((e) => ({ id: String(e.ID) + "@" + (pd(e.DATE_FROM) || "").slice(0, 10), name: String(e.NAME || "Событие"), at: pd(e.DATE_FROM) || "", end: pd(e.DATE_TO) || "", allDay: e.SKIP_TIME === "Y" || e.DT_SKIP_TIME === "Y" })).filter((e) => e.at && e.at.slice(0, 10) >= day).sort((x, y) => x.at.localeCompare(y.at));
           const send = async (title: string, body: string, tag: string) => {
             const { data: ss } = await sb.from("push_subs").select("endpoint,p256dh,auth").eq("user_id", owner);
             const pl = JSON.stringify({ title, body, tag });
@@ -139,11 +139,22 @@ Deno.serve(async (req) => {
             await send(n ? "🗓 Сегодня " + n + " " + word : "🗓 Сегодня встреч нет", n ? td.slice(0, 8).map((e) => hhmm(e) + " " + e.name).join("\n") : "Календарь Битрикс24 свободен", "cal-morning");
             st.morning = day;
           }
+          // пересечение встречи с утверждённым планом недели (user_settings wp:rev:<понедельник>, последняя ревизия): без пересечения — тишина, встреча просто займёт окно
+          const revC: Record<string, any> = {};
+          const confl = async (e: { id: string; at: string; end: string; allDay: boolean; name: string }): Promise<string | null> => {
+            if (e.allDay) return null; const dd = e.at.slice(0, 10), d0 = new Date(dd + "T00:00:00Z"), mon = new Date(d0.getTime() - ((d0.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+            if (!(mon in revC)) { const { data: rr } = await sb.from("user_settings").select("data").eq("user_id", owner).eq("key", "wp:rev:" + mon).maybeSingle(); const rv = (rr?.data as any)?.revs; revC[mon] = Array.isArray(rv) && rv.length ? rv[rv.length - 1] : null; }
+            const rev = revC[mon]; if (!rev) return null;
+            const mm = (x: string) => +x.slice(11, 13) * 60 + +x.slice(14, 16), a = mm(e.at); let b = e.end && e.end.slice(0, 10) === dd ? mm(e.end) : a + 60; if (b <= a) b = a + 60;
+            const key = e.id + "|" + dd, hit = (rev.slots || []).find((x: any) => x.day === dd && x.b24 !== key && x.s < b && x.s + x.m > a);
+            return hit ? String(hit.t || hit.cat || "дело плана") : null;
+          };
           const seen = st.seen || null, ns: Record<string, string> = {};
           for (const e of evs) ns[e.id] = e.at;
           if (seen) for (const e of evs) {
-            if (!(e.id in seen)) await send("🗓 Новая встреча", (e.at.slice(0, 10) === day ? "сегодня" : dm(e.at.slice(0, 10))) + " " + hhmm(e) + " · " + e.name, "cal-new-" + e.id.slice(0, 30));
-            else if (seen[e.id] !== e.at) await send("🗓 Встреча перенесена", dm(e.at.slice(0, 10)) + " " + hhmm(e) + " · " + e.name, "cal-mv-" + e.id.slice(0, 30));
+            const isNew = !(e.id in seen); if (!isNew && seen[e.id] === e.at) continue;
+            const c = await confl(e); if (!c) continue;   // без пересечения с планом — не беспокоим
+            await send(isNew ? "🗓 Новая встреча пересекается с планом" : "🗓 Встреча перенесена — пересекается с планом", (e.at.slice(0, 10) === day ? "сегодня" : dm(e.at.slice(0, 10))) + " " + hhmm(e) + " · " + e.name + "\nПересечение: «" + c + "». Поправь план в мастере недели", (isNew ? "cal-new-" : "cal-mv-") + e.id.slice(0, 30));
           }
           st.seen = ns;
           await sb.from("user_settings").upsert({ user_id: owner, key: "b24:cal", data: st, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });

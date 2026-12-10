@@ -66,7 +66,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "10.12 07:06";
+const BUILD = "10.12 07:25";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4786,7 +4786,7 @@ function setupHTML() {
 }
 const B24 = { url: "", loaded: false };   // вебхук Битрикс24: хранится в user_settings (b24:cfg), читается серверной функцией b24-cal / send-reminders
 function b24Say(h) { ui.b24r = h; const el = $("b24-res"); if (el) el.innerHTML = h; }
-async function b24Load() { B24.loaded = true; try { if (!sb || !S.user) return; const r = await sb.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", "b24:cfg").maybeSingle(); B24.url = String((r.data && r.data.data && r.data.data.url) || ""); render(); } catch (e) {} }
+async function b24Load() { B24.loaded = true; try { if (!sb || !S.user) return; const r = await sb.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", "b24:cfg").maybeSingle(); B24.url = String((r.data && r.data.data && r.data.data.url) || ""); try { if (B24.url) localStorage.setItem("mytasks_b24on", "1"); else localStorage.removeItem("mytasks_b24on"); } catch (e) {} render(); } catch (e) {} }
 async function b24Call(body) { try { const s = (await sb.auth.getSession()).data.session; const r = await fetch(sb.supabaseUrl + "/functions/v1/b24-cal", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.access_token, apikey: sb.supabaseKey }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, error: e && e.name === "TimeoutError" ? "нет ответа за 30 с" : String(e.message || e) }; } }
 function showMsg(text, ok) { ui.msg = text; ui.msgOk = ok; const el = $("msg"); if (el) { el.textContent = text; el.style.color = ok ? "#16a34a" : "#dc2626"; } }
 
@@ -5713,7 +5713,7 @@ function setUser(u) {
   const c = jget(LSK.cache, null);
   S.lists = {}; S.tasks = {}; S.time_log = {}; S.foods = {}; S.food_log = {}; S.weight_log = {}; S.user_settings = {};
   if (c && c.user && c.user.id === u.id) { S.lists = c.lists || {}; S.tasks = c.tasks || {}; S.time_log = c.time_log || {}; S.foods = c.foods || {}; S.food_log = c.food_log || {}; S.weight_log = c.weight_log || {}; S.user_settings = c.user_settings || {}; }
-  ui.msg = ""; ui.mfaGate = isOwnerNow() ? { wait: 1 } : null; render(); subRt(); setTimeout(loadAll, 0); UIS.loaded = false; UIS.boot = JSON.stringify(uiPart()); setTimeout(uiPull, 800); if (ui.mfaGate) mfaCheck(); NG.at = 0; NG.rule = (NG.rule && NG.rule.uid === u.id) ? NG.rule : null; setTimeout(() => ngLoad(true), 1500);
+  ui.msg = ""; ui.mfaGate = isOwnerNow() ? { wait: 1 } : null; render(); subRt(); setTimeout(loadAll, 0); UIS.loaded = false; UIS.boot = JSON.stringify(uiPart()); setTimeout(uiPull, 800); setTimeout(() => { try { if (!B24.loaded) b24Load(); } catch (e) {} }, 2000); if (ui.mfaGate) mfaCheck(); NG.at = 0; NG.rule = (NG.rule && NG.rule.uid === u.id) ? NG.rule : null; setTimeout(() => ngLoad(true), 1500);
 }
 async function logout() {
   if (pendCount() && !confirm("Есть неотправленные изменения (" + pendCount() + "). Выйти и потерять их?")) return;
@@ -5975,12 +5975,12 @@ const acts = {
   ics() { const u = selId && gcalUrl(S.tasks[selId]); if (u) window.open(u, "_blank", "noopener"); },
   async b24save() { const v = String(($("b24-url") || {}).value || "").trim(); ui.b24v = v; b24Say("⏳ Сохраняю…");
     if (v && !/^https:\/\/[^/\s]+\/rest\/\d+\/[^/\s]+\/?$/.test(v)) { b24Say('<span style="color:#dc2626">✗ Это не похоже на входящий вебхук (нужно https://компания.bitrix24.ru/rest/1/код/)</span>'); return; }
-    try { const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "b24:cfg", data: { url: v }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (r.error) throw r.error; B24.url = v; ui.b24v = null; b24Say(v ? '<span style="color:#16a34a">✓ Сохранено. Нажми «Проверить», чтобы убедиться, что он работает.</span>' : "Адрес пустой — календарь отключён."); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
+    try { const r = await sb.from("user_settings").upsert({ user_id: S.user.id, key: "b24:cfg", data: { url: v }, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }); if (r.error) throw r.error; B24.url = v; try { if (v) localStorage.setItem("mytasks_b24on", "1"); else localStorage.removeItem("mytasks_b24on"); } catch (e) {} ui.b24v = null; b24Say(v ? '<span style="color:#16a34a">✓ Сохранено. Нажми «Проверить», чтобы убедиться, что он работает.</span>' : "Адрес пустой — календарь отключён."); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
   async b24test() { const v = String(($("b24-url") || {}).value || "").trim(); if (!v) { b24Say('<span style="color:#dc2626">Сначала вставь адрес вебхука</span>'); return; } b24Say("⏳ Спрашиваю Битрикс24…");
     const j = await b24Call({ a: "test", url: v }); if (!j || !j.ok) { b24Say('<span style="color:#dc2626">✗ ' + esc((j && j.error) || "нет ответа") + "</span>"); return; }
     b24Say('<span style="color:#16a34a;font-weight:600">✓ Работает.</span> Встреч сегодня: <b>' + j.today + "</b>" + (j.sample && j.sample.length ? "<br>" + j.sample.map(esc).join("<br>") : "") + (v !== B24.url ? '<br><span style="color:var(--sub)">Адрес ещё не сохранён — нажми «Сохранить».</span>' : "")); },
   async b24del() { if (!B24.url && !($("b24-url") || {}).value) return; if (!confirm("Удалить вебхук? Сводки и встречи в плане перестанут работать.")) return;
-    try { const r = await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cfg"); if (r.error) throw r.error; await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cal"); B24.url = ""; ui.b24v = null; ui.b24r = ""; toast("Вебхук удалён"); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
+    try { const r = await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cfg"); if (r.error) throw r.error; await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cal"); B24.url = ""; try { localStorage.removeItem("mytasks_b24on"); } catch (e) {} ui.b24v = null; ui.b24r = ""; toast("Вебхук удалён"); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
   async gdiag() {
     const put = h => { ui.gres = h; const el = $("gres"); if (el) el.innerHTML = h; };
     put('<span style="color:var(--sub)">⏳ Спрашиваю Google…</span>');
@@ -7659,7 +7659,7 @@ function loadWkplan() {
 const KNM = window.KNOW_INIT ? window.KNOW_INIT({ S, ic, esc, $, render, toast, mtopHTML, uid, nowISO, acts, sb: () => sb, view: () => view }) : null;
 const NTM = window.NOTES_INIT ? window.NOTES_INIT({ S, ic, esc, $, render, toast, addTask, micToggle, micOK, mtopHTML, uid, nowISO, todayISO, addDays, parseISO, pad2, WDS, goView, acts, zipStore, utf8, mdOk, rec: () => !!VR, sb: () => sb, view: () => view, sel: id => { selId = id; } }) : null;
 init();
-try { if ((JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}).on || (JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}).want) setTimeout(loadWkplan, 2500); } catch (e) {}   // напоминания «Сейчас по плану» работают и вне раздела «План недели»
+try { if ((JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}).on || (JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}).want || localStorage.getItem("mytasks_b24on")) setTimeout(loadWkplan, 2500); } catch (e) {}   // напоминания «Сейчас по плану» работают и вне раздела «План недели»
 
 })();
 </script>

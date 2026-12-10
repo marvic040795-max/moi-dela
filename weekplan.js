@@ -1735,22 +1735,55 @@ window.WKP_INIT = function (X) {
     return h;
   }
   /* встречи из календаря Битрикс24 → события мастера (занятые окна); повторная загрузка обновляет прежние (перенос/удаление встречи), категории и ручные правки по id сохраняются */
-  async function wzB24() {
-    const ds = days(), fr = wzFrom(); toast("📅 Спрашиваю календарь…");
-    let j; try { const ss = (await sb.auth.getSession()).data.session; const r = await fetch(sb.supabaseUrl + "/functions/v1/b24-cal", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + ss.access_token, apikey: sb.supabaseKey }, body: JSON.stringify({ a: "events", from: ds[0], to: ds[4] }) }); j = await r.json(); } catch (e) { j = { ok: false, error: String(e.message || e) }; }
-    if (!j || !j.ok) { toast(j && j.error === "no_hook" ? "📅 Вебхук не задан: Настройки → Календарь" : "📅 Не вышло: " + ((j && j.error) || "нет ответа")); return; }
-    const mm = x => { const m = /(\d{2}):(\d{2})$/.exec(x || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  async function b24Get(from, to) {
+    try { const c = sb(), ss = (await c.auth.getSession()).data.session; const r = await fetch(c.supabaseUrl + "/functions/v1/b24-cal", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + ss.access_token, apikey: c.supabaseKey }, body: JSON.stringify({ a: "events", from, to }) }); return await r.json(); } catch (e) { return { ok: false, error: String(e.message || e) }; }
+  }
+  const b24Mm = x => { const m = /(\d{2}):(\d{2})$/.exec(x || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  const b24Span = e => { const a = b24Mm(e.at); if (a == null) return null; let b = b24Mm(e.end); if (b == null || b <= a || String(e.end).slice(0, 10) !== String(e.at).slice(0, 10)) b = a + 60; return { a, d: Math.max(5, Math.min(600, b - a)) }; };
+  const b24Sig = rs => rs.filter(r => r.b24).map(r => [r.b24, r.st, r.dur, r.n, r.cat].join("|")).sort().join(";");
+  async function wzB24(silent) {
+    const ds = days(), fr = wzFrom(); if (!silent) toast("📅 Спрашиваю календарь…");
+    const j = await b24Get(ds[0], ds[4]); if (silent && !WZ.open) return;
+    if (!j || !j.ok) { if (!silent) toast(j && j.error === "no_hook" ? "📅 Вебхук не задан: Настройки → Календарь" : "📅 Не вышло: " + ((j && j.error) || "нет ответа")); return; }
     const old = {}; WZ.rules.forEach(r => { if (r.b24) old[r.b24] = r; });
-    const keep = WZ.rules.filter(r => !(r.b24 && ds.indexOf(r.b24.slice(-10)) >= 0 && r.b24.slice(-10) >= fr)); let n = 0, skip = 0;
+    const before = b24Sig(WZ.rules), keep = WZ.rules.filter(r => !(r.b24 && ds.indexOf(r.b24.slice(-10)) >= 0 && r.b24.slice(-10) >= fr)); let n = 0, skip = 0;
     (j.events || []).forEach(e => {
       const di = ds.indexOf(String(e.at).slice(0, 10)); if (di < 0 || ds[di] < fr || e.allDay) { if (di >= 0 && e.allDay) skip++; return; }
-      const a = mm(e.at); if (a == null) return; let b = mm(e.end); if (b == null || b <= a || String(e.end).slice(0, 10) !== String(e.at).slice(0, 10)) b = a + 60;
+      const sp = b24Span(e); if (!sp) return;
       const dd = [false, false, false, false, false]; dd[di] = true; const o = old[e.id + "|" + ds[di]] || old[e.id];
-      keep.push({ kind: "slot", ev: true, n: e.name, st: a, dur: Math.max(5, Math.min(600, b - a)), days: dd, b24: e.id + "|" + ds[di], cat: o && o.cat }); n++;
+      keep.push({ kind: "slot", ev: true, n: e.name, st: sp.a, dur: sp.d, days: dd, b24: e.id + "|" + ds[di], cat: (o && o.cat) || "Совещание" }); n++;
     });
-    WZ.rules = keep; WZ.acc = "rules"; WZ.lay = null; WZ.nw = null; wzDraw();
-    toast("📅 Встреч на неделе: " + n + (skip ? " (+" + skip + " на весь день — не ставил)" : "") + (n ? ". Пересечения с планом отмечены красным" : ""), { ms: 6000 });
+    if (silent && b24Sig(keep) === before) return;
+    WZ.rules = keep; if (!silent) WZ.acc = "rules"; WZ.lay = null; WZ.nw = null; wzDraw();
+    toast("📅 Встреч на неделе: " + n + (skip ? " (+" + skip + " на весь день — не ставил)" : "") + (silent ? " — обновил из календаря" : "") + (n ? ". Пересечения с планом отмечены красным" : ""), { ms: 6000 });
   }
+  /* автоподхват встреч для утверждённых недель: свободное окно — просто занимаем (задача «Совещание» + слот ревизии), пересечение с делом плана — предупреждение, править в мастере */
+  let B24RUN = false;
+  async function b24Auto() {
+    if (B24RUN || !S.user || !sb() || document.visibilityState !== "visible") return; B24RUN = true;
+    try {
+      const t = todayISO(), m0 = wkMon(t), ms = [m0, addDays(m0, 7)];
+      for (const m of ms) await revPull(m);
+      const act = ms.filter(m => revGet(m).revs.length); if (!act.length) return;
+      const j = await b24Get(t, addDays(ms[1], 4)); if (!j || !j.ok) return;
+      let any = false;
+      for (const m of act) {
+        const R = revGet(m), rev = R.revs[R.revs.length - 1], H = R.b24 || (R.b24 = {}), dm = [0, 1, 2, 3, 4].map(i => addDays(m, i)); let ch = 0;
+        (j.events || []).forEach(e => {
+          const day = String(e.at).slice(0, 10); if (dm.indexOf(day) < 0 || day < t || e.allDay) return;
+          const key = e.id + "|" + day; if (H[key] === 1 || H[key] === 2 || rev.slots.some(x => x.b24 === key)) return;
+          const sp = b24Span(e); if (!sp) return;
+          const cf = planOf(day).filter(x => !x.t.done && x.s < sp.a + sp.d && x.e > sp.a);
+          if (cf.length) { H[key] = 2; ch++; toast("🗓 Встреча «" + e.name + "» (" + wzDL(day) + " " + hh(sp.a) + "–" + hh(sp.a + sp.d) + ") пересекается с «" + (cf[0].t.title || "делом плана") + "». Поправь план в мастере", { ms: 20000 }); return; }
+          U.lock = true; let tk; try { tk = mkQ({ title: e.name, category: "Совещание", d: sp.d }, day, sp.a); } finally { U.lock = false; }
+          rev.slots.push({ day, t: e.name, cat: "Совещание", s: sp.a, m: sp.d, k: "b24", ev: 1, id: tk && tk.id, b24: key }); H[key] = 1; ch++;
+        });
+        if (ch) { any = true; await revPush(m); }
+      }
+      if (any && viewOn()) render();
+    } catch (e) {} finally { B24RUN = false; }
+  }
+  setTimeout(b24Auto, 6000); setInterval(b24Auto, 600000);
   function wzQaAdd() {
     const r = wzQaRes(WZ.qa || ""); if (r.err) { toast(r.err); return; }
     const dd = [false, false, false, false, false]; dd[r.di] = true;
@@ -1866,7 +1899,8 @@ window.WKP_INIT = function (X) {
   function wzPersist(open) { try { if (open === null) { localStorage.removeItem(WZDK); return; } localStorage.setItem(WZDK, JSON.stringify({ open: open !== false, mon: W.mon, st: WZ.st, per: WZ.per, wk: WZ.wk, cats: WZ.cats, rules: WZ.rules, order: WZ.order, ovr: WZ.ovr, skip: WZ.skip, dov: WZ.dov, debt: WZ.debt, pin: WZ.pin, z: WZ.z })); } catch (e) {} }
   function wzDraw() { if (WZ.open) wzPersist(); const ov = document.getElementById("wz-ov"); if (!ov) return; const bd = ov.querySelector(".wz-bd"), sc = bd ? bd.scrollTop : 0; ov.innerHTML = wzHTML(); const b2 = ov.querySelector(".wz-bd"); if (b2) b2.scrollTop = sc;
     const mm = ov.querySelector(".wz-m"); if (mm) { if (!ov.dataset.sh) { ov.dataset.sh = "1"; mm.classList.add("wz-in"); } else if (WZ._ls !== WZ.st) mm.classList.add("wz-sw"); WZ._ls = WZ.st; clearTimeout(WZ._at); WZ._at = setTimeout(() => { const q = document.querySelector("#wz-ov .wz-m"); if (q) q.classList.remove("wz-in", "wz-sw"); }, 900); } }
-  function wzOpen(fresh) {
+  function wzOpen(fresh) { wzOpen0(fresh); if (WZ.open) setTimeout(() => wzB24(true), 60); }
+  function wzOpen0(fresh) {
     if (!document.getElementById("wz-css")) { const s = document.createElement("style"); s.id = "wz-css"; s.textContent = wzCSS + wzCSS2; document.head.appendChild(s); }
     let d = null; if (!fresh) { try { d = JSON.parse(localStorage.getItem(WZDK) || "null"); } catch (e) {} if (d && (d.mon !== W.mon || !d.cats)) d = null; }
     if (!d && !fresh) { const rv = revGet(W.mon).revs, lr = rv[rv.length - 1]; if (lr && lr.state) { const o = lr.state; Object.assign(WZ, { cats: o.c, rules: o.r || [], order: o.o || [], ovr: o.v || {}, skip: o.s || {}, dov: o.d || {}, debt: o.g || {}, pin: o.p || {}, ep: null, cm: null, st: 5, per: lr.per || WZ.per, wk: lr.wk && lr.wk.length === 8 ? lr.wk : [true, true, true, true, false, false, false, false], ed: null, undo: [], redo: [], H: null, lay: null, rs: null, hs: false }); WZ.open = true; let ov1 = document.getElementById("wz-ov"); if (!ov1) { ov1 = document.createElement("div"); ov1.id = "wz-ov"; document.body.appendChild(ov1); } wzDraw(); return; } }
@@ -1936,7 +1970,7 @@ window.WKP_INIT = function (X) {
       days().forEach(d => { if (d < from) return; L.days[d].sl.forEach(s => { const t = mkQ({ title: s.t, category: s.cat, d: s.d }, d, s.s); slots.push({ day: d, t: s.t, cat: s.cat || null, s: s.s, m: s.d, k: s.k, ev: s.ev ? 1 : 0, id: t && t.id }); }); });
     } finally { U.lock = false; }
     const debt = wzDebt().map(x => ({ c: x.c, plan: x.plan, fact: x.fact, owe: x.owe, ch: (WZ.debt[x.c] || {}).ch || "keep" })), rev = { debt, n: R.revs.length + 1, at: nowStr(), from, reason: rs ? rs.text.trim() : "", chips: rs ? rs.chips.map(i => WZCH[i]) : [], slots, sum: wzSumOf(slots), state: JSON.parse(wzState()), per: WZ.per, wk: WZ.wk };
-    R.revs.push(rev); wzSave(); wzOkAnim(rev.n); WZ.open = false; wzPersist(null); WZ.rs = null; WZ.hs = false; { const o = document.getElementById("wz-ov"); if (o) o.remove(); }
+    R.revs.push(rev); { const H = R.b24 || (R.b24 = {}); WZ.rules.forEach(r => { if (r.b24) H[r.b24] = 1; }); } wzSave(); wzOkAnim(rev.n); WZ.open = false; wzPersist(null); WZ.rs = null; WZ.hs = false; { const o = document.getElementById("wz-ov"); if (o) o.remove(); }
     revPush(W.mon).then(ok => toast("Ревизия " + rev.n + " утверждена" + (ok ? "" : " — сохранена только на этом устройстве, повторю при следующем открытии мастера"))); render();
   }
   function wzRsHTML() {
@@ -1998,7 +2032,7 @@ window.WKP_INIT = function (X) {
     if (z === "cuadd") { WZ.cats.push({ k: "cu" + Date.now(), t: "", cat: null, g: "Своё", avg: 0, min: 60, days: [true, true, true, true, false], on: true, cu: true }); WZ.order = WZ.cats.map(x => x.k); return wzDraw(); }
     if (z === "acc") { const v = el.dataset.v; WZ.acc = (WZ.acc == null ? wzAccDef() : WZ.acc) === v ? "" : v; return wzDraw(); } if (z === "sumo") { WZ.sumO = !WZ.sumO; return wzDraw(); } if (z === "eadd") { WZ.acc = "rules"; wzDraw(); const e0 = document.getElementById("wz-qa"); if (e0) e0.focus(); return; } if (z === "eadd0") { WZ.acc = "rules"; const wd = (parseISO(todayISO()).getDay() + 6) % 7, di = days().indexOf(todayISO()), dd = [false, false, false, false, false]; dd[di >= 0 ? di : Math.min(wd, 4)] = true; WZ.rules.push({ kind: "slot", ev: true, n: "", st: 600, dur: 60, days: dd }); return wzDraw(); }
     if (z === "zm") { WZ.z = Math.max(0.7, Math.min(3, +(WZ.z + +el.dataset.v).toFixed(2))); return wzDraw(); }
-    if (z === "radd") { WZ.acc = "rules"; WZ.rules.push({ kind: "slot", n: "", st: 510, dur: 30, days: [true, true, true, true, true] }); return wzDraw(); } if (z === "qadd") return wzQaAdd(); if (z === "b24ev") return wzB24(); if (z === "qsg") { const e = document.getElementById("wz-qa"); WZ.qa = ((WZ.qa || "").trim() + " " + el.dataset.t).trim(); if (e) { e.value = WZ.qa; e.focus(); } const q = document.getElementById("wz-qp"); if (q) q.innerHTML = wzQpHTML(WZ.qa); const q2 = document.getElementById("wz-qs"); if (q2) q2.innerHTML = wzQsHTML(WZ.qa); return; } if (z === "qok") { if (WZ.nw) WZ.nw.ok = true; return wzDraw(); } if (z === "qmv") { if (WZ.nw) { WZ.nw.r.st = +el.dataset.v; WZ.lay = null; } return wzDraw(); } if (z === "cedit") { WZ.er = WZ.er === i ? null : i; return wzDraw(); } if (z === "rx") { ev.stopPropagation && ev.stopPropagation(); WZ.er = null; if (WZ.nw && WZ.nw.r === WZ.rules[i]) WZ.nw = null; WZ.rules.splice(i, 1); wzSave(); return wzDraw(); } if (z === "rdy") { const r = WZ.rules[i]; if (r.ev) r.days = r.days.map((x, q) => q === +el.dataset.j); else r.days[+el.dataset.j] = !r.days[+el.dataset.j]; wzSave(); return wzDraw(); }
+    if (z === "radd") { WZ.acc = "rules"; WZ.rules.push({ kind: "slot", n: "", st: 510, dur: 30, days: [true, true, true, true, true] }); return wzDraw(); } if (z === "qadd") return wzQaAdd(); if (z === "b24ev") return wzB24(false); if (z === "qsg") { const e = document.getElementById("wz-qa"); WZ.qa = ((WZ.qa || "").trim() + " " + el.dataset.t).trim(); if (e) { e.value = WZ.qa; e.focus(); } const q = document.getElementById("wz-qp"); if (q) q.innerHTML = wzQpHTML(WZ.qa); const q2 = document.getElementById("wz-qs"); if (q2) q2.innerHTML = wzQsHTML(WZ.qa); return; } if (z === "qok") { if (WZ.nw) WZ.nw.ok = true; return wzDraw(); } if (z === "qmv") { if (WZ.nw) { WZ.nw.r.st = +el.dataset.v; WZ.lay = null; } return wzDraw(); } if (z === "cedit") { WZ.er = WZ.er === i ? null : i; return wzDraw(); } if (z === "rx") { ev.stopPropagation && ev.stopPropagation(); WZ.er = null; if (WZ.nw && WZ.nw.r === WZ.rules[i]) WZ.nw = null; WZ.rules.splice(i, 1); wzSave(); return wzDraw(); } if (z === "rdy") { const r = WZ.rules[i]; if (r.ev) r.days = r.days.map((x, q) => q === +el.dataset.j); else r.days[+el.dataset.j] = !r.days[+el.dataset.j]; wzSave(); return wzDraw(); }
     if (z === "up" || z === "dn") { const o = WZ.order, j = i + (z === "up" ? -1 : 1); const vis = o.map((k, q) => q).filter(q => { const cc = WZ.cats.find(x => x.k === o[q]); return cc && cc.on && cc.min > 0; }), p = vis.indexOf(i), t2 = vis[p + (z === "up" ? -1 : 1)]; if (t2 == null) return; const tmp = o[i]; o[i] = o[t2]; o[t2] = tmp; WZ.ovr = {}; wzSave(); return wzDraw(); }
     if (z === "sx") { ev.stopPropagation(); const ri = el.closest(".wz-sl2").dataset.ri; if (ri !== "") { const r = WZ.rules[+ri]; if (r && r.ev) WZ.rules.splice(+ri, 1); } else WZ.skip[el.dataset.k + "|" + el.dataset.d] = 1; return wzDraw(); }
   };
@@ -2050,6 +2084,6 @@ window.WKP_INIT = function (X) {
   document.addEventListener("contextmenu", ev => { if (!WZ.open) return; if (!ev.target.closest || !ev.target.closest("#wz-ov")) return; const s = ev.target.closest(".wz-sl2"); if (!s || s.classList.contains("lk")) { if (WZ.cm) { WZ.cm = null; wzDraw(); } return; } ev.preventDefault(); WZ.cm = { x: ev.clientX, y: ev.clientY, k: s.dataset.k, d: s.dataset.d, ri: s.dataset.ri }; wzDraw(); });
   acts.wzopen = async () => { try { await Promise.race([revPull(W.mon), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} wzOpen(); };
   try { const dr = JSON.parse(localStorage.getItem(WZDK) || "null"); if (dr && dr.open && dr.cats) { W.mon = dr.mon || W.mon; setTimeout(() => { if (!WZ.open) { wzOpen(); setTimeout(() => { if (WZ.open) wzDraw(); }, 3500); } }, 1200); } } catch (e) {}
-  if (window.APP_CONFIG && APP_CONFIG.TEST && window.__wkp) window.__wkp.wz = { fit: wzFit, resolve: wzResolve, cd: () => catDict(), WZ, open: wzOpen, build: wzBuild, layout: wzLayout, accept: wzAccept, revGet, wzFrom, commit: wzCommit, debt: wzDebt };
+  if (window.APP_CONFIG && APP_CONFIG.TEST && window.__wkp) window.__wkp.wz = { sbRef: sb, b24Auto, b24Get, fit: wzFit, resolve: wzResolve, cd: () => catDict(), WZ, open: wzOpen, build: wzBuild, layout: wzLayout, accept: wzAccept, revGet, wzFrom, commit: wzCommit, debt: wzDebt };
   return { html };
 };
