@@ -1387,7 +1387,7 @@ window.WKP_INIT = function (X) {
     if (lu && lu.dataset.s !== sig) { lu.dataset.s = sig; lu.innerHTML = f.lunch ? '<span>Обед</span><input id="wf-l0" value="' + wgHM(f.lunch.s) + '" size="5"><span>–</span><input id="wf-l1" value="' + wgHM(f.lunch.e) + '" size="5"><button type="button" data-g="ludel" title="Не обедал">✕</button>' : ""; }
     const rw = d.getElementById("wf-rows");
     if (rw) rw.innerHTML = wgFTl(f, f.rows).map(x => '<div class="br"><span class="t">' + wgHM(x.st) + "–" + wgHM(x.en) + '</span><span class="d">' + wgDur((x.en - x.st) / 60000) + '</span><span class="x"><b>' + esc(x.lunch ? wgLunchCat() : x.r.cat) + "</b> " + (x.lunch ? "" : esc(x.r.d)) + "</span>" + (x.lunch ? "" : '<button type="button" data-g="fdel" data-i="' + x.i + '" title="Убрать">✕</button>') + "</div>").join("");
-    const ft = d.getElementById("wf-ft"); if (ft) ft.textContent = wgFtTxt();
+    const ft = d.getElementById("wf-ft"); if (ft) ft.textContent = wgFtTxt(); wgFitPop();
   }
   function wgSugDraw() {
     const d = WGW.document, f = WGF, el = d.getElementById("wf-s"); if (!el || !f) return;
@@ -1469,10 +1469,18 @@ window.WKP_INIT = function (X) {
   const wgIsPip = () => !!(WGW && window.documentPictureInPicture && WGW === window.documentPictureInPicture.window);
   function wgEnter(then) {
     if (WGENT || !wgOpened() || !wgIsPip()) return false;
-    const sc = WGW.screen || screen, w = 400, h = 640, fe = "popup,width=" + w + ",height=" + h + ",left=" + Math.round((sc.availLeft || 0) + (sc.availWidth - w) / 2) + ",top=" + Math.round((sc.availTop || 0) + (sc.availHeight - h) / 2);
+    const sc = WGW.screen || screen, w = 400, h = Math.max(560, Math.min(780, (sc.availHeight || 800) - 60)), fe = "popup,width=" + w + ",height=" + h + ",left=" + Math.round((sc.availLeft || 0) + (sc.availWidth - w) / 2) + ",top=" + Math.round((sc.availTop || 0) + (sc.availHeight - h) / 2);
     let pop = null; try { pop = WGW.open("", "wpwg_in", fe); } catch (e) {} if (!pop) try { pop = window.open("", "wpwg_in", fe); } catch (e) {}
     if (!pop) { if (!wgEnter.w) { wgEnter.w = 1; toast("Чтобы окно ввода открывалось по центру, разреши сайту всплывающие окна"); } return false; }
     WGPIP = WGW; WGPOP = pop; WGENT = true; WGW = pop; WGH = ""; wgSetup(); then(); return true;
+  }
+  function wgFitPop() {   // окно ввода по центру: растёт вниз ровно под содержимое формы, пока не упрётся в экран
+    try {
+      if (!WGENT || !WGW || !WGF || WGW.closed) return; const d = WGW.document, root = d.getElementById("wg"); if (!root) return;
+      const sc = WGW.screen || screen, AT = sc.availTop || 0, AH = sc.availHeight || 800, chrome = Math.max(0, (WGW.outerHeight || 0) - (WGW.innerHeight || 0));
+      const need = Math.ceil(root.scrollHeight * wgScale() + chrome + 6), h = Math.min(Math.max(need, 420), AH - 20);
+      if (h > (WGW.outerHeight || 0) + 4) { WGW.resizeTo(WGW.outerWidth || 400, h); WGW.moveTo(WGW.screenX, Math.max(AT, Math.round(AT + (AH - h) / 2))); }
+    } catch (e) {}
   }
   function wgEnd() { const pop = WGPOP; WGENT = false; WGPOP = null; wgRepAcc(); WGF = null; WGE = null; WGW = WGPIP && !WGPIP.closed ? WGPIP : null; WGPIP = null; try { if (pop && !pop.closed) pop.close(); } catch (e) {} WGH = ""; if (WGW) wgDraw(); edRefresh(); }
   let WGPOS = null;   // где окошко стояло до засечки: на время ввода оно уходит в центр экрана, потом возвращается
@@ -1481,7 +1489,7 @@ window.WKP_INIT = function (X) {
     else if (WGPOS) { const q = WGPOS; WGPOS = null; WGW.moveTo(q.x, q.y); } } catch (e) {} }
   function wgForm(open, iv) { if (!wgOpened()) return; if (open && !WGENT && wgEnter(() => wgForm(true, iv))) return; const root = WGW.document.getElementById("wg"); if (!root) return;
     if (open) { WGF = iv ? { start: iv.a, end: iv.b, day: iv.day, gap: 1, rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() } : { start: wgMarkMs(), end: Date.now(), rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() }; WGF.lunch = wgFLunch(WGF); wgResize(WG.cm ? 560 : 430, true); } else { wgRepAcc(); WGF = null; if (WGENT) { wgEnd(); return; } wgResize(wgH()); }
-    WGH = ""; if (WGF) { try { root.style.overflow = "auto"; WGW.document.body.style.overflow = "auto"; } catch (e) {} root.innerHTML = wgFormHTML(); wgFInfo(); wgSugDraw(); const e = WGW.document.getElementById("wf-d"); if (e) e.focus(); } else wgDraw(); }
+    WGH = ""; if (WGF) { try { root.style.overflow = "auto"; WGW.document.body.style.overflow = "auto"; } catch (e) {} root.innerHTML = wgFormHTML(); wgFInfo(); wgSugDraw(); wgFitPop(); const e = WGW.document.getElementById("wf-d"); if (e) e.focus(); } else wgDraw(); }
   /* Enter / «Записать»: final = закончить. Минуты меньше остатка и не final — дело добавляется, форма ждёт следующее. Без минут — дело забирает весь остаток отрезка */
   function wgFCommit(final) {
     const d = WGW.document, f = WGF; if (!f) return false; const er = d.getElementById("wf-er"), say = (t, id) => { er.textContent = t; if (id) d.getElementById(id).focus(); return false; }; er.textContent = "";
