@@ -47,7 +47,7 @@ window.WKP_INIT = function (X) {
   const fgOf = c => { const n = parseInt(String(c).slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 < 165 ? "#fff" : "#1b1b1b"; };
   const CPAL = ["#2a78d6", "#1baf7a", "#6250d6", "#eb6834", "#d4537e", "#0f8fa8", "#eda100", "#7b8794", "#8a9a2b", "#b4533c", "#5c6bc0", "#c24dbd"];
   const hsl2hex = (h, sa, l) => { const k = n => (n + h / 30) % 12, a = sa * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return "#" + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join(""); };   // оттенок из настроек → hex
-  const catCol = n => { const q = String(n || "").trim().toLowerCase(); if (!q) return null; if (/^отсутств/.test(q)) return "#8b919b"; const pv = PR.catc && PR.catc[q]; if (pv != null && isFinite(pv)) return hsl2hex(+pv, .65, .5); let i = 0, f = -1; try { const cd = catDict(); Object.keys(cd).filter(g => g !== "Обед" && g !== "Отсутствие").forEach(g => cd[g].forEach(c => { if (f < 0 && String(c).toLowerCase() === q) f = i; i++; })); } catch (e) {} return CPAL[(f >= 0 ? f : hash(q)) % CPAL.length]; };   // один цвет на категорию: и в мастере, и в плане недели
+  const catCol = n => { const q = String(n || "").trim().toLowerCase(); if (!q) return null; if (/^отсутств/.test(q)) return "#8b919b"; const pv = PR.catc && PR.catc[q]; if (pv != null && isFinite(pv)) return hsl2hex(+pv, .65, .5); let i = 0, f = -1; try { const cd = catDict(); Object.keys(cd).filter(g => g !== "Обед" && g !== "Отсутствие").forEach(g => cd[g].forEach(c => { if (f < 0 && String(c).toLowerCase() === q) f = i; i++; })); } catch (e) {} const ix = f >= 0 ? f : 12 + hash(q) % 48; return ix < CPAL.length ? CPAL[ix] : hsl2hex((ix * 137.5 + 20) % 360, .6, .46); };   // один цвет на категорию: и в мастере, и в плане недели
   const colorOf = t => { const cm = t.title != null ? catMain(t) : null; return (cm && catCol(cm.name)) || PAL[hash(t.title != null ? nameKey(t) : String(t.list_id || "—")) % PAL.length]; };   // категория → её цвет; иначе один цвет на все задачи с одинаковым коротким названием (до «__»)
   const startMon = () => { const t = todayISO(), d = parseISO(t).getDay(); const m = wkMon(t); return d === 0 || d === 6 ? addDays(m, 7) : m; };
   const days = () => [0, 1, 2, 3, 4].map(i => addDays(W.mon, i));
@@ -103,7 +103,7 @@ window.WKP_INIT = function (X) {
     }
     return { by, info };
   }
-  if (window.APP_CONFIG && APP_CONFIG.TEST) window.__wkp = { W, bud: d => wgBud(d), budHTML: (d, c) => wgBudHTML(d, c), RC: () => RC, rcMatch: v => rcCatMatch(v), rcDates, xParse, loadXlsx: () => loadXlsx(), render: () => render(), nc: () => ({ NC, run: ncRun, model: ncModel, rows: () => anRows(AN.cf || "2026-01-01", "2026-12-31") }) };
+  if (window.APP_CONFIG && APP_CONFIG.TEST) window.__wkp = { W, b24v: () => B24V, catCol, bud: d => wgBud(d), budHTML: (d, c) => wgBudHTML(d, c), RC: () => RC, rcMatch: v => rcCatMatch(v), rcDates, xParse, loadXlsx: () => loadXlsx(), render: () => render(), nc: () => ({ NC, run: ncRun, model: ncModel, rows: () => anRows(AN.cf || "2026-01-01", "2026-12-31") }) };
   const xInfoTxt = i => i ? "записей " + i.n + (i.n ? " (" + i.min.slice(8) + "." + i.min.slice(5, 7) + "." + i.min.slice(0, 4) + " – " + i.max.slice(8) + "." + i.max.slice(5, 7) + "." + i.max.slice(0, 4) + ")" : "") + (i.lunch ? ", обедов " + i.lunch : "") + (i.nodate ? ", без даты " + i.nodate : "") + (i.noend ? ", без конца " + i.noend : "") + (i.zero ? ", нулевых " + i.zero : "") : "";
   async function xIngest(f) { await loadXlsx(); const { by, info } = xParse(await f.arrayBuffer()); W.xl = { by, name: f.name, mtime: f.lastModified, at: Date.now(), info }; idb.set("data", { by, name: f.name, mtime: f.lastModified, at: W.xl.at, info }); if (!info.n) toast("В файле нет записей: " + xInfoTxt(info)); }
   async function xRead(h) { xBusy = true; try { await xIngest(await h.getFile()); } catch (e) { toast("Факт из Excel: " + (e.message || e)); } xBusy = false; }
@@ -258,7 +258,7 @@ window.WKP_INIT = function (X) {
     + '.wp-b{font:inherit;font-size:calc(13px*var(--z,1));padding:6px 12px;border:1px solid var(--ln);border-radius:16px;background:var(--card);color:var(--tx);cursor:pointer}.wp-b:hover{border-color:var(--acc)}'
     + '.wp-kpi{display:flex;gap:16px;flex-wrap:wrap;color:var(--sub);font-size:calc(13px*var(--z,1));margin:0 0 8px}.wp-kpi b{color:var(--tx)}'
     + '.wp-grid{background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden}.wp-head,.wp-body{display:flex}.wp-head{border-bottom:1px solid var(--ln)}'
-    + '.wp-nck{cursor:pointer;border-radius:10px;padding:0 6px}.wp-nck:hover,.wp-nck.on{background:rgba(229,160,0,.18)}.wp-t.nc{outline:2px solid #e5a000;outline-offset:-1px;box-shadow:0 0 0 3px rgba(229,160,0,.35);z-index:3}.wp-rp2{display:flex;justify-content:space-between;gap:6px;opacity:.85}.wp-rp2 em{font-style:normal;color:var(--sub);font-size:11px}.wp-ln{position:absolute;left:0;right:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(128,128,128,.10) 0 6px,transparent 6px 12px);border-top:1px dashed var(--ln);border-bottom:1px dashed var(--ln)}.wp-ln span{position:absolute;right:4px;top:1px;font-size:10px;color:var(--sub);opacity:.7}.wp-gut{width:38px;flex:none;position:relative}.wp-gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-6px)}'
+    + '.wp-bx{position:absolute;left:0;width:calc(100% - 3px);box-sizing:border-box;border-radius:6px;border:1px dashed var(--c);border-left:4px solid var(--c);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,transparent) 0 6px,transparent 6px 12px);pointer-events:none;z-index:0;padding:2px 6px;font-size:11.5px;overflow:hidden;line-height:1.25}.wp-bx b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wp-bx span{opacity:.75}.wp-bx.sm span{display:none}.wp-nck{cursor:pointer;border-radius:10px;padding:0 6px}.wp-nck:hover,.wp-nck.on{background:rgba(229,160,0,.18)}.wp-t.nc{outline:2px solid #e5a000;outline-offset:-1px;box-shadow:0 0 0 3px rgba(229,160,0,.35);z-index:3}.wp-rp2{display:flex;justify-content:space-between;gap:6px;opacity:.85}.wp-rp2 em{font-style:normal;color:var(--sub);font-size:11px}.wp-ln{position:absolute;left:0;right:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(128,128,128,.10) 0 6px,transparent 6px 12px);border-top:1px dashed var(--ln);border-bottom:1px dashed var(--ln)}.wp-ln span{position:absolute;right:4px;top:1px;font-size:10px;color:var(--sub);opacity:.7}.wp-gut{width:38px;flex:none;position:relative}.wp-gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-6px)}'
     + '.wp-h{flex:1;min-width:0;padding:7px 8px;border-left:1px solid var(--ln);font-size:calc(13px*var(--z,1))}.wp-h.today b{color:var(--acc)}.wp-h em{display:block;font-style:normal;color:var(--sub);font-size:calc(11.5px*var(--z,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.wp-col{flex:1;min-width:0;position:relative;border-left:1px solid var(--ln);cursor:cell;background-image:linear-gradient(var(--ln) 1px,transparent 1px);background-size:100% var(--hp)}.wp-col.today{background-color:rgba(0,120,212,.04)}'
     + '.wp-pa{position:absolute;left:0;right:30%;top:0;bottom:0}.wp-fl{position:absolute;right:0;width:28%;top:0;bottom:0;border-left:1px dashed var(--ln)}'
@@ -999,6 +999,7 @@ window.WKP_INIT = function (X) {
       const pl = P[d], ln = lanes(pl.map(x => ({ t: x.t, s: x.s, e: x.e })));
       const showF = d <= today && W.md !== "plan", showP = W.md !== "fact";
       h += '<div class="wp-col' + (d === today ? " today" : "") + '" data-d="' + d + '">' + (LUNCH[0] >= lo * 60 && LUNCH[1] <= W.hi * 60 ? '<div class="wp-ln" style="top:' + (LUNCH[0] - lo * 60) * PM + 'px;height:' + (LUNCH[1] - LUNCH[0]) * PM + 'px"><span>обед</span></div>' : "") + '<div class="wp-pa' + (showF && showP ? "" : " nf") + (showP ? "" : " hid") + '">';
+      if (showP) h += b24GhostHTML(d, pl, lo);
       (showP ? pl : []).forEach(x => {
         const t = x.t, l = ln.get(t.id) || { l: 0, n: 1 }, w = 100 / l.n, top = (x.s - lo * 60) * PM, ht = Math.max(16, x.d * PM - 2);
         const fa = F[d].filter(f => f.l.task_id === t.id).reduce((s, f) => s + f.d, 0);
@@ -1962,6 +1963,24 @@ window.WKP_INIT = function (X) {
     return h;
   }
   /* встречи из календаря Битрикс24 → события мастера (занятые окна); повторная загрузка обновляет прежние (перенос/удаление встречи), категории и ручные правки по id сохраняются */
+  /* встречи Битрикс24 прямо на сетке «Плана недели»: подтягиваются сами для любой недели, только показ (не задачи); если встреча уже стоит плиткой — не дублируем */
+  const B24V = {};
+  function b24View(mon) {
+    const c = B24V[mon]; if (c && Date.now() - c.t < 600000) return c; if (c && c.busy) return c;
+    if (!S.user || !sb()) return c || null; const n = B24V[mon] = { t: c ? c.t : 0, busy: true, j: c ? c.j : null };
+    b24Get(addDays(mon, 0), addDays(mon, 4)).then(j => { B24V[mon] = { t: Date.now(), busy: false, j: j && j.ok ? j : null }; if (viewOn() && W.mon === mon && !W.an) render(); }).catch(() => { B24V[mon] = { t: Date.now(), busy: false, j: null }; });
+    return n;
+  }
+  function b24GhostHTML(d, pl, lo) {
+    const c = b24View(W.mon); if (!c || !c.j) return ""; let o = "";
+    (c.j.events || []).forEach(e => {
+      if (e.allDay || String(e.at).slice(0, 10) !== d) return; const sp = b24Span(e); if (!sp || sp.a + sp.d <= lo * 60 || sp.a >= W.hi * 60) return;
+      if (pl.some(x => x.s < sp.a + sp.d && x.e > sp.a && (x.t.title || "").trim().toLowerCase() === String(e.name || "").trim().toLowerCase())) return;
+      const col = catCol(b24Cat(e.name)) || "#7b8794", top = (sp.a - lo * 60) * PM, ht = Math.max(16, sp.d * PM - 2);
+      o += '<div class="wp-bx' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + "px;--c:" + col + '" title="' + esc("Встреча из календаря Битрикс24: " + e.name + " " + hh(sp.a) + "–" + hh(sp.a + sp.d)) + '"><b>📅 ' + esc(e.name || "Встреча") + '</b><span>' + hh(sp.a) + "–" + hh(sp.a + sp.d) + "</span></div>";
+    });
+    return o;
+  }
   async function b24Get(from, to) {
     try { const c = sb(), ss = (await c.auth.getSession()).data.session; const r = await fetch(c.supabaseUrl + "/functions/v1/b24-cal", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + ss.access_token, apikey: c.supabaseKey }, body: JSON.stringify({ a: "events", from, to }) }); return await r.json(); } catch (e) { return { ok: false, error: String(e.message || e) }; }
   }
