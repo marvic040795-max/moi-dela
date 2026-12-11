@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "11.12 07:03";
+const BUILD = "11.12 07:09";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2876,6 +2876,8 @@ const mCSS = `
 .fdlb{flex:0 0 auto}.fdelb{color:var(--sub)}.fdelb:hover{color:#d13438} .fpv{padding:8px} .fpv img{width:100%;max-height:240px;object-fit:contain;border-radius:10px;cursor:zoom-in;display:block}
 .mtop.msb .mcnt{color:#fff} .smode{display:inline-flex;border:1px solid var(--ln);border-radius:16px;overflow:hidden;background:var(--card)} .smode button{padding:5px 12px;font-size:calc(12.5px*var(--z,1));color:var(--sub);cursor:pointer;white-space:nowrap} .smode button.on{background:var(--acc);color:#fff}
 .btn,.jr-chip,.tool,.mt{transition:transform .22s cubic-bezier(.34,1.56,.64,1)} .btn:active,.jr-chip:active,.tool:active,.mt:active{transform:scale(.95)}
+.taskrow.sub{cursor:grab}
+@media(hover:hover){.taskrow.sub .sbgrip{display:none}}
 .sbgrip{cursor:grab;touch-action:none;padding:2px 6px;color:var(--sub);font-weight:700;letter-spacing:-2px;user-select:none;align-self:center} .sbgrip:active{cursor:grabbing} .sbmv{display:none;margin-left:auto;align-self:center;gap:2px;flex:none} .taskrow.sub.sel .sbmv{display:inline-flex} .sbmv button{width:26px;height:26px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer} .sbmv button:hover{background:var(--hov);color:var(--acc)}
 @media(hover:hover){.taskrow.sub:hover .sbmv,.drow.stp:hover .sbmv{display:inline-flex}}
 .taskrow.sub,.drow.stp{position:relative}
@@ -3452,7 +3454,7 @@ function subRow(k) {
     '<div class="tbody"><div class="ttl">' + ttlH(k) + "</div>" + metaHTML(k, false, false) + "</div>" + subMvHTML(k.id) + "</div>";
 }
 // порядок подзадач: стрелки ▲▼ (по наведению / у выбранной) и Alt+↑/↓; номер порядка хранится в колонке ord (как очередь, но только внутри родителя)
-const subMvHTML = id => '<span class="sbmv"><span class="sbgrip" title="Потяните, чтобы переставить">⋮⋮</span><button type="button" data-a="submv" data-id="' + id + '" data-d="-1" title="Выше">' + ic("up", 13) + '</button><button type="button" data-a="submv" data-id="' + id + '" data-d="1" title="Ниже">' + ic("down", 13) + '</button><button type="button" class="sbdel" data-a="subdel" data-id="' + id + '" title="Удалить подзадачу">' + ic("trash", 13) + "</button></span>";
+const subMvHTML = id => '<span class="sbmv"><span class="sbgrip" title="Потяните, чтобы переставить">⋮⋮</span><button type="button" class="sbdel" data-a="subdel" data-id="' + id + '" title="Удалить подзадачу">' + ic("trash", 13) + "</button></span>";
 function subReorder(id, to) {   // поставить подзадачу на позицию to среди таких же (по готовности) — для перетаскивания
   const t = S.tasks[id]; if (!t || !t.parent_id || !OR) return false;
   const a = (subIdx[t.parent_id] || []).filter(x => !!x.done === !!t.done), o = a.map(x => x.id), i = o.indexOf(id); if (i < 0) return false;
@@ -3463,20 +3465,32 @@ function subReorder(id, to) {   // поставить подзадачу на п
 }
 // перетаскивание подзадач за «⋮⋮»: соседи расступаются, отпустили — пружинная посадка на место
 function subDragInit(app) {
-  let g = null;
+  let g = null, pend = null;
+  app.addEventListener("click", e => { if (window.__sbdt && Date.now() - window.__sbdt < 350) { e.stopPropagation(); e.preventDefault(); window.__sbdt = 0; } }, true);   // после перетаскивания клик не выбирает строку
   app.addEventListener("pointerdown", e => {
-    const h = e.target.closest && e.target.closest(".sbgrip"); if (!h || (e.pointerType === "mouse" && e.button !== 0)) return;
-    const row = h.closest(".taskrow.sub"), box = row && row.parentNode; if (!row || !box) return;
+    if (g || e.pointerId == null || (e.pointerType === "mouse" && e.button !== 0)) return;
+    let h = e.target.closest && e.target.closest(".sbgrip"), row = h ? h.closest(".taskrow.sub") : null;
+    if (!h) {   // мышью/пером тянем за любое место строки (кроме кружка, кнопок и поля правки); на сенсорном — только за «⋮⋮»
+      if (e.pointerType === "touch" || !e.target.closest) return;
+      row = e.target.closest(".taskrow.sub"); if (!row || e.target.closest(".rad,button,input,textarea,a,.sbmv")) return;
+      pend = { row, x: e.clientX, y: e.clientY, pid: e.pointerId }; return;
+    }
+    start(e, h, row);
+  });
+  const clearSel = () => { try { getSelection().removeAllRanges(); } catch (x) {} };
+  function start(e, h, row, y0) {
+    const box = row && row.parentNode; if (!row || !box) return;
     if (!OR) { toast("Порядок подзадач: нужна колонка ord (как для очереди)"); return; }
     const rows = Array.prototype.filter.call(box.children, x => x.classList.contains("sub") && x.classList.contains("done") === row.classList.contains("done"));
     const rc = rows.map(x => x.getBoundingClientRect()), i0 = rows.indexOf(row); if (i0 < 0 || rows.length < 2) return;
     e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) {}
-    g = { id: row.dataset.id, row, rows, rc, i0, i: i0, y0: e.clientY, h, pid: e.pointerId };
+    g = { id: row.dataset.id, row, rows, rc, i0, i: i0, y0: y0 != null ? y0 : e.clientY, h, pid: e.pointerId }; clearSel(); document.body.style.userSelect = "none";
     row.style.zIndex = "5"; row.style.position = "relative"; row.style.transition = "none"; row.style.boxShadow = "0 8px 22px rgba(0,0,0,.22)"; row.style.background = "var(--card)"; row.style.transform = "scale(1.02)";
     rows.forEach(x => { if (x !== row) x.style.transition = "transform .18s cubic-bezier(.2,.8,.2,1)"; });
     window.__sbdrag = 1;
-  });
+  }
   app.addEventListener("pointermove", e => {
+    if (pend && e.pointerId === pend.pid && !g) { if (Math.hypot(e.clientX - pend.x, e.clientY - pend.y) > 6) { const p = pend; pend = null; start(e, p.row, p.row, p.y); } else return; }
     if (!g || e.pointerId !== g.pid) return;
     const dy = e.clientY - g.y0, r0 = g.rc[g.i0], c = r0.top + r0.height / 2 + dy; let i = 0;
     g.rc.forEach((r, j) => { if (j !== g.i0 && r.top + r.height / 2 < c) i++; });
@@ -3484,7 +3498,8 @@ function subDragInit(app) {
     g.rows.forEach((x, j) => { if (j === g.i0) return; const o = g.i > g.i0 && j > g.i0 && j <= g.i ? -r0.height : g.i < g.i0 && j >= g.i && j < g.i0 ? r0.height : 0; x.style.transform = o ? "translateY(" + o + "px)" : ""; });
   });
   const end = e => {
-    if (!g || (e && e.pointerId !== g.pid)) return; const d = g; g = null;
+    if (pend && (!e || e.pointerId === pend.pid)) pend = null;
+    if (!g || (e && e.pointerId !== g.pid)) return; const d = g; g = null; document.body.style.userSelect = ""; window.__sbdt = Date.now();
     try { d.h.releasePointerCapture(d.pid); } catch (x) {}
     let to = 0; if (d.i > d.i0) for (let j = d.i0 + 1; j <= d.i; j++) to += d.rc[j].height; else for (let j = d.i; j < d.i0; j++) to -= d.rc[j].height;
     const fin = () => { window.__sbdrag = 0; if (d.i !== d.i0) subReorder(d.id, d.i); render(); hkReveal(d.id); };
