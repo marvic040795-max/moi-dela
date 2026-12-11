@@ -1480,8 +1480,8 @@ window.WKP_INIT = function (X) {
     if (center) { if (!WGPOS) WGPOS = { x: WGW.screenX, y: WGW.screenY }; const sc = WGW.screen || screen, L = sc.availLeft || 0, T = sc.availTop || 0, w = 340 + 16, hh2 = h + 40; WGW.moveTo(Math.round(L + (sc.availWidth - w) / 2), Math.round(T + (sc.availHeight - hh2) / 2)); try { WGW.focus(); } catch (e) {} }
     else if (WGPOS) { const q = WGPOS; WGPOS = null; WGW.moveTo(q.x, q.y); } } catch (e) {} }
   function wgForm(open, iv) { if (!wgOpened()) return; if (open && !WGENT && wgEnter(() => wgForm(true, iv))) return; const root = WGW.document.getElementById("wg"); if (!root) return;
-    if (open) { WGF = iv ? { start: iv.a, end: iv.b, day: iv.day, gap: 1, rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() } : { start: wgMarkMs(), end: Date.now(), rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() }; WGF.lunch = wgFLunch(WGF); wgResize(430, true); } else { wgRepAcc(); WGF = null; if (WGENT) { wgEnd(); return; } wgResize(wgH()); }
-    WGH = ""; if (WGF) { root.innerHTML = wgFormHTML(); wgFInfo(); wgSugDraw(); const e = WGW.document.getElementById("wf-d"); if (e) e.focus(); } else wgDraw(); }
+    if (open) { WGF = iv ? { start: iv.a, end: iv.b, day: iv.day, gap: 1, rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() } : { start: wgMarkMs(), end: Date.now(), rows: [], cat: "", d: "", tid: null, si: 0, sg: [], catAuto: true, t0: Date.now() }; WGF.lunch = wgFLunch(WGF); wgResize(WG.cm ? 560 : 430, true); } else { wgRepAcc(); WGF = null; if (WGENT) { wgEnd(); return; } wgResize(wgH()); }
+    WGH = ""; if (WGF) { try { root.style.overflow = "auto"; WGW.document.body.style.overflow = "auto"; } catch (e) {} root.innerHTML = wgFormHTML(); wgFInfo(); wgSugDraw(); const e = WGW.document.getElementById("wf-d"); if (e) e.focus(); } else wgDraw(); }
   /* Enter / «Записать»: final = закончить. Минуты меньше остатка и не final — дело добавляется, форма ждёт следующее. Без минут — дело забирает весь остаток отрезка */
   function wgFCommit(final) {
     const d = WGW.document, f = WGF; if (!f) return false; const er = d.getElementById("wf-er"), say = (t, id) => { er.textContent = t; if (id) d.getElementById(id).focus(); return false; }; er.textContent = "";
@@ -1524,8 +1524,8 @@ window.WKP_INIT = function (X) {
     try { const ae = WGW.document.activeElement; if (ae && ae.id === "wg-nt") return; } catch (e) {}
     const root = WGW.document.getElementById("wg"); if (!root) return; const st0 = wgState(), dy = wgDay(), h = WG.cm ? wgCompact(st0) + wgOffline() : wgDayBar() + wgOffline() + (wgPast() ? "" : wgBody(st0) + wgTimer()) + wgBudHTML(dy) + wgListHTML(dy) + wgNewBox();
     if (h !== WGH) { WGH = h; root.innerHTML = h; wgAnim(root); }
-    try { root.style.overflow = WG.cm ? "hidden" : ""; WGW.document.body.style.overflow = WG.cm ? "hidden" : ""; } catch (e) {}
-    if (WG.cm) wgFit();
+    try { root.style.overflow = (WG.cm && !WGF) ? "hidden" : ""; WGW.document.body.style.overflow = (WG.cm && !WGF) ? "hidden" : ""; } catch (e) {}
+    if (WG.cm && !WGF) wgFit();
   }
   /* компактный вид: высота окна подгоняется под содержимое (раньше фиксированные 134 px резали текст и давали полосу прокрутки) */
   function wgFit() {
