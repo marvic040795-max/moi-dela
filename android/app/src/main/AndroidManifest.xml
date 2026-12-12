@@ -105,6 +105,15 @@
         <receiver android:name=".VoiceWindow" android:exported="false" />
         <receiver android:name=".ActionReceiver" android:exported="false" />
         <receiver android:name=".JournalNotifReceiver" android:exported="false" />
+        <receiver android:name=".PingReceiver" android:exported="false" />
+        <activity android:name=".PingSettingsActivity" android:exported="true" android:label="Что делал? · настройки" android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="moidela" android:host="ping" />
+            </intent-filter>
+        </activity>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

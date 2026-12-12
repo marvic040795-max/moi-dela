@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "12.12 15:28";
+const BUILD = "12.12 16:08";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4775,7 +4775,7 @@ function settingsHTML() {
     G("Приложение для Android",
       R("Подключение", "Связать приложение с этим аккаунтом", BT("devlink", "🤖 Подключить")) +
       R("Запуск с «Новая задача»", "Окно добавления открывается сразу", BT("openadd", jget("mytasks_openadd", false) ? "✅ Включено" : "⬜ Выключено")) +
-      (/Android/i.test(navigator.userAgent) ? R("Голосовое добавление", "Микрофон и ответы голосом", BT("voiceset", "🎤 Настроить")) + R("Тексты песен", "Яндекс Музыка: текст и перевод в шторке под плеером", BT("lyrset", "🎵 Включить")) + R("Совещания", "Запись и расшифровка текста на телефоне, без интернета", BT("meetset", "🎙 Открыть")) + R("Домофон", "Виджеты домофона с именами («калитка 1», «подъезд») — голосом «открой калитку 1»", BT("doorset", "🚪 Настроить")) : "")); }
+      (/Android/i.test(navigator.userAgent) ? R("Голосовое добавление", "Микрофон и ответы голосом", BT("voiceset", "🎤 Настроить")) + R("«Что делал?» по расписанию", "Телефон сам спрашивает каждые 15–60 мин в выбранные часы: ответ одним тапом", BT("pingset", "⏱ Настроить")) + R("Тексты песен", "Яндекс Музыка: текст и перевод в шторке под плеером", BT("lyrset", "🎵 Включить")) + R("Совещания", "Запись и расшифровка текста на телефоне, без интернета", BT("meetset", "🎙 Открыть")) + R("Домофон", "Виджеты домофона с именами («калитка 1», «подъезд») — голосом «открой калитку 1»", BT("doorset", "🚪 Настроить")) : "")); }
   else if (tab === "keys" && !isMobile()) b = hkHTML();
   else if (tab === "bk") b = bkHTML();
   else b =
@@ -5868,6 +5868,7 @@ const acts = {
   },
   doorset() { location.href = "moidela://door"; setTimeout(() => toast("Нужна свежая версия APK из релиза apk-latest"), 1500); },
   lyrset() { location.href = "moidela://lyrics"; setTimeout(() => toast("Нужна свежая версия APK из релиза apk-latest"), 1500); },
+  pingset() { location.href = "moidela://ping"; setTimeout(() => toast("Нужна свежая версия APK из релиза apk-latest"), 1500); },
   voiceset() { location.href = "moidela://voice"; setTimeout(() => toast("Нужна свежая версия APK из релиза apk-latest"), 1500); },
   remxpop(a, e) { ui.remXi = +a.dataset.xi; acts.pop(a, e); if (!ui.pop) ui.remXi = null; },
   remxdel(a) { const t = S.tasks[a.dataset.id]; if (!t) return; const q = (t.remind_queue || []).slice(); q.splice(+a.dataset.i, 1); patchTask(t.id, { remind_queue: q }); render(); },

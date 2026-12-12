@@ -190,6 +190,11 @@ public class JournalActivity extends Activity {
         fl.topMargin = dp(14);
         card.addView(et, fl);
 
+        chipLabel = label("Быстро: тап — и запись готова");
+        chipBox = new Flow(this);
+        card.addView(chipLabel); card.addView(chipBox);
+        drawChips();
+
         card.addView(label("Темы (выбери или впиши новую)"));
         LinearLayout tr = new LinearLayout(this);
         for (int i = 0; i < 3; i++) {
@@ -217,10 +222,11 @@ public class JournalActivity extends Activity {
         card.addView(tr);
         final Context c = getApplicationContext();
         new Thread(new Runnable() { public void run() {   // темы из журнала (по частоте)
-            JSONArray arr = null; long lst = 0;
-            try { String r = Net.get(Store.api(c, "jrc", "")); if (r != null) { JSONObject o = new JSONObject(r); arr = o.optJSONArray("cats"); lst = o.optLong("last", 0); } } catch (Exception e) { /* без подсказок — можно вписать */ }
-            final JSONArray fa = arr; final long fl2 = lst;
+            JSONArray arr = null; long lst = 0; JSONArray rec = null;
+            try { String r = Net.get(Store.api(c, "jrc", "")); if (r != null) { JSONObject o = new JSONObject(r); arr = o.optJSONArray("cats"); lst = o.optLong("last", 0); rec = o.optJSONArray("recent"); } } catch (Exception e) { /* без подсказок — можно вписать */ }
+            final JSONArray fa = arr; final long fl2 = lst; final JSONArray fr = rec;
             runOnUiThread(new Runnable() { public void run() {
+                if (fr != null && fr.length() > 0) { Store.p(c).edit().putString("jr_recent", fr.toString()).apply(); drawChips(); }
                 if (fl2 > 0) { pickStart(fl2); showStart(); }
                 if (fa == null) return;
                 for (ArrayAdapter<String> ad : ads) { ad.clear(); for (int i = 0; i < fa.length(); i++) ad.add(fa.optString(i)); ad.notifyDataSetChanged(); }
@@ -286,6 +292,78 @@ public class JournalActivity extends Activity {
         } });
     }
 
+    TextView chipLabel;
+    Flow chipBox;
+
+    /** строки «ширина по тексту, перенос на следующую строку» для плашек */
+    static class Flow extends ViewGroup {
+        int gap;
+        Flow(Context c) { super(c); gap = (int) (8 * c.getResources().getDisplayMetrics().density); }
+        @Override protected void onMeasure(int wms, int hms) {
+            int w = MeasureSpec.getSize(wms), x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED);
+                int cw = v.getMeasuredWidth(), ch = v.getMeasuredHeight();
+                if (x > 0 && x + cw > w) { x = 0; y += rowH + gap; rowH = 0; }
+                x += cw + gap; rowH = Math.max(rowH, ch);
+            }
+            setMeasuredDimension(w, y + rowH);
+        }
+        @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
+            int w = r - l, x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                int cw = v.getMeasuredWidth(), chh = v.getMeasuredHeight();
+                if (x > 0 && x + cw > w) { x = 0; y += rowH + gap; rowH = 0; }
+                v.layout(x, y, x + cw, y + chh);
+                x += cw + gap; rowH = Math.max(rowH, chh);
+            }
+        }
+    }
+
+    /** плашки: недавние дела из кэша (обновляется с сервера и после каждой записи) */
+    void drawChips() {
+        if (chipBox == null) return;
+        chipBox.removeAllViews();
+        int n = 0;
+        try {
+            JSONArray a = new JSONArray(Store.p(this).getString("jr_recent", "[]"));
+            for (int i = 0; i < a.length() && n < 8; i++) {
+                JSONObject o = a.optJSONObject(i); if (o == null) continue;
+                final String t = o.optString("t", ""), ct = o.optString("c", "");
+                if (t.length() == 0) continue;
+                String show = t.length() > 26 ? t.substring(0, 25) + "…" : t;
+                TextView ch = btn(show, cFld, cTx, 15); ch.setSingleLine(); ch.setPadding(dp(14), dp(11), dp(14), dp(11));
+                ch.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { quick(t, ct); } });
+                chipBox.addView(ch); n++;
+            }
+        } catch (Exception e) { /* без плашек */ }
+        chipLabel.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        chipBox.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    /** тап по плашке: подставить дело и темы и сразу записать (время — с конца последней записи до сейчас) */
+    void quick(String t, String ct) {
+        et.setText(t);
+        String[] parts = ct.length() > 0 ? ct.split(",") : new String[0];
+        for (int i = 0; i < tf.length; i++) tf[i].setText(i < parts.length ? parts[i].trim() : "");
+        save();
+    }
+
+    static void pushRecent(Context c, String title, String cat) {
+        try {
+            SharedPreferences sp = Store.p(c);
+            JSONArray old = new JSONArray(sp.getString("jr_recent", "[]")), nw = new JSONArray();
+            nw.put(new JSONObject().put("t", title).put("c", cat));
+            for (int i = 0; i < old.length() && nw.length() < 12; i++) {
+                JSONObject o = old.optJSONObject(i);
+                if (o != null && !o.optString("t", "").equalsIgnoreCase(title)) nw.put(o);
+            }
+            sp.edit().putString("jr_recent", nw.toString()).apply();
+        } catch (Exception e) { /* кэш — не критично */ }
+    }
+
     void paintVal() {
         for (int i = 0; i < 3; i++) {
             boolean on = val.equals(VK[i]);
@@ -334,7 +412,9 @@ public class JournalActivity extends Activity {
             final boolean noval = good && res.contains("\"noval\"");
             runOnUiThread(new Runnable() { public void run() {
                 if (!good) { Toast.makeText(c, "Нет связи — таймер сохранён, повтори позже", Toast.LENGTH_LONG).show(); return; }
-                Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", end).apply();
+                Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", end).putString("jl_title", title).putString("jl_cat", ct).apply();
+                pushRecent(c, title, ct);
+                PingReceiver.cancel(c);
                 Toast.makeText(c, noval ? "В журнале ✓ (оценка не сохранилась: включи колонку val в приложении)" : "В журнале ✓", Toast.LENGTH_SHORT).show();
                 JournalWidget.refreshAll(c);
                 me.finish();

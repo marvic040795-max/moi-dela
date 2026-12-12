@@ -451,7 +451,23 @@ Deno.serve(async (req) => {
     if (r.ok) for (const x of await r.json()) for (const t0 of String(x.cat || "").split(",")) { const t = t0.trim().replace(/^#/, "").slice(0, 40), k = t.toLowerCase(); if (!t) continue; (cnt[k] = cnt[k] || { n: 0, t }).n++; }
     let last = 0;   // конец последней записи журнала (не в будущем) — от него телефон считает начало нового дела
     try { const lr = await fetch(base + "time_log?select=end_at&user_id=eq." + uid + "&end_at=not.is.null&end_at=lte." + encodeURIComponent(new Date(Date.now() + 60e3).toISOString()) + "&order=end_at.desc&limit=1", { headers: hd }); if (lr.ok) { const x = (await lr.json())[0]; if (x && x.end_at) last = Date.parse(x.end_at) || 0; } } catch { /* без него */ }
-    return ok({ cats: Object.values(cnt).sort((p, q) => q.n - p.n).slice(0, 60).map((v) => v.t), last });
+    // недавние личные дела для плашек быстрой записи (без записей с рабочей категорией wcat — их ведёт ПК-виджет)
+    const recent: { t: string; c: string }[] = [];
+    try {
+      const q = (w: string) => fetch(base + "time_log?select=title,cat&user_id=eq." + uid + w + "&order=end_at.desc&limit=120", { headers: hd });
+      let rr = await q("&wcat=is.null");
+      if (!rr.ok) rr = await q("");   // колонки wcat ещё нет
+      if (rr.ok) {
+        const seen = new Set<string>();
+        for (const x of await rr.json()) {
+          const t = String(x.title || "").trim().slice(0, 60), k = t.toLowerCase();
+          if (!t || seen.has(k)) continue;
+          seen.add(k); recent.push({ t, c: String(x.cat || "").trim().slice(0, 60) });
+          if (recent.length >= 8) break;
+        }
+      }
+    } catch { /* без плашек */ }
+    return ok({ cats: Object.values(cnt).sort((p, q) => q.n - p.n).slice(0, 60).map((v) => v.t), last, recent });
   }
   if (a === "jr") {   // запись в журнал с телефона (таймер старт/стоп): title, start (мс), end (мс), cat, val = u|n|x
     let b: any = {}; try { b = await req.json(); } catch { /* пусто */ }

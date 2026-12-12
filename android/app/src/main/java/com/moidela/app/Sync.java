@@ -6,6 +6,7 @@ import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.net.Uri;
 import org.json.JSONArray;
@@ -25,6 +26,7 @@ final class Sync {
 
     static void run(final Context c) {
         try { chain(c); } catch (Throwable e) { /* не критично */ }
+        try { SharedPreferences ps = Store.p(c); if (ps.getBoolean("pg_on", false) && ps.getLong("pg_next", 0) < System.currentTimeMillis() - 60000) PingReceiver.schedule(c); } catch (Throwable e) { /* страховка: будильник вопроса мог потеряться */ }
         try { run0(c); } catch (final Throwable e) {
             Store.p(c).edit().putString("err", String.valueOf(e)).apply();
             new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
