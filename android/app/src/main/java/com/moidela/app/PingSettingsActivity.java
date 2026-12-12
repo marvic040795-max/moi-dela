@@ -25,7 +25,7 @@ import java.util.Locale;
 public class PingSettingsActivity extends Activity {
     private static final int BG = Color.parseColor("#0F0F14"), CARD = Color.parseColor("#1A1A22"), TX = Color.parseColor("#F2F2F7"), DIM = Color.parseColor("#8E8E99"), AC = Color.parseColor("#8FA8FF"), BTN = Color.parseColor("#2A2A36");
     private SharedPreferences sp;
-    private TextView status;
+    private TextView status, diag;
     private final TextView[] iv = new TextView[3];
     private final int[] IV = {15, 30, 60};
     private TextView wdF, wdT, weF, weT;
@@ -86,6 +86,29 @@ public class PingSettingsActivity extends Activity {
         else if (n <= 0) s = "Не удалось найти ближайшее время — проверь часы.";
         else s = "Следующий вопрос: " + new SimpleDateFormat("EEE HH:mm", new Locale("ru")).format(new Date(n));
         status.setText(s);
+        if (diag != null) diag.setText(diagText());
+    }
+
+    private static String hmm(long t) { return t > 0 ? new SimpleDateFormat("EEE HH:mm", new Locale("ru")).format(new Date(t)) : "ещё ни разу"; }
+
+    /** что мешает вопросам: уведомления, точные будильники, батарея, когда срабатывал будильник и что решил в последний раз */
+    private String diagText() {
+        StringBuilder b = new StringBuilder();
+        boolean nOn = true;
+        try { nOn = ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled(); } catch (Throwable e) { /* старый Android */ }
+        b.append(nOn ? "✓ Уведомления разрешены" : "✗ Уведомления ВЫКЛЮЧЕНЫ — включи в настройках телефона для «Мои дела»").append('\n');
+        boolean ex = true;
+        if (Build.VERSION.SDK_INT >= 31) { try { ex = ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).canScheduleExactAlarms(); } catch (Throwable e) { /* неизвестно */ } }
+        b.append(ex ? "✓ Точные будильники разрешены" : "✗ Точные будильники запрещены — разреши «Будильники и напоминания» в настройках приложения").append('\n');
+        boolean ig = false;
+        if (Build.VERSION.SDK_INT >= 23) { try { ig = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()); } catch (Throwable e) { /* неизвестно */ } }
+        b.append(ig ? "✓ Батарея: без ограничений" : "• Батарея: есть ограничения (из-за этого телефон может «усыпить» вопросы)").append('\n');
+        b.append("Будильник срабатывал: ").append(hmm(sp.getLong("pg_tick", 0))).append('\n');
+        String d = sp.getString("pg_dbg", "");
+        b.append("Последнее решение: ").append(d.length() > 0 ? d : "—").append('\n');
+        int q = JQueue.pending(this);
+        b.append("Не отправлено в журнал: ").append(q);
+        return b.toString();
     }
 
     @Override protected void onCreate(Bundle b) {
@@ -112,6 +135,20 @@ public class PingSettingsActivity extends Activity {
             if (on && Build.VERSION.SDK_INT >= 33) { try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 31); } catch (Throwable e) { /* уже есть */ } }
             PingReceiver.schedule(PingSettingsActivity.this); refresh();
         } });
+
+        LinearLayout cd = card(root);
+        cd.addView(text("Диагностика", 16, TX, true));
+        diag = text("", 13, DIM, false); diag.setPadding(0, dp(8), 0, 0); cd.addView(diag);
+        TextView ns = pill("Открыть настройки уведомлений"); LinearLayout.LayoutParams nsp = new LinearLayout.LayoutParams(-1, -2); nsp.topMargin = dp(10); cd.addView(ns, nsp);
+        ns.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            try { startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); } catch (Throwable e) { Toast.makeText(PingSettingsActivity.this, "Настройки телефона → Приложения → Мои дела → Уведомления", Toast.LENGTH_LONG).show(); }
+        } });
+        if (Build.VERSION.SDK_INT >= 31) {
+            TextView es = pill("Разрешить точные будильники"); LinearLayout.LayoutParams esp = new LinearLayout.LayoutParams(-1, -2); esp.topMargin = dp(8); cd.addView(es, esp);
+            es.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable e) { Toast.makeText(PingSettingsActivity.this, "Настройки → Приложения → Мои дела → Будильники и напоминания", Toast.LENGTH_LONG).show(); }
+            } });
+        }
 
         LinearLayout c2 = card(root);
         c2.addView(text("Как часто", 16, TX, true));

@@ -32,7 +32,8 @@ public class PingReceiver extends BroadcastReceiver {
         final Context c = c0.getApplicationContext();
         String a = i == null ? null : i.getAction();
         if ("tick".equals(a)) {
-            try { fire(c, false); } catch (Throwable e) { /* не роняем расписание */ }
+            Store.p(c).edit().putLong("pg_tick", System.currentTimeMillis()).apply();
+            try { fire(c, false); } catch (Throwable e) { dbg(c, "ошибка: " + e); }
             schedule(c);
         } else if ("skip".equals(a)) {
             cancel(c);
@@ -42,6 +43,21 @@ public class PingReceiver extends BroadcastReceiver {
         } else {
             schedule(c);   // загрузка телефона, обновление приложения, смена настроек
         }
+    }
+
+    /** последняя причина «показал / не показал» — видна в настройках, чтобы понимать, что происходит */
+    static void dbg(Context c, String m) { Store.p(c).edit().putString("pg_dbg", hm(System.currentTimeMillis()) + " " + m).apply(); }
+
+    /** страховка: если точный будильник не сработал (экономия батареи), а время вопроса уже прошло — показать вопрос при ближайшей синхронизации */
+    static void catchUp(Context c) {
+        SharedPreferences sp = Store.p(c);
+        if (!sp.getBoolean("pg_on", false)) return;
+        long now = System.currentTimeMillis(), nx = sp.getLong("pg_next", 0);
+        if (nx > 0 && now - nx > 60000 && now - nx < 25 * 60000L && sp.getLong("pg_tick", 0) < nx) {
+            sp.edit().putLong("pg_tick", now).apply();
+            try { fire(c, false); dbg(c, "вопрос показан с опозданием (будильник не сработал вовремя)"); } catch (Throwable e) { dbg(c, "ошибка: " + e); }
+        }
+        if (nx <= 0 || now - nx > 60000) schedule(c);
     }
 
     static void cancel(Context c) {
@@ -108,15 +124,17 @@ public class PingReceiver extends BroadcastReceiver {
     /** показать вопрос; force — для кнопки «Проверить» в настройках (без проверок «только что записал» и «таймер идёт») */
     static void fire(Context c, boolean force) {
         SharedPreferences sp = Store.p(c);
-        if (!Store.linked(c)) return;
+        if (!Store.linked(c)) { dbg(c, "пропуск: телефон не подключён"); return; }
         long now = System.currentTimeMillis();
         if (!force) {
-            if (!sp.getBoolean("pg_on", false)) return;
-            if (sp.getLong("jt_start", 0) > 0) return;                        // идёт ручной таймер — он сам запишет
+            if (!sp.getBoolean("pg_on", false)) { dbg(c, "пропуск: выключено"); return; }
+            long ts = sp.getLong("jt_start", 0);
+            if (ts > 0 && now - ts < 3 * 3600e3) { dbg(c, "пропуск: идёт ручной таймер с " + hm(ts)); return; }   // забытый старый таймер (>3 ч) не блокирует вопросы
             long last = sp.getLong("jt_last", 0);
-            if (last > 0 && now - last < 6 * 60000L) return;                  // только что записал — не дёргаем
+            if (last > 0 && now - last < 6 * 60000L) { dbg(c, "пропуск: запись была только что (" + hm(last) + ")"); return; }
         }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        try { if (!nm.areNotificationsEnabled()) { dbg(c, "уведомления для приложения ВЫКЛЮЧЕНЫ в настройках телефона"); return; } } catch (Throwable e) { /* старый Android */ }
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "Что делал? (вопрос по расписанию)", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("Каждые 15–60 минут в выбранные часы: запиши, чем занимался");
@@ -132,6 +150,8 @@ public class PingReceiver extends BroadcastReceiver {
         PendingIntent skip = PendingIntent.getBroadcast(c, RC_SKIP, new Intent(c, PingReceiver.class).setAction("skip"), fl);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         String body = lt.length() > 0 ? "Прошлое дело: " + lt : "Нажми и запиши, что делал";
+        int q = JQueue.pending(c);
+        if (q > 0) body += "\nНе отправлено в журнал: " + q + " (уйдёт при связи)";
         b.setSmallIcon(R.drawable.ic_tile_jr).setContentTitle("Что делал с " + hm(st) + "?").setContentText(body)
          .setStyle(new Notification.BigTextStyle().bigText(body))
          .setContentIntent(open).setAutoCancel(false).setOnlyAlertOnce(false).setWhen(now).setShowWhen(true)
@@ -140,29 +160,24 @@ public class PingReceiver extends BroadcastReceiver {
         if (lt.length() > 0) b.addAction(R.drawable.ic_tile_jr, "То же", same);
         b.addAction(R.drawable.ic_tile_jr, "Другое…", open);
         b.addAction(R.drawable.ic_tile_jr, "Пропустить", skip);
-        try { nm.notify(NID, b.build()); } catch (Exception e) { /* нет разрешения на уведомления */ }
+        try { nm.notify(NID, b.build()); dbg(c, "вопрос показан"); } catch (Exception e) { dbg(c, "не удалось показать: " + e); }
     }
 
     private static void toast(final Context c, final String s) {
         new Handler(Looper.getMainLooper()).post(new Runnable() { public void run() { Toast.makeText(c, s, Toast.LENGTH_SHORT).show(); } });
     }
 
-    /** «То же»: записать прошлое дело на отрезок с конца последней записи до сейчас */
+    /** «То же»: записать прошлое дело на отрезок с конца последней записи до сейчас (через очередь — работает и без сети) */
     static void same(Context c) {
         SharedPreferences sp = Store.p(c);
         String t = sp.getString("jl_title", ""), ct = sp.getString("jl_cat", "");
         long end = System.currentTimeMillis(), st = since(sp, end);
         if (t.length() == 0 || end - st < 30000) { cancel(c); return; }
-        String res = null;
-        try {
-            JSONObject j = new JSONObject().put("title", t).put("start", st).put("end", end);
-            if (ct.length() > 0) j.put("cat", ct);
-            res = Net.post(Store.api(c, "jr", ""), j.toString());
-        } catch (Exception e) { /* ниже */ }
-        if (res == null) { toast(c, "Нет связи — не записал. Нажми «Другое…»"); return; }
+        JQueue.add(c, t, st, end, ct, "");
         sp.edit().putLong("jt_last", end).apply();
         cancel(c);
+        boolean sent = JQueue.flush(c);
         try { JournalWidget.refreshAll(c); } catch (Throwable e) { /* виджета может не быть */ }
-        toast(c, "В журнале ✓ " + hm(st) + "–" + hm(end));
+        toast(c, sent ? "В журнале ✓ " + hm(st) + "–" + hm(end) : "Записал " + hm(st) + "–" + hm(end) + ". Нет связи: отправится позже (в очереди " + JQueue.pending(c) + ")");
     }
 }

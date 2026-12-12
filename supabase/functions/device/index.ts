@@ -467,18 +467,33 @@ Deno.serve(async (req) => {
         }
       }
     } catch { /* без плашек */ }
-    return ok({ cats: Object.values(cnt).sort((p, q) => q.n - p.n).slice(0, 60).map((v) => v.t), last, recent });
+    // активные цели (раздел «Цели»: user_settings goals:list) — метка цели хранится в теме записи
+    const goals: { t: string; tg: string }[] = [];
+    try {
+      const gr = await fetch(base + "user_settings?select=data&user_id=eq." + uid + "&key=eq.goals:list", { headers: hd });
+      if (gr.ok) {
+        const items = (((await gr.json())[0] || {}).data || {}).items;
+        if (Array.isArray(items)) for (const g of items) {
+          if (!g || g.done || !g.t) continue;
+          const t = String(g.t).trim().slice(0, 80), tg = String(g.tg || ("🎯 " + t.replace(/[,]/g, " ").slice(0, 40))).trim();
+          goals.push({ t, tg }); if (goals.length >= 8) break;
+        }
+      }
+    } catch { /* без целей */ }
+    return ok({ cats: Object.values(cnt).sort((p, q) => q.n - p.n).slice(0, 60).map((v) => v.t), last, recent, goals });
   }
   if (a === "jr") {   // запись в журнал с телефона (таймер старт/стоп): title, start (мс), end (мс), cat, val = u|n|x
     let b: any = {}; try { b = await req.json(); } catch { /* пусто */ }
     const title = String(b.title || "").trim().slice(0, 500); if (!title) return ok({ error: "empty" }, 400);
     const st = Number(b.start), en = Number(b.end);
     if (!(st > 0) || !(en > st) || en - st > 24 * 3600e3) return ok({ error: "time" }, 400);
-    const row: any = { id: crypto.randomUUID(), user_id: uid, title, note: "", kind: "t", start_at: new Date(st).toISOString(), end_at: new Date(en).toISOString() };
-    const cat = String(b.cat || "").trim().slice(0, 60); if (cat) row.cat = cat;
+    const cid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(b.id || "")) ? String(b.id).toLowerCase() : crypto.randomUUID();   // id с телефона: повторная отправка очереди не создаёт дубль
+    const row: any = { id: cid, user_id: uid, title, note: "", kind: "t", start_at: new Date(st).toISOString(), end_at: new Date(en).toISOString() };
+    const cat = String(b.cat || "").trim().slice(0, 140); if (cat) row.cat = cat;
     if (["u", "n", "x"].includes(b.val)) row.val = b.val;
-    let r = await fetch(base + "time_log", { method: "POST", headers: { ...hd, Prefer: "return=minimal" }, body: JSON.stringify(row) });
-    if (!r.ok) { delete row.val; r = await fetch(base + "time_log", { method: "POST", headers: { ...hd, Prefer: "return=minimal" }, body: JSON.stringify(row) }); }   // колонки val ещё нет
+    const dupH = { ...hd, Prefer: "resolution=ignore-duplicates,return=minimal" };
+    let r = await fetch(base + "time_log", { method: "POST", headers: dupH, body: JSON.stringify(row) });
+    if (!r.ok) { delete row.val; r = await fetch(base + "time_log", { method: "POST", headers: dupH, body: JSON.stringify(row) }); }   // колонки val ещё нет
     return r.ok ? ok({ ok: true, id: row.id, noval: b.val && !row.val ? true : undefined }) : ok({ error: "db " + (await r.text()).slice(0, 200) }, 500);
   }
   return ok({ error: "bad" }, 400);

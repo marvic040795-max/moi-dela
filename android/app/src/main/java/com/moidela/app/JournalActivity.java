@@ -190,6 +190,11 @@ public class JournalActivity extends Activity {
         fl.topMargin = dp(14);
         card.addView(et, fl);
 
+        goalLabel = label("Цель (если дело для неё)");
+        goalBox = new Flow(this);
+        card.addView(goalLabel); card.addView(goalBox);
+        drawGoals();
+
         chipLabel = label("Быстро: тап — и запись готова");
         chipBox = new Flow(this);
         card.addView(chipLabel); card.addView(chipBox);
@@ -222,11 +227,13 @@ public class JournalActivity extends Activity {
         card.addView(tr);
         final Context c = getApplicationContext();
         new Thread(new Runnable() { public void run() {   // темы из журнала (по частоте)
-            JSONArray arr = null; long lst = 0; JSONArray rec = null;
-            try { String r = Net.get(Store.api(c, "jrc", "")); if (r != null) { JSONObject o = new JSONObject(r); arr = o.optJSONArray("cats"); lst = o.optLong("last", 0); rec = o.optJSONArray("recent"); } } catch (Exception e) { /* без подсказок — можно вписать */ }
-            final JSONArray fa = arr; final long fl2 = lst; final JSONArray fr = rec;
+            JSONArray arr = null; long lst = 0; JSONArray rec = null, gls = null;
+            try { JQueue.flush(c); } catch (Throwable e) { /* накопленное без сети — отправить сначала */ }
+            try { String r = Net.get(Store.api(c, "jrc", "")); if (r != null) { JSONObject o = new JSONObject(r); arr = o.optJSONArray("cats"); lst = o.optLong("last", 0); rec = o.optJSONArray("recent"); gls = o.optJSONArray("goals"); } } catch (Exception e) { /* без подсказок — можно вписать */ }
+            final JSONArray fa = arr, fr = rec, fg = gls; final long fl2 = Math.max(lst, Store.p(c).getLong("jt_last", 0));
             runOnUiThread(new Runnable() { public void run() {
                 if (fr != null && fr.length() > 0) { Store.p(c).edit().putString("jr_recent", fr.toString()).apply(); drawChips(); }
+                if (fg != null) { Store.p(c).edit().putString("jr_goals", fg.toString()).apply(); drawGoals(); }
                 if (fl2 > 0) { pickStart(fl2); showStart(); }
                 if (fa == null) return;
                 for (ArrayAdapter<String> ad : ads) { ad.clear(); for (int i = 0; i < fa.length(); i++) ad.add(fa.optString(i)); ad.notifyDataSetChanged(); }
@@ -322,6 +329,35 @@ public class JournalActivity extends Activity {
         }
     }
 
+    TextView goalLabel;
+    Flow goalBox;
+    String goalTag = "", goalTitle = "";
+
+    /** плашки целей (из раздела «Цели», кэш обновляется с сервера): тап — выбрать/снять, метка цели уйдёт темой записи */
+    void drawGoals() {
+        if (goalBox == null) return;
+        goalBox.removeAllViews();
+        int n = 0;
+        try {
+            JSONArray a = new JSONArray(Store.p(this).getString("jr_goals", "[]"));
+            for (int i = 0; i < a.length() && n < 8; i++) {
+                JSONObject o = a.optJSONObject(i); if (o == null) continue;
+                final String t = o.optString("t", ""), tg = o.optString("tg", "");
+                if (t.length() == 0 || tg.length() == 0) continue;
+                boolean on = tg.equals(goalTag);
+                String show = "🎯 " + (t.length() > 24 ? t.substring(0, 23) + "…" : t);
+                TextView ch = btn(show, on ? ACC : cFld, on ? Color.WHITE : cTx, 15); ch.setSingleLine(); ch.setPadding(dp(14), dp(11), dp(14), dp(11));
+                ch.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                    if (tg.equals(goalTag)) { goalTag = ""; goalTitle = ""; } else { goalTag = tg; goalTitle = t; }
+                    drawGoals();
+                } });
+                goalBox.addView(ch); n++;
+            }
+        } catch (Exception e) { /* без плашек целей */ }
+        goalLabel.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        goalBox.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+    }
+
     /** плашки: недавние дела из кэша (обновляется с сервера и после каждой записи) */
     void drawChips() {
         if (chipBox == null) return;
@@ -389,36 +425,34 @@ public class JournalActivity extends Activity {
     }
 
     void save() {
-        final String title = et.getText().toString().trim();
+        String t0 = et.getText().toString().trim();
+        if (t0.length() == 0 && goalTitle.length() > 0) t0 = goalTitle;   // выбрана цель, а текста нет — запишем «по цели»
+        final String title = t0;
         if (title.length() == 0) { Toast.makeText(this, "Напиши, что делал", Toast.LENGTH_SHORT).show(); return; }
         int m = 0;
         try { m = Integer.parseInt(emin.getText().toString().trim()); } catch (Exception e) { /* ниже */ }
         if (m < 1 || m > 1440) { Toast.makeText(this, "Минут: от 1 до 1440", Toast.LENGTH_SHORT).show(); return; }
         final long st = start, end = minEdited ? start + m * 60000L : (endT > 0 ? endT : System.currentTimeMillis());
         StringBuilder sbc = new StringBuilder();
+        if (goalTag.length() > 0) sbc.append(goalTag);
         for (AutoCompleteTextView a : tf) { String t = a.getText().toString().trim().replace(",", " "); if (t.length() > 0 && sbc.indexOf(t) < 0) sbc.append(sbc.length() > 0 ? ", " : "").append(t); }
         final String ct = sbc.toString(), v = val;
         final Context c = getApplicationContext();
         final Activity me = this;
+        // сначала в очередь на телефоне: запись считается сделанной сразу, от её конца пойдёт следующий отрезок; отправка — следом (нет связи — уйдёт позже)
+        JQueue.add(c, title, st, end, ct, v);
+        Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", end).putString("jl_title", title).putString("jl_cat", ct).apply();
+        pushRecent(c, title, ct);
+        PingReceiver.cancel(c);
+        JournalWidget.refreshAll(c);
+        final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         new Thread(new Runnable() { public void run() {
-            String res = null;
-            try {
-                JSONObject j = new JSONObject().put("title", title).put("start", st).put("end", end);
-                if (ct.length() > 0) j.put("cat", ct);
-                if (v.length() > 0) j.put("val", v);
-                res = Net.post(Store.api(c, "jr", ""), j.toString());
-            } catch (Exception e) { /* ниже */ }
-            final boolean good = res != null;
-            final boolean noval = good && res.contains("\"noval\"");
-            runOnUiThread(new Runnable() { public void run() {
-                if (!good) { Toast.makeText(c, "Нет связи — таймер сохранён, повтори позже", Toast.LENGTH_LONG).show(); return; }
-                Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", end).putString("jl_title", title).putString("jl_cat", ct).apply();
-                pushRecent(c, title, ct);
-                PingReceiver.cancel(c);
-                Toast.makeText(c, noval ? "В журнале ✓ (оценка не сохранилась: включи колонку val в приложении)" : "В журнале ✓", Toast.LENGTH_SHORT).show();
-                JournalWidget.refreshAll(c);
-                me.finish();
+            final boolean sent = JQueue.flush(c);
+            final int left = JQueue.pending(c);
+            ui.post(new Runnable() { public void run() {
+                Toast.makeText(c, sent ? "В журнале ✓" : "Записал. Нет связи: отправится позже (в очереди " + left + ")", sent ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
             } });
         } }).start();
+        me.finish();
     }
 }

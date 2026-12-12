@@ -1,6 +1,7 @@
 /* «Цели» — личные цели лозунгами трёх видов: «Шаги» (набор действий), «Число» (к дате: вес и т.п., замеры), «Привычка» (часов в неделю).
    Грузится лениво (loadGoals в index.html). Хранение: одна строка user_settings, ключ goals:list (миграция не нужна) + кэш в localStorage.
-   Учёт времени по целям (привязка записей журнала) подключается вместе с личным планом — здесь пока только цель в часах в неделю. */
+   Учёт времени: запись журнала относится к цели, если в её темах (time_log.cat) есть метка цели «🎯 Лозунг» (g.tg, задаётся при создании и не меняется при переименовании).
+   На телефоне метка ставится плашкой цели в карточке журнала, на сайте — обычной темой записи. */
 window.GOALS_INIT = function (X) {
   const { S, ic, esc, $, render, toast, mtopHTML, uid, todayISO, addDays, parseISO, pad2, acts } = X;
   const sbg = () => X.sb(), viewg = () => X.view();
@@ -17,11 +18,26 @@ window.GOALS_INIT = function (X) {
   const pn = s => { const v = parseFloat(String(s == null ? "" : s).replace(",", ".").replace(/\s/g, "")); return isFinite(v) ? v : null; };
   const nowMs = () => Date.now();
   const find = id => G.items.find(x => x.id === id);
+  const mkTag = t => ("🎯 " + String(t || "").replace(/,/g, " ").replace(/\s+/g, " ").trim().slice(0, 40)).trim();   // та же формула, что в функции device (jrc)
+  const tagOf = g => g.tg || (g.tg = mkTag(g.t));
+  const dstr = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  /* время по цели из журнала: минуты всего, за эту неделю и последние записи */
+  function spent(g) {
+    const tg = tagOf(g).toLowerCase(), mon = addDays(todayISO(), -((parseISO(todayISO()).getDay() + 6) % 7)); let all = 0, wk = 0; const rows = [];
+    for (const id in S.time_log) {
+      const l = S.time_log[id]; if (!l || !l.cat || !l.start_at || !l.end_at) continue;
+      if (!String(l.cat).split(",").some(x => x.trim().toLowerCase() === tg)) continue;
+      const a = new Date(l.start_at), b = new Date(l.end_at), m = Math.round((b - a) / 60000); if (!(m > 0)) continue;
+      all += m; if (dstr(a) >= mon) wk += m; rows.push({ a, m, t: l.title || "" });
+    }
+    rows.sort((x, y) => y.a - x.a); return { all, wk, rows };
+  }
+  const hm = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + " ч" + (r ? " " + r + " мин" : "") : r + " мин"; };
 
   /* ---------- хранение ---------- */
   function boot() {
     if (!S.user || G.uid === S.user.id) return;
-    G.uid = S.user.id; const c = jg(KEY, null); if (c && c.u === G.uid) { G.items = c.items || []; G.at = c.at || 0; } else { G.items = []; G.at = 0; } G.loaded = false;
+    G.uid = S.user.id; const c = jg(KEY, null); if (c && c.u === G.uid) { G.items = c.items || []; G.at = c.at || 0; } else { G.items = []; G.at = 0; } G.items.forEach(tagOf); G.loaded = false;
   }
   const saveLocal = () => { if (G.uid) js(KEY, { u: G.uid, items: G.items, at: G.at }); };
   async function push() {
@@ -36,7 +52,7 @@ window.GOALS_INIT = function (X) {
     try {
       const r = await c.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", DK).maybeSingle(); if (r.error) throw r.error;
       const d = r.data && r.data.data;
-      if (d && Array.isArray(d.items) && (d.at || 0) > G.at && !jg(KEY + "_p", 0)) { G.items = d.items; G.at = d.at || 0; saveLocal(); }
+      if (d && Array.isArray(d.items) && (d.at || 0) > G.at && !jg(KEY + "_p", 0)) { G.items = d.items; G.items.forEach(tagOf); G.at = d.at || 0; saveLocal(); }
       else if (G.items.length && (!d || (d.at || 0) < G.at)) push();
       G.fail = false;
     } catch (e) { G.fail = true; }
@@ -49,15 +65,16 @@ window.GOALS_INIT = function (X) {
     if (g.k === "steps") { const s = g.st || [], d = s.filter(x => x.done).length; return s.length ? { p: d / s.length, t: d + " из " + s.length + " шагов" } : { p: null, t: "добавь шаги" }; }
     if (g.k === "num") { const n = g.n || {}, c = cur(g); if (n.s == null || n.g == null) return { p: null, t: "укажи «было» и «надо»" }; if (c == null) return { p: 0, t: "нужен первый замер" };
       const span = n.g - n.s; const p = span === 0 ? (c === n.g ? 1 : 0) : Math.max(0, Math.min(1, (c - n.s) / span)); const left = n.g - c; return { p, t: nf(c) + (n.u ? " " + n.u : "") + (Math.abs(left) < 1e-9 ? " — цель достигнута" : " · осталось " + nf(Math.abs(left))) }; }
-    return { p: null, t: g.h ? nf(g.h) + " ч в неделю" : "укажи часов в неделю" };
+    if (!g.h) return { p: null, t: "укажи часов в неделю" };
+    const w = spent(g).wk / 60; return { p: Math.min(1, w / g.h), t: "на этой неделе " + nf(w) + " из " + nf(g.h) + " ч" };
   }
   function daysLeft(g) { if (!g.due) return null; return Math.round((parseISO(g.due) - parseISO(todayISO())) / 864e5); }
   function pace(g, pr) {   // «в графике / отстаю» — доля пройденного срока против доли сделанного
-    if (g.done || !g.due || pr.p == null) return null; const a = parseISO((g.c || todayISO()).slice(0, 10)), b = parseISO(g.due), t = parseISO(todayISO()); const tot = b - a; if (tot <= 0) return null;
+    if (g.done || !g.due || pr.p == null || g.k === "habit") return null; const a = parseISO((g.c || todayISO()).slice(0, 10)), b = parseISO(g.due), t = parseISO(todayISO()); const tot = b - a; if (tot <= 0) return null;
     const el = Math.max(0, Math.min(1, (t - a) / tot)); if (el < 0.08) return null; return pr.p + 0.2 < el ? "late" : "ok";
   }
   const dueTxt = g => { const d = daysLeft(g); if (d == null) return "без срока"; const dt = parseISO(g.due), s = dt.getDate() + " " + ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"][dt.getMonth()] + (dt.getFullYear() !== new Date().getFullYear() ? " " + dt.getFullYear() : ""); return d < 0 ? "срок " + s + " · просрочено на " + (-d) + " дн" : d === 0 ? "срок сегодня" : "до " + s + " · " + d + " дн"; };
-  const mk = (t, k) => ({ id: uid(), t, k: k || "steps", due: "", why: "", c: todayISO(), done: 0, st: [], n: { u: "", s: null, g: null, m: [] }, h: 0 });
+  const mk = (t, k) => ({ id: uid(), t, tg: mkTag(t), k: k || "steps", due: "", why: "", c: todayISO(), done: 0, st: [], n: { u: "", s: null, g: null, m: [] }, h: 0 });
 
   /* ---------- отрисовка ---------- */
   const bar = (p, late) => '<div class="gl-bar" title="доля пути до цели"><i style="width:' + Math.round((p || 0) * 100) + '%;' + (late ? "background:#f59e0b" : "") + '"></i></div>';
@@ -73,7 +90,13 @@ window.GOALS_INIT = function (X) {
         + '<div class="gl-row"><input class="gl-in" id="gl-mv-' + id + '" inputmode="decimal" placeholder="Замер сегодня, например 92,5" autocomplete="off"><button class="gl-b" data-a="glma" data-id="' + id + '">Записать замер</button></div>'
         + (m.length ? '<div class="gl-ms">' + m.slice(0, 8).map(x => '<span title="' + esc(x.d) + '"><b>' + esc(nf(x.v)) + "</b> " + esc(x.d.slice(8, 10) + "." + x.d.slice(5, 7)) + '<button class="gl-x" data-a="glmd" data-id="' + id + '" data-d="' + x.d + '" aria-label="Убрать замер">' + ic("x", 12) + "</button></span>").join("") + "</div>" : "") + "</div>";
     }
-    return '<div class="gl-sec"><div class="gl-g3"><label>Часов в неделю<input class="gl-in" data-g="hh" data-id="' + id + '" value="' + (g.h ? esc(nf(g.h)) : "") + '" inputmode="decimal" placeholder="3"></label></div><div class="gl-hint">Учёт реально потраченных часов по целям подключу вместе с личным планом недели. Пока здесь только целевой объём.</div></div>';
+    return '<div class="gl-sec"><div class="gl-g3"><label>Часов в неделю<input class="gl-in" data-g="hh" data-id="' + id + '" value="' + (g.h ? esc(nf(g.h)) : "") + '" inputmode="decimal" placeholder="3"></label></div><div class="gl-hint">Часы считаются из журнала по метке цели — см. блок «Время по цели» ниже.</div></div>';
+  }
+  function timeHTML(g) {
+    const sp = spent(g), id = g.id;
+    const rows = sp.rows.slice(0, 6).map(r => '<div class="gl-tr"><span>' + esc(pad2(r.a.getDate()) + "." + pad2(r.a.getMonth() + 1) + " " + pad2(r.a.getHours()) + ":" + pad2(r.a.getMinutes())) + "</span><span>" + esc(r.t) + "</span><b>" + esc(hm(r.m)) + "</b></div>").join("");
+    return '<div class="gl-sec"><div class="gl-tt"><b>Время по цели</b><span title="Сумма записей журнала с меткой этой цели">эта неделя: <b>' + esc(hm(sp.wk)) + '</b>' + (g.k === "habit" && g.h ? " из " + esc(nf(g.h)) + " ч" : "") + " · всего: <b>" + esc(hm(sp.all)) + "</b></span></div>"
+      + (rows ? '<div class="gl-tl">' + rows + "</div>" : '<div class="gl-hint">Записей пока нет. На телефоне выбери цель плашкой в карточке «Что делал?», на сайте добавь в записи журнала тему <b>' + esc(tagOf(g)) + "</b>.</div>") + "</div>";
   }
   function cardHTML(g) {
     const pr = prog(g), pc = pace(g, pr), open = !!G.open[g.id], id = g.id;
@@ -84,7 +107,7 @@ window.GOALS_INIT = function (X) {
       + '<div class="gl-row2"><div class="gl-seg" title="Вид цели">' + Object.keys(KINDS).map(k => '<button class="' + (g.k === k ? "on" : "") + '" data-a="glk" data-id="' + id + '" data-k="' + k + '" title="' + esc(KINDS[k].d) + '">' + KINDS[k].n + "</button>").join("") + "</div>"
       + '<label class="gl-lb gl-dt">Срок<input class="gl-in" type="date" data-g="due" data-id="' + id + '" value="' + esc(g.due || "") + '"></label>'
       + '<div class="gl-chs">' + [["3 мес", 91], ["Полгода", 183], ["Год", 365]].map(q => '<button class="gl-chip" data-a="gldq" data-id="' + id + '" data-n="' + q[1] + '">' + q[0] + "</button>").join("") + "</div></div>"
-      + bodyHTML(g) + '<label class="gl-lb">Зачем это мне (для себя, необязательно)<input class="gl-in" data-g="why" data-id="' + id + '" value="' + esc(g.why || "") + '" placeholder="одной строкой"></label>'
+      + bodyHTML(g) + timeHTML(g) + '<label class="gl-lb">Зачем это мне (для себя, необязательно)<input class="gl-in" data-g="why" data-id="' + id + '" value="' + esc(g.why || "") + '" placeholder="одной строкой"></label>'
       + '<div class="gl-bt">' + (g.done ? '<button class="gl-b" data-a="gldn" data-id="' + id + '">Вернуть в работу</button>' : '<button class="gl-b ok" data-a="gldn" data-id="' + id + '">Цель достигнута</button>') + '<span style="flex:1"></span><button class="gl-b dg" data-a="gldel" data-id="' + id + '">Удалить</button></div></div></div></div>';
   }
   function listHTML() {
@@ -173,6 +196,7 @@ window.GOALS_INIT = function (X) {
       + ".gl-x{border:0;background:transparent;color:var(--sub);cursor:pointer;padding:3px;border-radius:7px;display:inline-flex;opacity:.55}.gl-x:hover{opacity:1;background:var(--hov)}"
       + ".gl-ms{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.gl-ms span{display:inline-flex;align-items:center;gap:5px;background:var(--hov);border-radius:999px;padding:3px 4px 3px 11px;font-size:12.5px;color:var(--sub)}.gl-ms b{color:var(--tx)}"
       + ".gl-bt{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.gl-more{border:0;background:transparent;color:var(--sub);font:inherit;font-size:13px;cursor:pointer;padding:8px 4px}.gl-e{padding:44px 10px;text-align:center;color:var(--sub)}"
+      + ".gl-tt{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:baseline;font-size:13px;color:var(--sub)}.gl-tt>b{color:var(--tx);font-size:14px}.gl-tt span b{color:var(--tx)}.gl-tl{margin-top:8px}.gl-tr{display:flex;gap:10px;font-size:13px;padding:4px 0;border-bottom:1px dashed var(--ln)}.gl-tr span:first-child{color:var(--sub);white-space:nowrap}.gl-tr span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
       + "@media(max-width:700px){.gl-sheet{padding:2px 12px 20px;border-radius:16px}.gl-title h1{font-size:25px}.gl-g3{grid-template-columns:1fr 1fr}.gl-due{margin-left:0}}"
       + "@media(prefers-reduced-motion:reduce){.gl-dw,.gl-bar i,.gl-ch,.gl-b{transition:none}}";
     document.head.appendChild(s);
