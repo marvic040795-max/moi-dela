@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "12.12 15:07";
+const BUILD = "12.12 15:28";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4263,6 +4263,7 @@ function viewInfo() {
   if (view === "notes") return { svg: "bulb", name: "Заметки", sub: "Мысли, идеи, наблюдения — только для тебя" };
   if (view === "know") return { svg: "book", name: "Знания", sub: "Нейросети и Claude: выжимки и подробности" };
   if (view === "asr") return { svg: "mic", name: "Расшифровка", sub: "Запись совещания → текст. Всё считается на этом компьютере" };
+  if (view === "pers") return { svg: "cal", name: "Личный план", sub: "Окна, дела на день и запас" };
   if (view === "goals") return { svg: "target", name: "Цели", sub: "Что хочу к дате: шаги, числа, привычки" };
   if (view === "health") return { svg: "heart", name: "Здоровье", sub: "Дневник самочувствия — только для тебя" };
   if (view === "journal") return { svg: "note", name: "Журнал", sub: "Что делал: со временем или за период" };
@@ -4275,7 +4276,7 @@ function viewInfo() {
 }
 function mtopHTML(vi, cnt, extra) {
   if (!isMobile()) return "";
-  if (mIds().length && view !== "journal" && view !== "food" && view !== "notes" && view !== "know" && view !== "health" && view !== "goals") return '<div class="mtop msb"><button class="ibtn" data-a="mclear" title="Снять выделение">' + ic("x", 22) + '</button><span class="mcnt">' + mIds().length + '</span><span style="flex:1"></span><button class="ibtn" data-a="mmore" title="Действия">' + ic("dotsv", 22) + "</button></div>";
+  if (mIds().length && view !== "journal" && view !== "food" && view !== "notes" && view !== "know" && view !== "health" && view !== "goals" && view !== "pers") return '<div class="mtop msb"><button class="ibtn" data-a="mclear" title="Снять выделение">' + ic("x", 22) + '</button><span class="mcnt">' + mIds().length + '</span><span style="flex:1"></span><button class="ibtn" data-a="mmore" title="Действия">' + ic("dotsv", 22) + "</button></div>";
   if (ui.msearch || ui.q) return '<div class="mtop"><div class="searchbox mob">' + ic("search", 16) + '<input id="q" placeholder="Поиск · в кавычках: &quot;бо&quot; — слово целиком" autocomplete="off" value="' + esc(ui.q) + '"></div><button class="ibtn" data-a="msclose">' + ic("x", 20) + "</button></div>";
   return '<div class="mtop"><button class="ibtn" data-a="menu">' + ic("arrowl", 22) + '</button>' + (cnt != null && vi ? '<span class="mttl">' + (vi.emoji ? '<span class="mte">' + esc(vi.emoji) + "</span>" : ic(vi.svg, 20)) + '<span class="mtn">' + esc(vi.name) + "</span></span>" : '<span style="flex:1"></span>') + (extra || "") + '<button class="ibtn" data-a="msearch">' + ic("search", 20) + '</button><button class="ibtn" data-a="pop" data-p="bell">' + ic("bell", 20) + '<span class="badge" id="bellbadge" style="' + (ui.alerts.length ? "display:flex" : "") + '">' + ui.alerts.length + '</span></button>' + (view === "journal" || view === "food" || view === "notes" ? "" : '<button class="ibtn" data-a="pop" data-p="mmenu" data-id="' + (vi.list ? vi.list.id : "") + '">' + ic("dotsv", 22) + "</button>") + "</div>";
 }
@@ -4463,7 +4464,7 @@ function weekMainHTML(vi) {
 }
 // порядок пунктов левого меню: PR.mord = { top:[...], dia:[...], wrk:[...] } (задаётся в режиме «Порядок меню»)
 const MNU_TOP = [["myday", "Мой день"], ["day", "День по часам"], ["files", "Файлы"], ["dia", "Дневники"], ["wrk", "Работа"], ["lists", "Списки"], ["arch", "Архив"]];
-const MNU_DIA = [["journal", "note", "Журнал", "#8764b8"], ["food", "food", "Питание", "#e3680c"], ["health", "heart", "Здоровье", "#e5484d"], ["goals", "target", "Цели", "#0f9d58"], ["notes", "bulb", "Заметки", "#2b88d8"], ["know", "book", "Знания", "#7c5cff"], ["trk", "pin", "Трекер", "#107c10"]];
+const MNU_DIA = [["journal", "note", "Журнал", "#8764b8"], ["food", "food", "Питание", "#e3680c"], ["health", "heart", "Здоровье", "#e5484d"], ["goals", "target", "Цели", "#0f9d58"], ["pers", "cal", "Личный план", "#2b88d8"], ["notes", "bulb", "Заметки", "#2b88d8"], ["know", "book", "Знания", "#7c5cff"], ["trk", "pin", "Трекер", "#107c10"]];
 const MNU_WRK = [["team", "users", "Команда", "#8764b8"], ["wkplan", "cal", "План недели", "#0f6cbd"], ["asr", "mic", "Расшифровка", "#c2410c"]];
 function mnuOrder(k, items) {
   const ids = items.map(x => Array.isArray(x) ? x[0] : x), o = (PR.mord || {})[k] || [];
@@ -5457,7 +5458,7 @@ function appHTML() {
     for (let i = items.length - 1; i >= 0; i--) if (hid(items[i])) items.splice(i, 1);
     for (let i = done.length - 1; i >= 0; i--) if (hid(done[i])) done.splice(i, 1); }
   done.sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")));
-  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "day" ? dayMainHTML(viewInfo()) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + dsheetHTML() + ritualHTML() + triageHTML() + mvHTML() + trkHTML() + tmeHTML();
+  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "day" ? dayMainHTML(viewInfo()) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "pers" ? (PLM ? PLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Личный план»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + dsheetHTML() + ritualHTML() + triageHTML() + mvHTML() + trkHTML() + tmeHTML();
 }
 function renderSoon() { if (down) { want = true; return; } render(); }
 function morphKeep(o, n, keep, nk) {
@@ -5579,10 +5580,11 @@ function menuSlideOpen() {
 function render() {
   want = false;
   if (ui.mv && !ui.mv.busy) { try { mvRead(); } catch (e) {} }   // правки в окне переноса не теряются при фоновых перерисовках
-  if (isLite()) { if (view === "journal" || view === "food" || view === "notes" || view === "know" || view === "health" || view === "goals" || view === "asr" || view === "wkplan" || view.indexOf("team") === 0) view = "all"; if (ui.trk) ui.trk = false; }
+  if (isLite()) { if (view === "journal" || view === "food" || view === "notes" || view === "know" || view === "health" || view === "goals" || view === "pers" || view === "asr" || view === "wkplan" || view.indexOf("team") === 0) view = "all"; if (ui.trk) ui.trk = false; }
   try { updBadge(); } catch (e) {}
   if (view === "health" && !HLM) loadHealth();
   if (view === "goals" && !GLM) loadGoals();
+  if (view === "pers" && !PLM) loadPers();
   if (view === "wkplan" && !WKPM) loadWkplan();
   if (view === "asr" && !ASRM) loadAsr();
   const app = $("app"); if (!app) return;
@@ -7666,6 +7668,14 @@ function loadAsr() {
   const ok = () => { try { ASRM = window.ASR_INIT({ ic, esc, $, render, toast, mtopHTML, acts }); } catch (e) { console.error(e); toast("Не удалось открыть «Расшифровку»"); } asrLoading = false; render(); };
   if (window.ASR_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "asr.js?v=3"; sc.onload = ok; sc.onerror = () => { asrLoading = false; toast("Нет связи: «Расшифровка» не загрузилась"); }; document.head.appendChild(sc);
+}
+let PLM = null, plLoading = false;   // «Личный план» — лениво, отдельный файл personal.js
+const persOk = t => { const l = S.lists[t.list_id]; if (l && (l.group_name === ARCH || /работ/i.test(l.name) || l.name === "↻ Копии плана")) return false; return !catMain(t); };   // личное = не рабочее (та же граница, что у ссылки руководителю)
+function loadPers() {
+  if (plLoading || PLM) return; plLoading = true;
+  const ok = () => { try { PLM = window.PERS_INIT({ S, ic, esc, $, render, toast, mtopHTML, upd, toggleDone, todayISO, addDays, parseISO, pad2, acts, isPers: persOk, wkMon, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Личный план»"); } plLoading = false; render(); };
+  if (window.PERS_INIT) return ok();
+  const sc = document.createElement("script"); sc.src = "personal.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { plLoading = false; toast("Нет связи: «Личный план» не загрузился"); }; document.head.appendChild(sc);
 }
 let GLM = null, glLoading = false;   // «Цели» — лениво, отдельный файл goals.js
 function loadGoals() {
