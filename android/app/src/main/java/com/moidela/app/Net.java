@@ -14,7 +14,7 @@ final class Net {
         try {
             h = (HttpURLConnection) new URL(u).openConnection();
             h.setConnectTimeout(15000);
-            h.setReadTimeout(60000);
+            h.setReadTimeout(120000);
             h.setRequestMethod("POST");
             h.setDoOutput(true);
             h.setFixedLengthStreamingMode(body.length);

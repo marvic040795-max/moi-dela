@@ -421,7 +421,7 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f-]{36}$/i.test(tid)) return ok({ error: "bad id" }, 400);
     const ct = (req.headers.get("content-type") || "application/octet-stream").split(";")[0].trim().toLowerCase() || "application/octet-stream";
     const bytes = new Uint8Array(await req.arrayBuffer());
-    if (!bytes.length || bytes.length > 20 * 1024 * 1024) return ok({ error: "size" }, 413);
+    if (!bytes.length || bytes.length > 50 * 1024 * 1024) return ok({ error: "size" }, 413);
     const tr = await fetch(base + "tasks?select=id,files&id=eq." + tid + "&user_id=eq." + uid, { headers: hd });
     const task = tr.ok ? (await tr.json())[0] : null; if (!task) return ok({ error: "no task" }, 404);
     let nm = "Файл"; try { nm = decodeURIComponent(url.searchParams.get("name") || "") || nm; } catch { /* оставим по умолчанию */ }

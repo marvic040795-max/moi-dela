@@ -240,7 +240,7 @@ public class QuickAddActivity extends Activity {
         } catch (Throwable e) { imgBytes = null; }
     }
 
-    // любой файл из «Поделиться»: берём как есть (до 20 МБ), имя — из системы
+    // любой файл из «Поделиться»: берём как есть (до 50 МБ), имя — из системы
     void loadFile(Uri u, String mime) {
         try {
             String name = null;
@@ -255,23 +255,33 @@ public class QuickAddActivity extends Activity {
                     }
                 } finally { cu.close(); }
             }
-            if (size > 20L * 1024 * 1024) { fileErr = "Файл больше 20 МБ"; return; }
+            if (size > 50L * 1024 * 1024) { fileErr = "Файл больше 50 МБ"; return; }
             InputStream is = getContentResolver().openInputStream(u);
             if (is == null) return;
-            ByteArrayOutputStream bo = new ByteArrayOutputStream(size > 0 ? (int) size : 65536);
-            byte[] buf = new byte[32768];
-            int n;
-            while ((n = is.read(buf)) > 0) {
-                bo.write(buf, 0, n);
-                if (bo.size() > 20 * 1024 * 1024) { is.close(); fileErr = "Файл больше 20 МБ"; return; }
+            byte[] data;
+            if (size > 0) {   // размер известен — читаем сразу в массив нужного размера (без удвоения памяти)
+                data = new byte[(int) size];
+                int off = 0, n;
+                while (off < data.length && (n = is.read(data, off, data.length - off)) > 0) off += n;
+                is.close();
+                if (off < data.length) data = java.util.Arrays.copyOf(data, off);
+            } else {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream(65536);
+                byte[] buf = new byte[32768];
+                int n;
+                while ((n = is.read(buf)) > 0) {
+                    bo.write(buf, 0, n);
+                    if (bo.size() > 50 * 1024 * 1024) { is.close(); fileErr = "Файл больше 50 МБ"; return; }
+                }
+                is.close();
+                data = bo.toByteArray();
             }
-            is.close();
-            if (bo.size() == 0) return;
+            if (data.length == 0) return;
             if (name == null || name.length() == 0) {
                 String p = u.getLastPathSegment();
                 name = p != null && p.length() > 0 ? p.substring(p.lastIndexOf('/') + 1) : "Файл";
             }
-            imgBytes = bo.toByteArray();
+            imgBytes = data;
             imgType = mime != null && mime.length() > 0 ? mime : "application/octet-stream";
             imgName = name;
             fileLabel = name + " · " + (imgBytes.length > 1048576 ? String.format(java.util.Locale.US, "%.1f МБ", imgBytes.length / 1048576.0) : Math.max(1, imgBytes.length / 1024) + " КБ");

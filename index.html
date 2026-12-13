@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "13.12 16:39";
+const BUILD = "13.12 19:42";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1096,7 +1096,7 @@ function deleteTask(id) {
 async function uploadFile(file, tid, dir) {
   const t = S.tasks[tid || selId]; if (!t || !file) return false;
   if (/^image\//.test(file.type)) file = await shrinkImage(file);
-  if (file.size > 20 * 1024 * 1024) { toast("«" + file.name + "» больше 20 МБ"); return false; }
+  if (file.size > 50 * 1024 * 1024) { toast("«" + file.name + "» больше 50 МБ"); return false; }
   const ext = (file.name.match(/\.[A-Za-z0-9]{1,8}$/) || [""])[0], path = S.user.id + "/" + t.id + "/" + uid() + ext;
   const uk = uid(); UP.act[uk] = { name: file.name, loaded: 0, total: file.size || 1, tid: t.id }; UP.all++; upTick(true); render();
   try {
