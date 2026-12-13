@@ -480,7 +480,26 @@ Deno.serve(async (req) => {
         }
       }
     } catch { /* без целей */ }
-    return ok({ cats: Object.values(cnt).sort((p, q) => q.n - p.n).slice(0, 60).map((v) => v.t), last, recent, goals });
+    // часы по тегам за 30 дней и пары «дело → тег» (для автоподбора тега на телефоне) — только личные записи
+    const tm: Record<string, number> = {}; const hist: [string, string, number][] = [];
+    try {
+      const since = new Date(Date.now() - 120 * 864e5).toISOString(), m30 = Date.now() - 30 * 864e5;
+      const q = (w: string) => fetch(base + "time_log?select=title,cat,start_at,end_at&user_id=eq." + uid + w + "&cat=not.is.null&start_at=gte." + encodeURIComponent(since) + "&order=start_at.desc&limit=3000", { headers: hd });
+      let hr = await q("&wcat=is.null"); if (!hr.ok) hr = await q("");
+      if (hr.ok) {
+        const pm: Record<string, { t: string; c: string; n: number }> = {};
+        for (const x of await hr.json()) {
+          const tags = String(x.cat || "").split(",").map((v) => v.trim().replace(/^#/, "")).filter(Boolean); if (!tags.length) continue;
+          const s0 = Date.parse(x.start_at), e0 = Date.parse(x.end_at);
+          if (s0 >= m30 && e0 > s0) { const mm = (e0 - s0) / 60000 / tags.length; for (const t of tags) tm[t] = (tm[t] || 0) + mm; }
+          const t = String(x.title || "").trim().slice(0, 60); if (!t) continue;
+          const k = t.toLowerCase() + "|" + tags[0].toLowerCase(); (pm[k] = pm[k] || { t, c: tags[0].slice(0, 60), n: 0 }).n++;
+        }
+        for (const v of Object.values(pm).sort((p, q) => q.n - p.n).slice(0, 400)) hist.push([v.t, v.c, v.n]);
+      }
+    } catch { /* без часов и автоподбора */ }
+    for (const k of Object.keys(tm)) tm[k] = Math.round(tm[k]);
+    return ok({ cats: Object.values(cnt).sort((p, q) => q.n - p.n).slice(0, 60).map((v) => v.t), last, recent, goals, tm, hist });
   }
   if (a === "jr") {   // запись в журнал с телефона (таймер старт/стоп): title, start (мс), end (мс), cat, val = u|n|x
     let b: any = {}; try { b = await req.json(); } catch { /* пусто */ }

@@ -103,6 +103,8 @@ public class PingSettingsActivity extends Activity {
         boolean ig = false;
         if (Build.VERSION.SDK_INT >= 23) { try { ig = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()); } catch (Throwable e) { /* неизвестно */ } }
         b.append(ig ? "✓ Батарея: без ограничений" : "• Батарея: есть ограничения (из-за этого телефон может «усыпить» вопросы)").append('\n');
+        b.append(PingReceiver.canOverlay(this) ? "✓ Окно поверх других приложений разрешено" : "✗ Окно поверх других приложений НЕ разрешено — вопрос будет только плашкой").append('\n');
+        b.append(PingReceiver.canFull(this) ? "✓ Полный экран при блокировке разрешён" : "✗ Полный экран запрещён — разреши «Полноэкранные уведомления»").append('\n');
         b.append("Будильник срабатывал: ").append(hmm(sp.getLong("pg_tick", 0))).append('\n');
         String d = sp.getString("pg_dbg", "");
         b.append("Последнее решение: ").append(d.length() > 0 ? d : "—").append('\n');
@@ -121,7 +123,7 @@ public class PingSettingsActivity extends Activity {
         setTitle("Что делал? · настройки");
 
         root.addView(text("⏱ «Что делал?» по расписанию", 22, TX, true));
-        TextView sub = text("Телефон сам спросит, чем ты занимался. Ответ — одним тапом: «То же» или плашка с частым делом. Пропустил — ничего не теряется: следующий отрезок просто станет длиннее.", 14, DIM, false);
+        TextView sub = text("Телефон сам спросит, чем ты занимался: окно откроется поверх экрана, сигнал повторится каждые 2 минуты (до 5 раз), пока не ответишь. Несколько дел — время делится поровну. Пропустил — ничего не теряется: следующий отрезок просто станет длиннее.", 14, DIM, false);
         sub.setPadding(0, dp(6), 0, 0); root.addView(sub);
 
         LinearLayout c1 = card(root);
@@ -150,6 +152,35 @@ public class PingSettingsActivity extends Activity {
             } });
         }
 
+        if (Build.VERSION.SDK_INT >= 23) {
+            TextView ov = pill("Разрешить окно поверх других приложений"); LinearLayout.LayoutParams ovp = new LinearLayout.LayoutParams(-1, -2); ovp.topMargin = dp(8); cd.addView(ov, ovp);
+            ov.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable e) { Toast.makeText(PingSettingsActivity.this, "Настройки → Приложения → Мои дела → Поверх других приложений", Toast.LENGTH_LONG).show(); }
+            } });
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            TextView fs = pill("Разрешить полноэкранные уведомления"); LinearLayout.LayoutParams fsp = new LinearLayout.LayoutParams(-1, -2); fsp.topMargin = dp(8); cd.addView(fs, fsp);
+            fs.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                try { startActivity(new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable e) { Toast.makeText(PingSettingsActivity.this, "Настройки → Приложения → Мои дела → Полноэкранные уведомления", Toast.LENGTH_LONG).show(); }
+            } });
+        }
+
+        LinearLayout ct = card(root);
+        ct.addView(text("Оформление окна", 16, TX, true));
+        JournalActivity.Flow tr = new JournalActivity.Flow(this);
+        String cur = sp.getString("jr_theme", "light");
+        for (int i = 0; i < JournalActivity.THEMES.length; i++) {
+            final String k = JournalActivity.THEMES[i];
+            TextView t = pill(JournalActivity.THEME_NAMES[i]);
+            boolean on = k.equals(cur);
+            t.setBackground(rr(on ? AC : BTN, 12)); t.setTextColor(on ? Color.parseColor("#0F0F14") : TX);
+            t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { sp.edit().putString("jr_theme", k).apply(); recreate(); } });
+            tr.addView(t);
+        }
+        LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2); trp.topMargin = dp(10); ct.addView(tr, trp);
+        TextView pv = pill("Посмотреть окно"); LinearLayout.LayoutParams pvp = new LinearLayout.LayoutParams(-1, -2); pvp.topMargin = dp(10); ct.addView(pv, pvp);
+        pv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startActivity(new Intent(PingSettingsActivity.this, JournalActivity.class)); } });
+
         LinearLayout c2 = card(root);
         c2.addView(text("Как часто", 16, TX, true));
         LinearLayout ir = new LinearLayout(this);
@@ -176,7 +207,7 @@ public class PingSettingsActivity extends Activity {
         test.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             if (!Store.linked(PingSettingsActivity.this)) { Toast.makeText(PingSettingsActivity.this, "Сначала подключи телефон", Toast.LENGTH_LONG).show(); return; }
             PingReceiver.fire(PingSettingsActivity.this, true);
-            Toast.makeText(PingSettingsActivity.this, "Посмотри в шторке", Toast.LENGTH_SHORT).show();
+            // окно откроется поверх (если разрешено), иначе — плашка в шторке
         } });
         TextView bat = pill("Батарея: убрать ограничения для приложения"); LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2); bp.topMargin = dp(10); c4.addView(bat, bp);
         bat.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {

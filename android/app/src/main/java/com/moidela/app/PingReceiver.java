@@ -25,8 +25,10 @@ import org.json.JSONObject;
  * Записи идут цепочкой: начало = конец последней записи, поэтому пропуск ничего не теряет — следующий отрезок просто длиннее.
  */
 public class PingReceiver extends BroadcastReceiver {
-    static final String CH = "jr_ping";
-    static final int NID = 7710, RC_TICK = 7711, RC_SAME = 7712, RC_SKIP = 7713, RC_OPEN = 7714;
+    static final String CH = "jr_ping2", CH_OLD = "jr_ping";
+    static final int NID = 7710, RC_TICK = 7711, RC_SAME = 7712, RC_SKIP = 7713, RC_OPEN = 7714, RC_REP = 7715, RC_FULL = 7716;
+    static final int REP_MAX = 5;
+    static final long REP_EVERY = 2 * 60000L;
 
     @Override public void onReceive(Context c0, Intent i) {
         final Context c = c0.getApplicationContext();
@@ -35,6 +37,13 @@ public class PingReceiver extends BroadcastReceiver {
             Store.p(c).edit().putLong("pg_tick", System.currentTimeMillis()).apply();
             try { fire(c, false); } catch (Throwable e) { dbg(c, "ошибка: " + e); }
             schedule(c);
+        } else if ("rep".equals(a)) {   // повтор сигнала, пока не ответил
+            SharedPreferences sp = Store.p(c);
+            int n = sp.getInt("pg_rep", 0);
+            if (!sp.getBoolean("pg_open", false) || JournalActivity.visible || n >= REP_MAX) { stopRepeat(c); return; }
+            sp.edit().putInt("pg_rep", n + 1).apply();
+            try { show(c, true); } catch (Throwable e) { dbg(c, "повтор: ошибка " + e); }
+            if (n + 1 < REP_MAX) repeatAt(c, System.currentTimeMillis() + REP_EVERY); else show(c, false);   // после последнего — висит молча
         } else if ("skip".equals(a)) {
             cancel(c);
         } else if ("same".equals(a)) {
@@ -62,6 +71,28 @@ public class PingReceiver extends BroadcastReceiver {
 
     static void cancel(Context c) {
         try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NID); } catch (Throwable e) { /* нечего */ }
+        Store.p(c).edit().putBoolean("pg_open", false).apply();
+        stopRepeat(c);
+    }
+
+    static PendingIntent repPi(Context c) {
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        return PendingIntent.getBroadcast(c, RC_REP, new Intent(c, PingReceiver.class).setAction("rep"), fl);
+    }
+    static void repeatAt(Context c, long at) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, repPi(c)); }
+        catch (Throwable e) { try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, repPi(c)); } catch (Throwable e2) { /* без повтора */ } }
+    }
+    /** снять повторы сигнала (окно открыто, ответил или пропустил) */
+    static void stopRepeat(Context c) {
+        try { ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).cancel(repPi(c)); } catch (Throwable e) { /* нечего */ }
+        Store.p(c).edit().putInt("pg_rep", 0).apply();
+    }
+    static boolean canOverlay(Context c) { return Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(c); }
+    static boolean canFull(Context c) {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        try { return ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent(); } catch (Throwable e) { return true; }
     }
 
     /** окно дня: {с, по} в минутах от полуночи (будни/выходные раздельно) */
@@ -137,17 +168,39 @@ public class PingReceiver extends BroadcastReceiver {
         }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         try { if (!nm.areNotificationsEnabled()) { dbg(c, "уведомления для приложения ВЫКЛЮЧЕНЫ в настройках телефона"); return; } } catch (Throwable e) { /* старый Android */ }
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
-            NotificationChannel ch = new NotificationChannel(CH, "Что делал? (вопрос по расписанию)", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Каждые 15–60 минут в выбранные часы: запиши, чем занимался");
-            ch.enableVibration(true); ch.setVibrationPattern(new long[]{0, 250, 120, 250}); ch.setShowBadge(false);
-            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            nm.createNotificationChannel(ch);
+        sp.edit().putBoolean("pg_open", true).putInt("pg_rep", 0).apply();
+        show(c, true);
+        // поверх всего: при разрешении «Поверх других приложений» окно ввода открывается сразу (и на работающем экране)
+        if (canOverlay(c) && !JournalActivity.visible) {
+            try { c.startActivity(new Intent(c, JournalActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("ping", true)); }
+            catch (Throwable e) { dbg(c, "окно поверх не открылось: " + e); }
+        }
+        repeatAt(c, now + REP_EVERY);
+        dbg(c, "вопрос показан" + (canOverlay(c) ? " (окно поверх)" : "") + (canFull(c) ? "" : "; полный экран запрещён"));
+    }
+
+    /** само уведомление: громкое (alert) или тихое обновление; полноэкранное — включает экран и показывает окно поверх блокировки */
+    static void show(Context c, boolean alert) {
+        SharedPreferences sp = Store.p(c);
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        long now = System.currentTimeMillis();
+        if (Build.VERSION.SDK_INT >= 26) {
+            try { if (nm.getNotificationChannel(CH_OLD) != null) nm.deleteNotificationChannel(CH_OLD); } catch (Throwable e) { /* нет */ }
+            if (nm.getNotificationChannel(CH) == null) {
+                NotificationChannel ch = new NotificationChannel(CH, "Что делал? (вопрос по расписанию)", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("Вопрос «что делал?»: поверх экрана, со звуком; повторяется, пока не ответишь");
+                ch.enableVibration(true); ch.setVibrationPattern(new long[]{0, 400, 200, 400, 200, 400}); ch.setShowBadge(false);
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                ch.setBypassDnd(false);
+                nm.createNotificationChannel(ch);
+            }
         }
         long st = since(sp, now);
         String lt = sp.getString("jl_title", "");
         int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent open = PendingIntent.getActivity(c, RC_OPEN, new Intent(c, JournalActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ping", true), fl);
+        Intent oi = new Intent(c, JournalActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("ping", true);
+        PendingIntent open = PendingIntent.getActivity(c, RC_OPEN, oi, fl);
+        PendingIntent full = PendingIntent.getActivity(c, RC_FULL, oi, fl);
         PendingIntent same = PendingIntent.getBroadcast(c, RC_SAME, new Intent(c, PingReceiver.class).setAction("same"), fl);
         PendingIntent skip = PendingIntent.getBroadcast(c, RC_SKIP, new Intent(c, PingReceiver.class).setAction("skip"), fl);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
@@ -156,13 +209,14 @@ public class PingReceiver extends BroadcastReceiver {
         if (q > 0) body += "\nНе отправлено в журнал: " + q + " (уйдёт при связи)";
         b.setSmallIcon(R.drawable.ic_tile_jr).setContentTitle("Что делал с " + hm(st) + "?").setContentText(body)
          .setStyle(new Notification.BigTextStyle().bigText(body))
-         .setContentIntent(open).setAutoCancel(false).setOnlyAlertOnce(false).setWhen(now).setShowWhen(true)
-         .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC);
-        if (Build.VERSION.SDK_INT < 26) { b.setPriority(Notification.PRIORITY_HIGH); b.setDefaults(Notification.DEFAULT_ALL); }
+         .setContentIntent(open).setAutoCancel(false).setOngoing(true).setOnlyAlertOnce(!alert).setWhen(now).setShowWhen(true)
+         .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setDeleteIntent(skip);
+        if (alert) b.setFullScreenIntent(full, true);
+        if (Build.VERSION.SDK_INT < 26) { b.setPriority(Notification.PRIORITY_MAX); if (alert) b.setDefaults(Notification.DEFAULT_ALL); }
         if (lt.length() > 0) b.addAction(R.drawable.ic_tile_jr, "То же", same);
-        b.addAction(R.drawable.ic_tile_jr, "Другое…", open);
-        b.addAction(R.drawable.ic_tile_jr, "Пропустить", skip);
-        try { nm.notify(NID, b.build()); dbg(c, "вопрос показан"); } catch (Exception e) { dbg(c, "не удалось показать: " + e); }
+        b.addAction(R.drawable.ic_tile_jr, "Записать…", open);
+        b.addAction(R.drawable.ic_tile_jr, "Пропуск", skip);
+        try { nm.notify(NID, b.build()); } catch (Exception e) { dbg(c, "не удалось показать: " + e); }
     }
 
     private static void toast(final Context c, final String s) {
