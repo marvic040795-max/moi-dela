@@ -68,8 +68,10 @@ public class PingReceiver extends BroadcastReceiver {
     static int[] win(SharedPreferences sp, Calendar d) {
         int w = d.get(Calendar.DAY_OF_WEEK);
         boolean we = w == Calendar.SATURDAY || w == Calendar.SUNDAY;
-        return we ? new int[]{sp.getInt("pg_we_from", 9 * 60), sp.getInt("pg_we_to", 23 * 60)}
-                  : new int[]{sp.getInt("pg_wd_from", 17 * 60 + 30), sp.getInt("pg_wd_to", 23 * 60)};
+        int a = we ? sp.getInt("pg_we_from", 9 * 60) : sp.getInt("pg_wd_from", 17 * 60 + 30);
+        int b = we ? sp.getInt("pg_we_to", 23 * 60) : sp.getInt("pg_wd_to", 23 * 60);
+        if (b <= a) b = 24 * 60; // «до 00:00» (или конец раньше начала) = до конца суток
+        return new int[]{a, b};
     }
 
     /** ближайшее время вопроса строго после `after`: сетка по часам (:00/:30), внутри окна, первое — после начала окна, последнее — в конце */

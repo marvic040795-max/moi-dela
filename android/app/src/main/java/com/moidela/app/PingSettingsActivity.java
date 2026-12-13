@@ -83,7 +83,7 @@ public class PingSettingsActivity extends Activity {
         String s;
         if (!Store.linked(this)) s = "Сначала подключи телефон: Настройки → Интеграции → Android.";
         else if (!sp.getBoolean("pg_on", false)) s = "Выключено.";
-        else if (n <= 0) s = "Не удалось найти ближайшее время — проверь часы.";
+        else if (n <= 0) s = "Не нашёл время вопроса: будни " + fmt(sp.getInt("pg_wd_from", 1050)) + "–" + fmt(sp.getInt("pg_wd_to", 1380)) + ", выходные " + fmt(sp.getInt("pg_we_from", 540)) + "–" + fmt(sp.getInt("pg_we_to", 1380)) + ", шаг " + sp.getInt("pg_int", 30) + " мин.";
         else s = "Следующий вопрос: " + new SimpleDateFormat("EEE HH:mm", new Locale("ru")).format(new Date(n));
         status.setText(s);
         if (diag != null) diag.setText(diagText());
