@@ -50,7 +50,7 @@ public class JournalActivity extends Activity {
     /** темы окна: светлая (по умолчанию), тёплая, графит, тёмная, как в системе */
     static final String[] THEMES = {"light", "warm", "graphite", "dark", "sys"};
     static final String[] THEME_NAMES = {"Светлая", "Тёплая", "Графит", "Тёмная", "Как в системе"};
-    int cCard, cFld, cIt, cBd, cTx, cMut, cMin, cDd, cHl, cShade, cOnG, cOnR, cOnN;
+    int cBd2, cCard, cFld, cIt, cBd, cTx, cMut, cMin, cDd, cHl, cShade, cOnG, cOnR, cOnN;
     boolean dark;
 
     void palette() {
@@ -60,10 +60,11 @@ public class JournalActivity extends Activity {
         if ("warm".equals(th)) p = new String[]{"#FBF6EE", "#F1E9DC", "#F6EFE3", "#E6DAC6", "#3B2F23", "#8A7A66", "#9A5B1F", "#FFFDF8", "#F3E6D0", "#8C3C2814", "#BBF7D0", "#FECACA", "#E6DAC6"};
         else if ("graphite".equals(th)) p = new String[]{"#2B303B", "#373D4A", "#323845", "#434A59", "#F1F5F9", "#A3ADBF", "#C7D2FE", "#373D4A", "#434A59", "#B3000000", "#14532D", "#5B1D1D", "#4B5366"};
         else if ("dark".equals(th)) p = new String[]{"#1E2330", "#2A3142", "#252B3A", "#2F3749", "#F1F5F9", "#94A3B8", "#C7D2FE", "#2A3142", "#343C50", "#B3000000", "#14532D", "#5B1D1D", "#3A4357"};
-        else p = new String[]{"#FFFFFF", "#F1F5F9", "#F8FAFC", "#E2E8F0", "#0F172A", "#64748B", "#4F46E5", "#FFFFFF", "#EEF2FF", "#8C0F172A", "#BBF7D0", "#FECACA", "#E2E8F0"};
+        else p = new String[]{"#F2F4F8", "#F6F8FB", "#FFFFFF", "#CBD3E0", "#0F172A", "#64748B", "#4F46E5", "#FFFFFF", "#EEF2FF", "#8C0F172A", "#BBF7D0", "#FECACA", "#E2E8F0"};
         cCard = col(p[0]); cFld = col(p[1]); cIt = col(p[2]); cBd = col(p[3]); cTx = col(p[4]); cMut = col(p[5]); cMin = col(p[6]);
         cDd = col(p[7]); cHl = col(p[8]); cShade = col(p[9]); cOnG = col(p[10]); cOnR = col(p[11]); cOnN = col(p[12]);
         dark = "graphite".equals(th) || "dark".equals(th);
+        cBd2 = (dark || "warm".equals(th)) ? cBd : col("#B2BDCF");
     }
     static int col(String s) { return Color.parseColor(s); }
 
@@ -78,6 +79,7 @@ public class JournalActivity extends Activity {
     LinearLayout list, chips;
     TextView rngTv, stB, enB, sumL, sumR, saveB;
     ScrollView body;
+    final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     final ArrayList<Item> items = new ArrayList<>();
     // справочники из кэша/сервера
     final ArrayList<String[]> goals = new ArrayList<>();      // {tg, t}
@@ -92,6 +94,7 @@ public class JournalActivity extends Activity {
         TextView[] vb = new TextView[3];
         String val = "";
         boolean valMan, tagMan, tagAuto, prog;
+        Runnable atRun;
         boolean filled() { return title.getText().toString().trim().length() > 0 || tag.getText().toString().trim().length() > 0; }
     }
 
@@ -129,13 +132,13 @@ public class JournalActivity extends Activity {
 
         // шапка: заголовок и отрезок
         LinearLayout hd = new LinearLayout(this); hd.setOrientation(LinearLayout.VERTICAL); hd.setPadding(dp(20), dp(18), dp(20), dp(8));
-        hd.addView(tv("Что делал?", 22, cTx, true));
-        LinearLayout rr = new LinearLayout(this); rr.setGravity(Gravity.CENTER_VERTICAL); rr.setPadding(0, dp(8), 0, 0);
-        stB = pill(""); enB = pill("");
+        hd.addView(tv("Что делал?", 14, cMut, false));
+        LinearLayout rr = new LinearLayout(this); rr.setGravity(Gravity.CENTER_VERTICAL); rr.setPadding(0, dp(2), 0, 0);
+        stB = pill(""); enB = pill(""); stB.setTextSize(26); enB.setTextSize(26); stB.setBackground(null); enB.setBackground(null); stB.setPadding(0, 0, 0, 0); enB.setPadding(0, 0, 0, 0);
         stB.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickTime(true); } });
         enB.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickTime(false); } });
-        rr.addView(stB); TextView ar = tv("  →  ", 15, cMut, false); rr.addView(ar); rr.addView(enB);
-        rngTv = tv("", 14, cMut, false); rngTv.setPadding(dp(8), 0, 0, 0); rr.addView(rngTv);
+        rr.addView(stB); TextView ar = tv("  →  ", 24, cMut, false); rr.addView(ar); rr.addView(enB);
+        rngTv = tv("", 13, cMut, false); rngTv.setPadding(dp(8), 0, 0, 0); rr.addView(rngTv);
         hd.addView(rr);
         if (timer) {
             TextView drop = tv("Шёл таймер журнала · сбросить", 13, cMut, false); drop.setPadding(0, dp(8), 0, 0);
@@ -163,10 +166,10 @@ public class JournalActivity extends Activity {
         sr.addView(sumL, new LinearLayout.LayoutParams(0, -2, 1)); sr.addView(sumR);
         ft.addView(sr);
         LinearLayout br = new LinearLayout(this); br.setPadding(0, dp(10), 0, 0);
-        TextView skip = tv("Пропуск", 16, cTx, false); skip.setGravity(Gravity.CENTER); skip.setBackground(rr(cFld, 16));
+        TextView skip = tv("Пропуск", 16, cTx, false); skip.setGravity(Gravity.CENTER); skip.setBackground(rrs(cIt, 16, cBd2, 2));
         skip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { PingReceiver.cancel(getApplicationContext()); finish(); } });
         saveB = tv("Записать", 16, Color.WHITE, true); saveB.setGravity(Gravity.CENTER);
-        GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{ACC2, ACC}); sg.setCornerRadius(dp(16)); saveB.setBackground(sg);
+        GradientDrawable sg = rr(col("#1F6FEB"), 16); saveB.setBackground(sg); saveB.setElevation(dp(4));
         saveB.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { save(); } });
         br.addView(skip, new LinearLayout.LayoutParams(dp(110), dp(52)));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, dp(52), 1); sl.leftMargin = dp(10);
@@ -260,7 +263,7 @@ public class JournalActivity extends Activity {
         try { JSONArray a = new JSONArray(sp.getString("jr_goals", "[]")); for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o == null) continue; String tg = o.optString("tg", ""), t = o.optString("t", ""); if (tg.length() > 0) goals.add(new String[]{tg, t}); } } catch (Exception e) { /* пусто */ }
         try { JSONArray a = new JSONArray(sp.getString("jr_tags", "[]")); for (int i = 0; i < a.length(); i++) { String t = a.optString(i, "").trim(); if (t.length() > 0) tags.add(t); } } catch (Exception e) { /* пусто */ }
         try { JSONObject o = new JSONObject(sp.getString("jr_tm", "{}")); java.util.Iterator<String> k = o.keys(); while (k.hasNext()) { String n = k.next(); tagMin.put(n.toLowerCase(), o.optInt(n)); } } catch (Exception e) { /* пусто */ }
-        try { JSONArray a = new JSONArray(sp.getString("jr_hist", "[]")); for (int i = 0; i < a.length(); i++) { JSONArray x = a.optJSONArray(i); if (x != null && x.length() >= 2) hist.add(new Object[]{x.optString(0), x.optString(1), x.optInt(2, 1)}); } } catch (Exception e) { /* пусто */ }
+        try { JSONArray a = new JSONArray(sp.getString("jr_hist", "[]")); for (int i = 0; i < a.length(); i++) { JSONArray x = a.optJSONArray(i); if (x != null && x.length() >= 2) { String ht = x.optString(0); hist.add(new Object[]{ht, x.optString(1), x.optInt(2, 1), nrm(ht), stems(ht)}); } } } catch (Exception e) { /* пусто */ }
     }
     boolean isGoal(String tag) {
         if (tag.startsWith("🎯")) return true;
@@ -277,11 +280,11 @@ public class JournalActivity extends Activity {
     String guessTag(String title) {
         String q = nrm(title); if (q.length() < 2) return "";
         Map<String, Double> sc = new HashMap<>();
-        for (Object[] h : hist) if (nrm((String) h[0]).equals(q)) { String c = (String) h[1]; sc.put(c, (sc.containsKey(c) ? sc.get(c) : 0) + 100 + (Integer) h[2]); }
+        for (Object[] h : hist) if (((String) h[3]).equals(q)) { String c = (String) h[1]; sc.put(c, (sc.containsKey(c) ? sc.get(c) : 0) + 100 + (Integer) h[2]); }
         if (sc.isEmpty()) {
             HashSet<String> qs = stems(title); if (qs.isEmpty()) return "";
             for (Object[] h : hist) {
-                HashSet<String> hs = stems((String) h[0]); int o = 0; for (String w : qs) if (hs.contains(w)) o++;
+                @SuppressWarnings("unchecked") HashSet<String> hs = (HashSet<String>) h[4]; int o = 0; for (String w : qs) if (hs.contains(w)) o++;
                 if (o == 0) continue;
                 double v = (double) o / Math.max(qs.size(), hs.size()) * Math.log(2 + (Integer) h[2]);
                 String c = (String) h[1]; sc.put(c, (sc.containsKey(c) ? sc.get(c) : 0) + v);
@@ -296,30 +299,15 @@ public class JournalActivity extends Activity {
     void drawChips() {
         chips.removeAllViews();
         SharedPreferences sp = Store.p(this);
-        ArrayList<String[]> out = new ArrayList<>();
-        String lt = sp.getString("jl_title", ""), lc = sp.getString("jl_cat", "");
-        if (lt.length() > 0) out.add(new String[]{lt, firstTag(lc), "same"});
-        try {
-            JSONArray a = new JSONArray(sp.getString("jr_recent", "[]"));
-            for (int i = 0; i < a.length() && out.size() < 3; i++) {
-                JSONObject o = a.optJSONObject(i); if (o == null) continue;
-                String t = o.optString("t", ""); if (t.length() == 0 || t.equalsIgnoreCase(lt)) continue;
-                out.add(new String[]{t, firstTag(o.optString("c", "")), ""});
-            }
-        } catch (Exception e) { /* без плашек */ }
-        if (out.isEmpty()) return;
-        TextView l = tv("НЕДАВНИЕ — ТАП ЗАПОЛНЯЕТ СТРОКУ", 12, cMut, true); l.setLetterSpacing(0.05f); l.setPadding(dp(4), dp(6), 0, dp(8));
-        chips.addView(l);
-        Flow f = new Flow(this);
-        for (final String[] r : out) {
-            boolean same = "same".equals(r[2]);
-            String s = (same ? "↻ То же: " : "") + (r[0].length() > 24 ? r[0].substring(0, 23) + "…" : r[0]);
-            TextView ch = tv(s, 14, same ? (dark ? col("#D9CCFF") : col("#4F46E5")) : cTx, false);
-            ch.setSingleLine(); ch.setBackground(rr(same ? (dark ? col("#3B2F67") : col("#EDE9FE")) : cFld, 18)); ch.setPadding(dp(12), dp(8), dp(12), dp(8));
-            ch.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { fillFromChip(r[0], r[1]); } });
-            f.addView(ch);
-        }
-        chips.addView(f);
+        final String lt = sp.getString("jl_title", ""), lc = sp.getString("jl_cat", "");
+        if (lt.length() == 0) return;
+        String s = "↻ То же: " + (lt.length() > 30 ? lt.substring(0, 29) + "…" : lt);
+        TextView ch = tv(s, 15, dark ? col("#D9CCFF") : col("#1D4FD7"), true);
+        ch.setSingleLine(); ch.setEllipsize(TextUtils.TruncateAt.END); ch.setGravity(Gravity.CENTER);
+        ch.setBackground(rrs(cIt, 14, cBd2, 2)); ch.setPadding(dp(12), dp(12), dp(12), dp(12));
+        ch.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { fillFromChip(lt, firstTag(lc)); } });
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.bottomMargin = dp(2);
+        chips.addView(ch, cl);
     }
     static String firstTag(String c) { if (c == null) return ""; String[] p = c.split(","); return p.length > 0 ? p[0].trim() : ""; }
     void fillFromChip(String t, String tg) {
@@ -334,15 +322,16 @@ public class JournalActivity extends Activity {
     // ── строки дел ──
     void addItem() {
         final Item it = new Item();
+        it.atRun = new Runnable() { public void run() { if (!it.tagMan) autoTag(it); } };
         it.root = new LinearLayout(this); it.root.setOrientation(LinearLayout.VERTICAL);
-        it.root.setBackground(rrs(cIt, 18, cBd, 1)); it.root.setPadding(dp(12), dp(12), dp(12), dp(12));
+        it.root.setBackground(rrs(cIt, 18, cBd, 2)); it.root.setPadding(dp(12), dp(12), dp(12), dp(12));
         LinearLayout r1 = new LinearLayout(this); r1.setGravity(Gravity.CENTER_VERTICAL);
         it.num = tv("", 13, cTx, true); it.num.setGravity(Gravity.CENTER);
         GradientDrawable nb = new GradientDrawable(); nb.setShape(GradientDrawable.OVAL); nb.setColor(cBd); it.num.setBackground(nb);
         r1.addView(it.num, new LinearLayout.LayoutParams(dp(24), dp(24)));
         it.title = new EditText(this);
         it.title.setHint("Что делал?"); it.title.setTextSize(16); it.title.setTextColor(cTx); it.title.setHintTextColor(cMut);
-        it.title.setBackground(rr(cFld, 12)); it.title.setPadding(dp(12), dp(10), dp(12), dp(10));
+        it.title.setBackground(rrs(cFld, 12, cBd2, 2)); it.title.setPadding(dp(12), dp(10), dp(12), dp(10));
         it.title.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         it.title.setMaxLines(4); it.title.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1); tl.leftMargin = dp(10);
@@ -357,7 +346,7 @@ public class JournalActivity extends Activity {
         LinearLayout r2 = new LinearLayout(this); r2.setGravity(Gravity.CENTER_VERTICAL); r2.setPadding(dp(34), dp(10), 0, 0);
         it.tag = new EditText(this);
         it.tag.setHint("Тег ▾"); it.tag.setTextSize(14.5f); it.tag.setTextColor(cTx); it.tag.setHintTextColor(cMut); it.tag.setSingleLine();
-        it.tag.setBackground(rr(cFld, 12)); it.tag.setPadding(dp(11), dp(9), dp(11), dp(9));
+        it.tag.setBackground(rrs(cFld, 12, cBd2, 2)); it.tag.setPadding(dp(11), dp(9), dp(11), dp(9));
         it.tag.setImeOptions(EditorInfo.IME_ACTION_DONE);
         it.tag.setEllipsize(TextUtils.TruncateAt.END);
         r2.addView(it.tag, new LinearLayout.LayoutParams(0, dp(42), 1));
@@ -381,7 +370,10 @@ public class JournalActivity extends Activity {
         it.title.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable e) { if (!it.tagMan) autoTag(it); ensureEmpty(); split(); }
+            public void afterTextChanged(Editable e) {
+                ensureEmpty(); split();
+                if (!it.tagMan) { ui.removeCallbacks(it.atRun); ui.postDelayed(it.atRun, 300); }
+            }
         });
         it.title.setOnEditorActionListener(new TextView.OnEditorActionListener() { public boolean onEditorAction(TextView v, int a, KeyEvent ev) { it.tag.requestFocus(); return true; } });
         it.tag.addTextChangedListener(new TextWatcher() {
@@ -432,7 +424,7 @@ public class JournalActivity extends Activity {
         for (int i = 0; i < items.size(); i++) {
             Item it = items.get(i); boolean last = i == items.size() - 1 && i > 0 && !it.filled();
             it.num.setText(String.valueOf(i + 1));
-            it.root.setBackground(last ? dashed() : rrs(cIt, 18, cBd, 1));
+            it.root.setBackground(rrs(cIt, 18, cBd, 2));
             it.x.setVisibility(last ? View.INVISIBLE : View.VISIBLE);
             it.title.setHint(i == 0 ? "Что делал?" : "Ещё дело…");
         }
@@ -531,12 +523,12 @@ public class JournalActivity extends Activity {
         else if (n == 1) { sumL.setText("1 дело · " + dur(tot)); sumR.setText(noTag > 0 ? "нет тега" : "всё время на него"); }
         else { sumL.setText(n + " " + plural(n) + " · по " + dur(per)); sumR.setText(noTag > 0 ? (noTag == 1 ? "у одного нет тега" : "без тега: " + noTag) : "время делится поровну"); }
         sumR.setTextColor(noTag > 0 ? WARN : cMut);
-        saveB.setText(n > 1 ? "Записать " + n : "Записать");
+        saveB.setText(n > 1 ? "Записать · " + n + " " + plural(n) : "Записать");
         saveB.setAlpha(n > 0 ? 1f : 0.45f);
     }
     static String plural(int n) { int m = n % 100, k = n % 10; return (m >= 11 && m <= 14) ? "дел" : k == 1 ? "дело" : (k >= 2 && k <= 4) ? "дела" : "дел"; }
 
-    void toastFinish(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); JournalWidget.refreshAll(getApplicationContext()); finish(); }
+    void toastFinish(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); JournalWidget.refreshAll(getApplicationContext()); closeNow(); }
 
     void save() {
         ArrayList<Item> f = new ArrayList<>();
@@ -561,7 +553,6 @@ public class JournalActivity extends Activity {
         PingReceiver.cancel(c);
         JournalWidget.refreshAll(c);
         final int nn = f.size();
-        final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         new Thread(new Runnable() { public void run() {
             final boolean sent = JQueue.flush(c);
             final int left = JQueue.pending(c);
@@ -569,7 +560,14 @@ public class JournalActivity extends Activity {
                 Toast.makeText(c, sent ? "В журнале ✓ " + (nn > 1 ? nn + " " + plural(nn) : "") : "Записал. Нет связи: отправится позже (в очереди " + left + ")", sent ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
             } });
         } }).start();
-        finish();
+        closeNow();
+    }
+    /** окно пропадает сразу: прячем содержимое и клавиатуру, убираем задачу из «недавних», без анимации */
+    void closeNow() {
+        try { android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE); if (im != null && getCurrentFocus() != null) im.hideSoftInputFromWindow(getCurrentFocus().getWindowToken(), 0); } catch (Throwable e) { /* не критично */ }
+        try { findViewById(android.R.id.content).setVisibility(View.GONE); } catch (Throwable e) { /* не критично */ }
+        finishAndRemoveTask();
+        overridePendingTransition(0, 0);
     }
 
     static void pushRecent(Context c, String title, String cat) {
