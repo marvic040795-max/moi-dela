@@ -262,7 +262,7 @@ window.WKP_INIT = function (X) {
     + '.wp-b{font:inherit;font-size:calc(13px*var(--z,1));padding:6px 12px;border:1px solid var(--ln);border-radius:16px;background:var(--card);color:var(--tx);cursor:pointer}.wp-b:hover{border-color:var(--acc)}'
     + '.wp-kpi{display:flex;gap:16px;flex-wrap:wrap;color:var(--sub);font-size:calc(13px*var(--z,1));margin:0 0 8px}.wp-kpi b{color:var(--tx)}'
     + '.wp-grid{background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden}.wp-head,.wp-body{display:flex}.wp-head{border-bottom:1px solid var(--ln)}'
-    + '.wp-bx{position:absolute;left:0;width:calc(100% - 3px);box-sizing:border-box;border-radius:6px;border:1px dashed var(--c);border-left:4px solid var(--c);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,transparent) 0 6px,transparent 6px 12px);pointer-events:none;z-index:0;padding:2px 6px;font-size:11.5px;overflow:hidden;line-height:1.25}.wp-bx b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wp-bx span{opacity:.75}.wp-bx.sm span{display:none}.wp-nck{cursor:pointer;border-radius:10px;padding:0 6px}.wp-nck:hover,.wp-nck.on{background:rgba(229,160,0,.18)}.wp-t.nc{outline:2px solid #e5a000;outline-offset:-1px;box-shadow:0 0 0 3px rgba(229,160,0,.35);z-index:3}.wp-rp2{display:flex;justify-content:space-between;gap:6px;opacity:.85}.wp-rp2 em{font-style:normal;color:var(--sub);font-size:11px}.wp-ln{position:absolute;left:0;right:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(128,128,128,.10) 0 6px,transparent 6px 12px);border-top:1px dashed var(--ln);border-bottom:1px dashed var(--ln)}.wp-ln span{position:absolute;right:4px;top:1px;font-size:10px;color:var(--sub);opacity:.7}.wp-gut{width:38px;flex:none;position:relative}.wp-gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-6px)}'
+    + '.wp-bx{position:absolute;left:0;width:calc(100% - 3px);box-sizing:border-box;border-radius:6px;border:1px dashed var(--c);border-left:4px solid var(--c);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,transparent) 0 6px,transparent 6px 12px);z-index:0;padding:2px 6px;font-size:11.5px;overflow:hidden;line-height:1.25}.wp-bx .bxx{position:absolute;right:2px;top:2px;width:18px;height:18px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:11px;line-height:18px;padding:0;cursor:pointer;display:none}.wp-bx:hover .bxx{display:block}.wp-bx b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wp-bx span{opacity:.75}.wp-bx.sm span{display:none}.wp-nck{cursor:pointer;border-radius:10px;padding:0 6px}.wp-nck:hover,.wp-nck.on{background:rgba(229,160,0,.18)}.wp-t.nc{outline:2px solid #e5a000;outline-offset:-1px;box-shadow:0 0 0 3px rgba(229,160,0,.35);z-index:3}.wp-rp2{display:flex;justify-content:space-between;gap:6px;opacity:.85}.wp-rp2 em{font-style:normal;color:var(--sub);font-size:11px}.wp-ln{position:absolute;left:0;right:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(128,128,128,.10) 0 6px,transparent 6px 12px);border-top:1px dashed var(--ln);border-bottom:1px dashed var(--ln)}.wp-ln span{position:absolute;right:4px;top:1px;font-size:10px;color:var(--sub);opacity:.7}.wp-gut{width:38px;flex:none;position:relative}.wp-gut i{position:absolute;right:5px;font-style:normal;font-size:11px;color:var(--sub);transform:translateY(-6px)}'
     + '.wp-h{flex:1;min-width:0;padding:7px 8px;border-left:1px solid var(--ln);font-size:calc(13px*var(--z,1))}.wp-h.today b{color:var(--acc)}.wp-h em{display:block;font-style:normal;color:var(--sub);font-size:calc(11.5px*var(--z,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.wp-col{flex:1;min-width:0;position:relative;border-left:1px solid var(--ln);cursor:cell;background-image:linear-gradient(var(--ln) 1px,transparent 1px);background-size:100% var(--hp)}.wp-col.today{background-color:rgba(0,120,212,.04)}'
     + '.wp-pa{position:absolute;left:0;right:30%;top:0;bottom:0}.wp-fl{position:absolute;right:0;width:28%;top:0;bottom:0;border-left:1px dashed var(--ln)}'
@@ -1200,7 +1200,7 @@ window.WKP_INIT = function (X) {
     wpmove() { const today = todayISO(), ds = days(); if (ds.indexOf(today) < 0) { toast("Перенос работает на текущей неделе"); return; }
       const L = []; ds.forEach(d => { if (d < today) planOf(d).forEach(x => { if (!x.t.done) L.push(x.t); }); }); autoPlace(L, "Перенесено"); },
     wpauto() { autoPlace(panelItems(), "Разложено"); },
-    wpnocat() { W.nocat = !W.nocat; render(); }, wpunplan(a, e) { if (e && e.stopPropagation) e.stopPropagation(); unplan(a.dataset.id); }
+    wpnocat() { W.nocat = !W.nocat; render(); }, wpbxhide(a, e) { if (e && e.stopPropagation) e.stopPropagation(); const m = b24Dis(); m[a.dataset.k] = 1; try { localStorage.setItem(B24X, JSON.stringify(m)); } catch (x) {} toast("Плашка скрыта"); render(); }, wpbxrefresh() { B24V = {}; toast("Обновляю календарь…"); render(); }, wpunplan(a, e) { if (e && e.stopPropagation) e.stopPropagation(); unplan(a.dataset.id); }
   });
 
   /* повторные плашки: настоящая задача-копия в скрытом служебном списке (в архиве), чтобы не засорять «Работа» */
@@ -2142,9 +2142,9 @@ window.WKP_INIT = function (X) {
   }
   /* встречи из календаря Битрикс24 → события мастера (занятые окна); повторная загрузка обновляет прежние (перенос/удаление встречи), категории и ручные правки по id сохраняются */
   /* встречи Битрикс24 прямо на сетке «Плана недели»: подтягиваются сами для любой недели, только показ (не задачи); если встреча уже стоит плиткой — не дублируем */
-  const B24V = {};
+  let B24V = {};
   function b24View(mon) {
-    const c = B24V[mon]; if (c && Date.now() - c.t < 600000) return c; if (c && c.busy) return c;
+    const c = B24V[mon]; if (c && Date.now() - c.t < 120000) return c; if (c && c.busy) return c;
     if (!S.user || !sb()) return c || null; const n = B24V[mon] = { t: c ? c.t : 0, busy: true, j: c ? c.j : null };
     b24Get(addDays(mon, 0), addDays(mon, 4)).then(j => { B24V[mon] = { t: Date.now(), busy: false, j: j && j.ok ? j : null }; if (viewOn() && W.mon === mon && !W.an) render(); }).catch(() => { B24V[mon] = { t: Date.now(), busy: false, j: null }; });
     return n;
@@ -2155,7 +2155,7 @@ window.WKP_INIT = function (X) {
       if (e.allDay || String(e.at).slice(0, 10) !== d) return; if (b24Dis()[e.id + "|" + d]) return; const sp = b24Span(e); if (!sp || sp.a + sp.d <= lo * 60 || sp.a >= W.hi * 60) return;
       if (pl.some(x => x.s < sp.a + sp.d && x.e > sp.a && (x.t.title || "").trim().toLowerCase() === String(e.name || "").trim().toLowerCase())) return;
       const col = catCol(b24Cat(e.name)) || "#7b8794", top = (sp.a - lo * 60) * PM, ht = Math.max(16, sp.d * PM - 2);
-      o += '<div class="wp-bx' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + "px;--c:" + col + '" title="' + esc("Встреча из календаря Битрикс24: " + e.name + " " + hh(sp.a) + "–" + hh(sp.a + sp.d)) + '"><b>📅 ' + esc(e.name || "Встреча") + '</b><span>' + hh(sp.a) + "–" + hh(sp.a + sp.d) + "</span></div>";
+      o += '<div class="wp-bx' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + "px;--c:" + col + '" title="' + esc("Встреча из календаря Битрикс24: " + e.name + " " + hh(sp.a) + "–" + hh(sp.a + sp.d) + ". Нажми ✕, чтобы скрыть") + '"><button type="button" class="bxx" data-a="wpbxhide" data-k="' + esc(e.id + "|" + d) + '" aria-label="Скрыть">✕</button><b>📅 ' + esc(e.name || "Встреча") + '</b><span>' + hh(sp.a) + "–" + hh(sp.a + sp.d) + "</span></div>";
     });
     return o;
   }
