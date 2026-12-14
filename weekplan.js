@@ -2076,7 +2076,7 @@ window.WKP_INIT = function (X) {
   }
   function wzSteps() { const L = ["История", "Обязательные", "Резервные", "Своё", "Из «Работа»", "Порядок"]; return '<div class="wz-st">' + L.map((t, i) => '<i class="' + (i < WZ.st ? "on" : "") + '"></i>').join("") + '</div><div class="wz-sl">' + L.map((t, i) => '<span class="' + (i + 1 === WZ.st ? "on" : "") + '" data-z="go" data-i="' + (i + 1) + '">' + (i + 1) + " " + t + "</span>").join("") + "</div>"; }
   function wzRows(grp) {
-    const rows = WZ.cats.map((c, i) => [c, i]).filter(x => grp === "cu" ? x[0].cu : !x[0].cu && !x[0].ot && (grp === "m" ? x[0].g === "Обязательные" : x[0].g !== "Обязательные"));
+    const rows = WZ.cats.map((c, i) => [c, i]).filter(x => grp === "cu" ? x[0].cu : !x[0].cu && !x[0].ot && !x[0].cp && (grp === "m" ? x[0].g === "Обязательные" : x[0].g !== "Обязательные"));
     let h = '<table class="wz-t"><tr><th>' + (grp === "cu" ? "Название" : "Категория") + "<th>" + (grp === "cu" ? "" : "Было в среднем") + "<th>Заложить на неделю<th>Дни<th></tr>";
     rows.forEach(([c, i]) => { h += '<tr class="' + (c.on ? "" : "off") + '"><td><span class="dot" style="background:' + wzCol(c.k) + '"></span>' + (c.cu ? '<input class="wz-in" data-z="ctl" data-i="' + i + '" value="' + esc(c.t) + '" placeholder="Например: Премиальные">' : esc(c.t) + (c.carry ? ' <span class="wz-n">↪ в том числе ' + wzFh(c.carry) + " долга с прошлой недели</span>" : "")) + "<td>" + (c.cu ? "" : c.avg ? wzFh(c.avg) : "—") + '<td><span class="wz-sp"><b data-z="mn" data-i="' + i + '" data-v="-30">−</b><input class="wz-in n" data-z="hrs" data-i="' + i + '" value="' + wzIn(c.min) + '"><b data-z="mn" data-i="' + i + '" data-v="30">+</b></span> ч<td>' + wzDays(c.days, "dy", i) + '<td><button type="button" class="wz-x" data-z="tog" data-i="' + i + '" title="' + (c.on ? "Не ставить в план" : "Вернуть в план") + '">' + (c.on ? "✕" : "＋") + "</button></tr>"; });
     if (!rows.length) h += '<tr><td colspan="5" class="wz-n">' + (grp === "cu" ? "Пока ничего. Добавь, например, «Премиальные» на 8 ч в Пн–Чт." : "Здесь пусто — за выбранные недели таких категорий нет.") + "</td></tr>";
@@ -2534,6 +2534,24 @@ window.WKP_INIT = function (X) {
     if (cut.length) toast("Влезло в окно: сократил до " + Math.min(...cut) + " мин" + (cut.length > 1 ? " (в " + cut.length + " днях)" : "") + ". Вернуть — Ctrl+Z");
   }
   function wzResolve(k, d1) { (d1 ? [d1] : days()).forEach(d => { for (let n = 0; n < 12; n++) { wzLayout(); const sl = WZ.lay.days[d] && WZ.lay.days[d].sl.filter(x => x.pin).sort((a, b) => a.s - b.s || (a.k === k ? -1 : b.k === k ? 1 : 0)) || []; let ch = false; for (let i = 1; i < sl.length && !ch; i++) { const p = sl[i - 1], q = sl[i]; if (q.s < p.s + p.d) { WZ.pin[q.k + "|" + d] = p.s + p.d; ch = true; } } if (!ch) break; } }); }
+  /* Ctrl + перетаскивание = копия плашки на новое место (оригинал остаётся) */
+  function wzCopySlot(g) {
+    const ds = days(), nd = g.nd || g.d, nj = ds.indexOf(nd); if (nj < 0) return;
+    if (nd < wzFrom()) { toast("Прошедший день менять нельзя"); wzDraw(); return; }
+    const ns = g.ns != null ? g.ns : g.st, n = (m => m);
+    if (g.fx) {
+      const r = g.ri >= 0 ? WZ.rules[g.ri] : null; if (!r || !g.nd) { wzDraw(); return; }
+      const dd = [false, false, false, false, false]; dd[nj] = true; const r2 = Object.assign({}, JSON.parse(JSON.stringify(r)), { ev: true, days: dd }); delete r2.b24;
+      wzTx(() => { WZ.rules.push(r2); WZ.lay = null; }); toast("Копия на " + WZD[nj] + " · Ctrl+Z вернёт"); wzSave(); wzDraw(); return;
+    }
+    const c = WZ.cats.find(x => x.k === g.k); if (!c) { wzDraw(); return; }
+    wzTx(() => {
+      const k2 = c.k.replace(/~.*$/, "") + "~" + Date.now().toString(36) + Math.floor(Math.random() * 99), dur = g.du, dd = [false, false, false, false, false]; dd[nj] = true;
+      const c2 = { k: k2, t: c.t, cat: c.cat || null, g: c.g, avg: 0, min: dur, days: dd, on: true, cu: false, cp: true };
+      WZ.cats.push(c2); WZ.order.push(k2); WZ.dov[k2 + "|" + nd] = dur; WZ.pin[k2 + "|" + nd] = ns; wzFit(k2, nd); wzResolve(k2, nd);
+    });
+    toast("Копия: " + WZD[nj] + " " + hh(ns) + " · Ctrl+Z вернёт"); wzSave(); wzDraw();
+  }
   /* перетащил плашку в колонку другого дня: переносится только этот слот */
   function wzMoveDay(g) {
     const ds = days(), di = ds.indexOf(g.d), nj = ds.indexOf(g.nd); if (di < 0 || nj < 0) return;
@@ -2553,9 +2571,9 @@ window.WKP_INIT = function (X) {
   document.addEventListener("pointermove", ev => { const g = WZ.drag; if (!g) return; if (!g.mv && Math.abs(ev.clientY - g.y) < 5 && Math.abs(ev.clientX - g.x) < 8) return; g.mv = true; g.el.classList.add("dg");
     let col = null; document.querySelectorAll("#wz-ov .wz-gc").forEach(c => { const r = c.getBoundingClientRect(); if (ev.clientX >= r.left && ev.clientX < r.right) col = c; }); g.nd = col && col.dataset.d && col.dataset.d !== g.d ? col.dataset.d : null;
     document.querySelectorAll("#wz-ov .wz-gc.dt").forEach(c => c.classList.remove("dt")); if (g.nd && col) col.classList.add("dt");
-    const dm = g.fx ? 0 : Math.round((ev.clientY - g.y) / WZ.z / 5) * 5, ns = g.fx ? g.st : wzMag(g, clamp(g.st + dm, 0, 1440 - g.du)); g.ns = ns; g.el.style.transform = "translate(" + (g.nd ? ev.clientX - g.x : 0) + "px," + (ns - g.st) * WZ.z + "px)"; wzTT(ev, (g.nd ? WZD[days().indexOf(g.nd)] + " · " : "") + hh(ns) + "–" + hh(ns + g.du)); });
+    const dm = g.fx ? 0 : Math.round((ev.clientY - g.y) / WZ.z / 5) * 5, ns = g.fx ? g.st : wzMag(g, clamp(g.st + dm, 0, 1440 - g.du)); g.ns = ns; g.el.style.transform = "translate(" + (g.nd ? ev.clientX - g.x : 0) + "px," + (ns - g.st) * WZ.z + "px)"; wzTT(ev, (ev.ctrlKey || ev.metaKey ? "копия · " : "") + (g.nd ? WZD[days().indexOf(g.nd)] + " · " : "") + hh(ns) + "–" + hh(ns + g.du)); });
   document.addEventListener("pointerup", ev => {
-    const g = WZ.drag; WZ.drag = null; wzTT(null, ""); if (!g) return; g.el.classList.remove("dg"); g.el.style.transform = ""; document.querySelectorAll("#wz-ov .wz-gc.dt").forEach(c => c.classList.remove("dt")); wzClr(); if (!g.mv) { if (g.fx) return; if (g.k && !ev.target.closest("em")) { const c = WZ.cats.find(x => x.k === g.k), L = WZ.lay; const sl = L && L.days[g.d] && L.days[g.d].sl.find(x => x.k === g.k); if (sl) { WZ.ed = { k: g.k, d: g.d, v: sl.d }; wzDraw(); const i = document.getElementById("wz-edv"); if (i) { i.focus(); i.select(); } } } return; } if (g.nd) { wzMoveDay(g); return; } wzTx(() => {
+    const g = WZ.drag; WZ.drag = null; wzTT(null, ""); if (!g) return; g.el.classList.remove("dg"); g.el.style.transform = ""; document.querySelectorAll("#wz-ov .wz-gc.dt").forEach(c => c.classList.remove("dt")); wzClr(); if (!g.mv) { if (g.fx) return; if (g.k && !ev.target.closest("em")) { const c = WZ.cats.find(x => x.k === g.k), L = WZ.lay; const sl = L && L.days[g.d] && L.days[g.d].sl.find(x => x.k === g.k); if (sl) { WZ.ed = { k: g.k, d: g.d, v: sl.d }; wzDraw(); const i = document.getElementById("wz-edv"); if (i) { i.focus(); i.select(); } } } return; } if (ev.ctrlKey || ev.metaKey) { wzCopySlot(g); return; } if (g.nd) { wzMoveDay(g); return; } wzTx(() => {
     if (g.fx || g.ns == null || g.ns === g.st) return; if (ev.shiftKey) WZ.pin[g.k + "|" + g.d] = g.ns; else { Object.keys(WZ.pin).forEach(q => { if (q.indexOf(g.k + "|") === 0) delete WZ.pin[q]; }); WZ.pin[g.k] = g.ns; } wzFit(g.k, ev.shiftKey ? g.d : null); wzResolve(g.k, ev.shiftKey ? g.d : null); wzSave(); wzDraw(); });
   });
   /* клик по пустому месту сетки → окно «что поставить сюда» */
