@@ -49,6 +49,22 @@ Deno.serve(async (req) => {
       const { evs } = await load(url, f, t);
       return out({ ok: true, events: evs.filter((e) => e.at.slice(0, 10) >= f && e.at.slice(0, 10) <= t) });
     }
+    if (b.a === "wtest") {   // проверка права записи: создаёт закрытое событие «Занят (проверка)» на завтра 23:30–23:35 и сразу удаляет
+      const sb = createClient(SU, sk, { auth: { persistSession: false } });
+      const { data: row } = await sb.from("user_settings").select("data").eq("user_id", u.id).eq("key", "b24:cfg").maybeSingle();
+      const url = String((row?.data as any)?.url || "").trim(); if (!url) return out({ ok: false, error: "no_hook" });
+      if (!hookOk(url)) return out({ ok: false, error: "Сохранённый адрес не похож на вебхук Битрикс24" });
+      const hk = url.endsWith("/") ? url : url + "/", uid = (/\/rest\/(\d+)\//.exec(hk) || [])[1] || "";
+      const call = async (m: string, q: Record<string, string>) => (await (await fetch(hk + m + ".json?" + new URLSearchParams(q).toString(), { signal: AbortSignal.timeout(20000) })).json().catch(() => ({})));
+      const sec = await call("calendar.section.get", { type: "user", ownerId: uid });
+      if (sec?.error) return out({ ok: false, step: "section", error: String(sec.error_description || sec.error) });
+      const sid = String((Array.isArray(sec?.result) ? sec.result[0]?.ID : "") || ""); if (!sid) return out({ ok: false, step: "section", error: "в календаре не найден раздел для записи" });
+      const d = day(1), ad = await call("calendar.event.add", { type: "user", ownerId: uid, section: sid, from: d + " 23:30:00", to: d + " 23:35:00", name: "Занят (проверка, удалится сразу)", accessibility: "busy", private_event: "Y", is_meeting: "N" });
+      if (ad?.error) return out({ ok: false, step: "add", error: String(ad.error_description || ad.error) });
+      const eid = String(ad?.result?.id ?? ad?.result ?? ""); let del = { error: "нет id события" } as any;
+      if (eid) del = await call("calendar.event.delete", { id: eid, type: "user", ownerId: uid });
+      return out({ ok: true, added: !!eid, deleted: !del?.error, eid, delError: del?.error ? String(del.error_description || del.error) : "" });
+    }
     return out({ error: "unknown" }, 400);
   } catch (e) { return out({ ok: false, error: String((e as Error).message || e) }, 200); }
 });
