@@ -2585,7 +2585,7 @@ window.WKP_INIT = function (X) {
     const ds = days(), di = ds.indexOf(g.d), nj = ds.indexOf(g.nd); if (di < 0 || nj < 0) return;
     if (g.nd < wzFrom()) { toast("Прошедший день менять нельзя"); wzDraw(); return; }
     if (g.fx) { const r = g.ri >= 0 ? WZ.rules[g.ri] : null; if (!r) { wzDraw(); return; } if (r.days[nj]) { toast("В этот день такое дело уже есть"); wzDraw(); return; } wzTx(() => { r.days[di] = false; r.days[nj] = true; }); toast("Перенёс на " + WZD[nj]); wzSave(); wzDraw(); return; }
-    const c = WZ.cats.find(x => x.k === g.k); if (!c) { wzDraw(); return; } if (c.days[nj]) { toast("«" + c.t + "» в этот день уже есть — слить нельзя"); wzDraw(); return; }
+    const c = WZ.cats.find(x => x.k === g.k); if (!c) { wzDraw(); return; } if (c.days[nj]) { const k = c.k, od = ds[di], nd = ds[nj], tot = Math.min(600, (g.du || 0) + (wzSlot(nd, k) ? wzSlot(nd, k).d : 0)); wzTx(() => { c.days[di] = false; delete WZ.skip[k + "|" + od]; delete WZ.dov[k + "|" + od]; delete WZ.pin[k + "|" + od]; WZ.dov[k + "|" + nd] = tot; wzResolve(k, nd); }); toast("«" + c.t + "» в " + WZD[nj] + " уже было — объединил: " + fdur(tot) + " · Ctrl+Z вернёт"); wzSave(); wzDraw(); return; }
     wzTx(() => {
       const ns = g.ns != null ? g.ns : g.st, k = c.k, od = ds[di], nd = ds[nj], dv = WZ.dov[k + "|" + od];
       c.days[di] = false; c.days[nj] = true; delete WZ.skip[k + "|" + od]; if (dv != null) { WZ.dov[k + "|" + nd] = dv; delete WZ.dov[k + "|" + od]; }
