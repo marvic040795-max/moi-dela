@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
         if (st.uid) {
           const to = new Date(nl.getTime() + 14 * 864e5).toISOString().slice(0, 10);
           const er = await (await fetch(hk + "calendar.event.get.json?type=user&ownerId=" + st.uid + "&from=" + day + "&to=" + to)).json().catch(() => ({}));
-          const raw: any[] = Array.isArray(er?.result) ? er.result : [];
+          const raw: any[] = (Array.isArray(er?.result) ? er.result : []).filter((e: any) => String(e?.NAME || "") !== "Занят (план)");   // свои выгруженные блоки не считаем встречами
           const pd = (x: string): string | null => {   // «08.11.2026 09:00:00» или «2026-11-08 09:00:00» -> «2026-11-08 09:00»
             const m1 = /^(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}:\d{2})/.exec(x || ""), m2 = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(x || "");
             return m1 ? m1[3] + "-" + m1[2] + "-" + m1[1] + " " + m1[4] : m2 ? m2[1] + "-" + m2[2] + "-" + m2[3] + " " + m2[4] : null;

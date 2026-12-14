@@ -11,6 +11,7 @@ const pd = (x: string): string | null => {   // «08.11.2026 09:00:00» или �
   const m1 = /^(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}:\d{2})/.exec(x || ""), m2 = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(x || "");
   return m1 ? m1[3] + "-" + m1[2] + "-" + m1[1] + " " + m1[4] : m2 ? m2[1] + "-" + m2[2] + "-" + m2[3] + " " + m2[4] : null;
 };
+const OWN = "Занят (план)";   // имя событий, которые выгружает приложение (в `load` и send-reminders они отбрасываются, чтобы не вернуться как «встречи»)
 const hookOk = (u: string) => { try { const x = new URL(u); return x.protocol === "https:" && /\/rest\/\d+\/[^/]+\/?$/.test(x.pathname) && !/^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[)/i.test(x.hostname); } catch { return false; } };
 
 async function load(hook: string, from: string, to: string, uid?: string) {
@@ -20,7 +21,7 @@ async function load(hook: string, from: string, to: string, uid?: string) {
   const er = await (await fetch(hk + "calendar.event.get.json?type=user&ownerId=" + uid + "&from=" + from + "&to=" + to, { signal: AbortSignal.timeout(20000) })).json().catch(() => ({}));
   if (er?.error) throw new Error(String(er.error_description || er.error));
   const raw: any[] = Array.isArray(er?.result) ? er.result : [];
-  const evs = raw.filter((e) => e && e.MEETING_STATUS !== "N" && !["Y", "y", true, "1", 1].includes(e.DELETED)).map((e) => {
+  const evs = raw.filter((e) => e && String(e.NAME || "") !== OWN && e.MEETING_STATUS !== "N" && !["Y", "y", true, "1", 1].includes(e.DELETED)).map((e) => {
     const a = pd(e.DATE_FROM) || "", allDay = e.SKIP_TIME === "Y" || e.DT_SKIP_TIME === "Y";
     let b = pd(e.DATE_TO) || ""; if (!b || b <= a) { const ln = Number(e.DT_LENGTH) || 0; if (ln && a) { const d = new Date(a.replace(" ", "T") + ":00Z"); d.setUTCSeconds(d.getUTCSeconds() + ln); b = d.toISOString().slice(0, 16).replace("T", " "); } }
     return { id: String(e.ID) + "@" + a.slice(0, 10), name: String(e.NAME || "Событие").slice(0, 200), at: a, end: b, allDay, dbg: [e.DATE_FROM, e.DATE_TO, e.TZ_FROM, e.RRULE ? "повтор" : "", e.DT_LENGTH, e.MEETING_STATUS].join(" | ") };
@@ -64,6 +65,26 @@ Deno.serve(async (req) => {
       const eid = String(ad?.result?.id ?? ad?.result ?? ""); let del = { error: "нет id события" } as any;
       if (eid) del = await call("calendar.event.delete", { id: eid, type: "user", ownerId: uid });
       return out({ ok: true, added: !!eid, deleted: !del?.error, eid, delError: del?.error ? String(del.error_description || del.error) : "" });
+    }
+    if (b.a === "wsync") {   // выгрузка занятости: {from,to,blocks:[{d,s,e}],tz} — удаляет прежние «Занят (план)» за период и создаёт блоки заново; blocks=[] — только убрать
+      const sb = createClient(SU, sk, { auth: { persistSession: false } });
+      const { data: row } = await sb.from("user_settings").select("data").eq("user_id", u.id).eq("key", "b24:cfg").maybeSingle();
+      const url = String((row?.data as any)?.url || "").trim(); if (!url) return out({ ok: false, error: "no_hook" });
+      if (!hookOk(url)) return out({ ok: false, error: "Сохранённый адрес не похож на вебхук Битрикс24" });
+      const re = /^\d{4}-\d{2}-\d{2}$/, f = String(b.from), t = String(b.to); if (!re.test(f) || !re.test(t)) return out({ ok: false, error: "плохой период" });
+      const bl: { d: string; s: string; e: string }[] = (Array.isArray(b.blocks) ? b.blocks : []).filter((x: any) => x && re.test(String(x.d)) && /^\d{2}:\d{2}$/.test(String(x.s)) && /^\d{2}:\d{2}$/.test(String(x.e)) && String(x.d) >= f && String(x.d) <= t && String(x.e) > String(x.s)).slice(0, 60);
+      const hk = url.endsWith("/") ? url : url + "/", uid = (/\/rest\/(\d+)\//.exec(hk) || [])[1] || "", tz = /^[A-Za-z_]+\/[A-Za-z_\/+-]+$/.test(String(b.tz || "")) ? String(b.tz) : "";
+      const call = async (m: string, q: Record<string, string>) => (await (await fetch(hk + m + ".json?" + new URLSearchParams(q).toString(), { signal: AbortSignal.timeout(20000) })).json().catch(() => ({})));
+      const er = await call("calendar.event.get", { type: "user", ownerId: uid, from: f, to: t });
+      if (er?.error) return out({ ok: false, step: "get", error: String(er.error_description || er.error) });
+      const own = (Array.isArray(er?.result) ? er.result : []).filter((e: any) => e && String(e.NAME || "") === OWN && !["Y", "y", true, "1", 1].includes(e.DELETED));
+      let del = 0; const ids = new Set<string>(); for (const e of own) { const id = String(e.PARENT_ID || e.ID); if (ids.has(id)) continue; ids.add(id); const r = await call("calendar.event.delete", { id, type: "user", ownerId: uid }); if (!r?.error) del++; }
+      let add = 0, fail = ""; if (bl.length) {
+        const sec = await call("calendar.section.get", { type: "user", ownerId: uid }); const sid = String((Array.isArray(sec?.result) ? sec.result[0]?.ID : "") || "");
+        if (!sid) return out({ ok: false, step: "section", error: "в календаре не найден раздел для записи", deleted: del });
+        for (const x of bl) { const q: Record<string, string> = { type: "user", ownerId: uid, section: sid, from: x.d + " " + x.s + ":00", to: x.d + " " + x.e + ":00", name: OWN, accessibility: "busy", private_event: "Y", is_meeting: "N" }; if (tz) { q.timezone_from = tz; q.timezone_to = tz; } const r = await call("calendar.event.add", q); if (r?.error) { fail = String(r.error_description || r.error); break; } add++; }
+      }
+      return out({ ok: !fail, added: add, deleted: del, error: fail });
     }
     return out({ error: "unknown" }, 400);
   } catch (e) { return out({ ok: false, error: String((e as Error).message || e) }, 200); }
