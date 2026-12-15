@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "15.12 06:11";
+const BUILD = "15.12 07:21";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1304,10 +1304,42 @@ const stickOn = () => jget("mytasks_nstick", true);   // уведомления 
 function syncStick() { try { if ("caches" in window) caches.open("moidela-prefs").then(c => c.put("stick", new Response(stickOn() ? "1" : "0"))); } catch (e) {} }
 setTimeout(syncStick, 1500);
 function askNotify() { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} }
+/* ===== крупное окно напоминаний по центру экрана (ПК): очередь, «Готово / Отложить / Открыть», сигнал повторяется раз в минуту, пока не нажмёшь кнопку ===== */
+const BR = { q: [], tm: null, shown: false };
+const brOn = () => jget("mytasks_bigrem", true) !== false && !(window.matchMedia && matchMedia("(max-width:760px)").matches);   // только ПК
+const BRCSS = ".br-ov{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.62);font:16px system-ui,sans-serif;animation:brIn .25s ease}@keyframes brIn{from{opacity:0}to{opacity:1}}.br-c{position:relative;background:#fff;color:#1d2733;border-radius:20px;padding:26px 32px 24px;text-align:center;min-width:320px;max-width:min(540px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4);border-top:8px solid #2a78d6}.br-x{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:#778;font-size:18px;cursor:pointer}.br-x:hover{background:#eef2f7}.br-i{font-size:44px}.br-h{font-size:15px;font-weight:700;color:#2a78d6;letter-spacing:.04em;text-transform:uppercase;margin:6px 0 6px}.br-n{font-size:22px;font-weight:700;word-break:break-word;margin:0 0 4px}.br-t{font-size:16px;color:#556;margin:4px 0 6px}.br-s{font-size:14px;color:#667;margin:0 0 6px;max-height:4.6em;overflow:hidden;word-break:break-word}.br-m{font-size:13px;color:#8a94a6;margin:2px 0 14px}.br-b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}.br-b button{font:inherit;font-weight:600;padding:12px 20px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#1d2733}.br-b button[data-br=done]{background:#2a78d6;border-color:#2a78d6;color:#fff}.br-b button:hover{filter:brightness(.95)}.br-z{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:12px;color:#667;font-size:14px;flex-wrap:wrap}.br-z button{font:inherit;font-weight:600;padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f6f8fb;cursor:pointer;color:#1d2733}@media(prefers-reduced-motion:reduce){.br-ov{animation:none}}";
+const brDocs = () => { const a = [document]; try { const h = window.__brHook; if (h && h.docs) h.docs().forEach(d => { if (d) a.push(d); }); } catch (e) {} return a; };
+function brLive() { BR.q = BR.q.filter(x => { const t = S.tasks[x.id]; return t && !t.done && t.remind_at; }); return BR.q; }
+function brHTML() {
+  const q = brLive(), x = q[0]; if (!x) return ""; const t = S.tasks[x.id], at = new Date(x.at || t.remind_at), tm = isNaN(at) ? "" : pad(at.getHours()) + ":" + pad(at.getMinutes()), ttl = String(t.title || "").replace(/^⏰\s*/, ""), nt = String(t.note || "").trim().slice(0, 160);
+  return '<div class="br-c"><button type="button" class="br-x" data-br="hide" aria-label="Скрыть (Esc)" title="Скрыть (Esc)">✕</button><div class="br-i">🔔</div><div class="br-h">Напоминание' + (tm ? " · " + tm : "") + '</div><div class="br-n">' + esc(ttl) + '</div>' + (nt ? '<div class="br-s">' + esc(nt) + '</div>' : "") + (q.length > 1 ? '<div class="br-m">ещё в очереди: ' + (q.length - 1) + '</div>' : "") +
+    '<div class="br-b"><button type="button" data-br="done">✓ Готово</button><button type="button" data-br="open">Открыть дело</button></div><div class="br-z"><span>Отложить:</span><button type="button" data-br="s5">5 мин</button><button type="button" data-br="s15">15 мин</button><button type="button" data-br="s60">1 час</button></div></div>';
+}
+function brClose() { brDocs().forEach(d => { try { const o = d.getElementById("br-ov"); if (o) o.remove(); } catch (e) {} }); try { if (window.__brHook && window.__brHook.shrink) window.__brHook.shrink(); } catch (e) {} BR.shown = false; clearInterval(BR.tm); BR.tm = null; }
+function brDraw() {
+  const h = brHTML(); if (!h) { brClose(); return; }
+  brDocs().forEach(d => { try { let o = d.getElementById("br-ov"); if (!o) { if (!d.getElementById("br-css")) { const st = d.createElement("style"); st.id = "br-css"; st.textContent = BRCSS; (d.head || d.documentElement).appendChild(st); } o = d.createElement("div"); o.id = "br-ov"; o.className = "br-ov"; o.setAttribute("role", "alertdialog"); o.setAttribute("aria-label", "Напоминание"); d.body.appendChild(o);
+    o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-br]"); if (b) brAct(b.dataset.br); });
+    d.addEventListener("keydown", ev => { if (ev.key === "Escape" && d.getElementById("br-ov")) { ev.preventDefault(); ev.stopImmediatePropagation(); brAct("hide"); } }, true); }
+    if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } } catch (e) {} });
+  if (!BR.shown) { BR.shown = true; try { if (window.__brHook && window.__brHook.grow) window.__brHook.grow(); } catch (e) {} try { window.focus(); } catch (e) {} }
+  if (!BR.tm) BR.tm = setInterval(() => { if (!brLive().length) { brClose(); return; } snd("remind"); brDraw();
+    try { if (document.hidden && "Notification" in window && Notification.permission === "granted") { const t = S.tasks[BR.q[0].id]; new Notification("Напоминание", { body: String(t.title || "").replace(/^⏰\s*/, ""), tag: "br-" + t.id, renotify: true, requireInteraction: true }); } } catch (e) {} }, 60000);
+}
+function brAct(a) {
+  const x = brLive()[0]; if (!x) { brClose(); return; }
+  const id = x.id, drop = () => { BR.q = BR.q.filter(y => y.id !== id); ui.alerts = ui.alerts.filter(y => y.id !== id); const b = $("bellbadge"); if (b) { b.textContent = ui.alerts.length; if (!ui.alerts.length) b.style.display = ""; } };
+  if (a === "done") { toggleDone(id); drop(); render(); }
+  else if (/^s\d+$/.test(a)) { const m = +a.slice(1); upd(id, { remind_at: new Date(Date.now() + m * 60000).toISOString() }); drop(); toast("Отложено на " + (m >= 60 ? m / 60 + " ч" : m + " мин")); render(); }
+  else if (a === "open") { drop(); selId = id; ui.left = false; render(); }
+  else if (a === "hide") { drop(); }
+  brDraw();
+}
+function brAdd(t) { if (!brOn()) return false; if (!BR.q.some(x => x.id === t.id)) BR.q.push({ id: t.id, at: t.remind_at }); brDraw(); return true; }
 function fireReminder(t) {
   ui.alerts.unshift({ id: t.id, title: t.title, at: t.remind_at }); snd("remind");
-  toast("🔔 " + t.title, { ms: 20000, buttons: [["Открыть", () => { selId = t.id; render(); }], ["Выполнено", () => { toggleDone(t.id); render(); }]] });
-  try { if (!pushOn() && "Notification" in window && Notification.permission === "granted") { const n = new Notification("Напоминание", { body: t.title, requireInteraction: stickOn() }); n.onclick = () => { window.focus(); n.close(); selId = t.id; render(); }; } } catch (e) {}
+  if (!brAdd(t)) toast("🔔 " + t.title, { ms: 20000, buttons: [["Открыть", () => { selId = t.id; render(); }], ["Выполнено", () => { toggleDone(t.id); render(); }]] });
+  try { if (!pushOn() && "Notification" in window && Notification.permission === "granted") { const n = new Notification("Напоминание", { body: t.title, tag: "br-" + t.id, requireInteraction: stickOn() }); n.onclick = () => { window.focus(); n.close(); selId = t.id; render(); }; } } catch (e) {}
   const b = $("bellbadge"); if (b) { b.textContent = ui.alerts.length; b.style.display = "flex"; }
   try { if (document.visibilityState === "visible" && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.getNotifications().then(ns => ns.forEach(n => { if (n.data && n.data.id === t.id) n.close(); }))); } catch (e) {}   // в приложении всплывашка своя — дубль из шторки убираем
 }
@@ -4757,6 +4789,7 @@ function settingsHTML() {
     G("Уведомления",
       R("В браузере", "Разрешить показывать оповещения", BT("notify", "🔔 Разрешить")) +
       R("Как показывать", stickOn() ? "Висят на экране, пока не нажмёшь (откроется задача)" : "Тихо, в трее: исчезают сами", BT("nstick", stickOn() ? "📌 Висят" : "🔕 В трее")) +
+      R("Крупное окно", jget("mytasks_bigrem", true) !== false ? "Напоминания — большим окном по центру экрана с кнопками «Готово / Отложить», сигнал повторяется (только ПК)" : "Выключено: напоминания — маленькой всплывашкой", BT("bigrem", jget("mytasks_bigrem", true) !== false ? "🔔 Включено" : "🔕 Выключено")) +
       R("Пуши в фоне", pushOn() ? "Включены: приходят и при закрытой вкладке" : "Выключены", BT("pushtog", pushOn() ? "Выключить" : "Включить")) +
       R("Проверка пушей", "Диагностика доставки", BT("pushdiag", "🩺 Проверить"))) +
     G("Пуш «После обеда»", (LNC.loaded ? "" : (lncLoad(), "")) +
@@ -5853,6 +5886,7 @@ const acts = {
   grid(a) { PR.grid[view] = a.dataset.v === "1"; savePrefs(); render(); },
   sugg() { ui.sugg = !ui.sugg; render(); },
   qaopen() { ui.qaText = ""; ui.qa = { due: null, remind_at: null, repeat_rule: null, my: view === "myday", starred: view === "starred" }; closePop(); render(); const i = $("qa-input"); if (i) i.focus(); },
+  bigrem() { jset("mytasks_bigrem", jget("mytasks_bigrem", true) === false); if (jget("mytasks_bigrem", true) === false) { BR.q = []; brClose(); } toast(jget("mytasks_bigrem", true) !== false ? "Напоминания будут крупным окном" : "Напоминания будут маленькой всплывашкой"); render(); },
   nstick() { jset("mytasks_nstick", !stickOn()); syncStick(); toast(stickOn() ? "Уведомления будут висеть, пока не нажмёшь" : "Уведомления будут исчезать сами"); render(); },
   openadd() { jset("mytasks_openadd", !jget("mytasks_openadd", false)); toast(jget("mytasks_openadd", false) ? "При запуске приложения сразу откроется «Новая задача» (удобно для голосовой команды «Открой Мои дела»)" : "Выключено"); render(); },
   meetset() { location.href = "moidela://meet"; setTimeout(() => toast("Нужна свежая версия APK из релиза apk-latest"), 1500); },
