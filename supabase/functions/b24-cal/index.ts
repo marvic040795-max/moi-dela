@@ -67,7 +67,19 @@ Deno.serve(async (req) => {
       const ev = await call("calendar.event.get", { type: "user", ownerId: uid, from: f, to: t });
       const evs: any[] = Array.isArray((ev as any).res) ? (ev as any).res : [];
       const withLoc = evs.filter((e) => String(e.LOCATION || "").trim()).slice(0, 12).map((e) => ({ name: String(e.NAME || "").slice(0, 60), at: String(e.DATE_FROM || ""), loc: String(e.LOCATION), meeting: e.IS_MEETING === "Y" }));
-      return out({ ok: true, resources: rs.slice(0, 40).map((r) => ({ id: r.ID ?? r.id, name: r.NAME ?? r.name, type: r.TYPE ?? r.type })), resErr: (rl as any).err || "", locSections: sls.slice(0, 40).map((x) => ({ id: x.ID, name: x.NAME, type: x.CAL_TYPE })), locErr: (sl as any).err || "", bookings: bk, myEvents: evs.length, withLocation: withLoc, evErr: (ev as any).err || "" });
+      const rid = [...new Set(evs.map((e) => (/^calendar_(\d+)/.exec(String(e.LOCATION || "")) || [])[1]).filter(Boolean))].slice(0, 6);
+      const sl0 = await call("calendar.section.get", { type: "location", ownerId: "0" });
+      const sl1 = await call("calendar.section.get", { type: "location", ownerId: "0", "filter[ID]": rid[0] || "0" });
+      const rooms: any[] = [];
+      for (const id of rid) {
+        const r: any = { id };
+        const a = await call("calendar.event.get", { type: "location", ownerId: "0", from: f, to: t, section: id });
+        r.ev = (a as any).err ? { err: (a as any).err } : { n: Array.isArray((a as any).res) ? (a as any).res.length : 0, sample: (Array.isArray((a as any).res) ? (a as any).res : []).slice(0, 4).map((x: any) => ({ name: String(x.NAME || "").slice(0, 40), from: x.DATE_FROM, to: x.DATE_TO, sec: x.SECTION_ID })) };
+        try { const q = new URLSearchParams(); q.set("filter[resourceTypeIdList][0]", id); q.set("filter[from]", f); q.set("filter[to]", t); const j = await (await fetch(hk + "calendar.resource.booking.list.json?" + q.toString(), { signal: AbortSignal.timeout(20000) })).json(); r.bk = j?.error ? { err: String(j.error_description || j.error).slice(0, 160) } : { n: Array.isArray(j?.result) ? j.result.length : 0, sample: (Array.isArray(j?.result) ? j.result : []).slice(0, 4).map((x: any) => ({ name: String(x.NAME || "").slice(0, 40), from: x.DATE_FROM, to: x.DATE_TO })) }; } catch (e) { r.bk = { err: String((e as any)?.message || e).slice(0, 160) }; }
+        rooms.push(r);
+      }
+      const secInfo = (x: any) => (x as any).err ? { err: (x as any).err } : { n: Array.isArray((x as any).res) ? (x as any).res.length : 0, items: (Array.isArray((x as any).res) ? (x as any).res : []).slice(0, 30).map((y: any) => ({ id: y.ID, name: y.NAME })) };
+      return out({ ok: true, rooms, sec0: secInfo(sl0), sec1: secInfo(sl1), resources: rs.slice(0, 40).map((r) => ({ id: r.ID ?? r.id, name: r.NAME ?? r.name, type: r.TYPE ?? r.type })), resErr: (rl as any).err || "", locSections: sls.slice(0, 40).map((x) => ({ id: x.ID, name: x.NAME, type: x.CAL_TYPE })), locErr: (sl as any).err || "", bookings: bk, myEvents: evs.length, withLocation: withLoc, evErr: (ev as any).err || "" });
     }
     if (b.a === "wtest") {   // проверка права записи: создаёт закрытое событие «Занят (проверка)» на завтра 23:30–23:35 и сразу удаляет
       const sb = createClient(SU, sk, { auth: { persistSession: false } });

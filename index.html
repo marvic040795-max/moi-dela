@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "15.12 16:26";
+const BUILD = "15.12 16:31";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -6070,6 +6070,9 @@ const acts = {
     const bk = j.bookings || {};
     b24Say(L("Ресурсы (calendar.resource.list)", j.resources || [], r => "• " + esc(String(r.name)) + " <span style=\"color:var(--sub)\">id " + esc(String(r.id)) + "</span>", j.resErr) + "<br>" +
       L("Места проведения (section location)", j.locSections || [], r => "• " + esc(String(r.name)) + " <span style=\"color:var(--sub)\">id " + esc(String(r.id)) + "</span>", j.locErr) + "<br><b>Брони ресурсов на 7 дн.</b>: " + (bk.err ? '<span style="color:#dc2626">ошибка — ' + esc(bk.err) + "</span>" : bk.skipped ? esc(bk.skipped) : bk.n + (bk.sample && bk.sample.length ? "<br>" + bk.sample.map(x => "• " + esc(String(x.from || "")) + " " + esc(String(x.name || "")) + " [loc " + esc(String(x.loc || "")) + "]").join("<br>") : "")) + "<br>" +
+      L("Комнаты по номерам из встреч", j.rooms || [], r => "• <b>" + esc(String(r.id)) + "</b>: события комнаты — " + (r.ev && r.ev.err ? '<span style="color:#dc2626">' + esc(r.ev.err) + "</span>" : (r.ev ? r.ev.n : "?") + (r.ev && r.ev.sample && r.ev.sample.length ? " (" + r.ev.sample.map(x => esc(String(x.from || "")) + " " + esc(x.name)).join("; ") + ")" : "")) + "; брони — " + (r.bk && r.bk.err ? '<span style="color:#dc2626">' + esc(r.bk.err) + "</span>" : (r.bk ? r.bk.n : "?") + (r.bk && r.bk.sample && r.bk.sample.length ? " (" + r.bk.sample.map(x => esc(String(x.from || "")) + " " + esc(x.name)).join("; ") + ")" : "")), "") + "<br>" +
+      "<b>Разделы location (ownerId=0)</b>: " + (j.sec0 && j.sec0.err ? '<span style="color:#dc2626">' + esc(j.sec0.err) + "</span>" : j.sec0 ? j.sec0.n + (j.sec0.items.length ? "<br>" + j.sec0.items.map(y => "• " + esc(String(y.name)) + " <span style=\"color:var(--sub)\">id " + esc(String(y.id)) + "</span>").join("<br>") : "") : "?") + "<br>" +
+      "<b>Раздел по номеру</b>: " + (j.sec1 && j.sec1.err ? '<span style="color:#dc2626">' + esc(j.sec1.err) + "</span>" : j.sec1 ? j.sec1.n + (j.sec1.items.length ? " — " + j.sec1.items.map(y => esc(String(y.name)) + " (" + esc(String(y.id)) + ")").join(", ") : "") : "?") + "<br>" +
       L("Мои встречи с переговоркой (из " + j.myEvents + ")", j.withLocation || [], x => "• " + esc(x.at) + " " + esc(x.name) + " → <code>" + esc(x.loc) + "</code>", j.evErr)); },
   async b24del() { if (!B24.url && !($("b24-url") || {}).value) return; if (!confirm("Удалить вебхук? Сводки и встречи в плане перестанут работать.")) return;
     try { const r = await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cfg"); if (r.error) throw r.error; await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cal"); B24.url = ""; try { localStorage.removeItem("mytasks_b24on"); } catch (e) {} ui.b24v = null; ui.b24r = ""; toast("Вебхук удалён"); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
