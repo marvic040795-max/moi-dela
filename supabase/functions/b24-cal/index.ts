@@ -24,7 +24,7 @@ async function load(hook: string, from: string, to: string, uid?: string) {
   const evs = raw.filter((e) => e && String(e.NAME || "") !== OWN && e.MEETING_STATUS !== "N" && !["Y", "y", true, "1", 1].includes(e.DELETED)).map((e) => {
     const a = pd(e.DATE_FROM) || "", allDay = e.SKIP_TIME === "Y" || e.DT_SKIP_TIME === "Y";
     let b = pd(e.DATE_TO) || ""; if (!b || b <= a) { const ln = Number(e.DT_LENGTH) || 0; if (ln && a) { const d = new Date(a.replace(" ", "T") + ":00Z"); d.setUTCSeconds(d.getUTCSeconds() + ln); b = d.toISOString().slice(0, 16).replace("T", " "); } }
-    return { id: String(e.ID) + "@" + a.slice(0, 10), name: String(e.NAME || "Событие").slice(0, 200), at: a, end: b, allDay, org: e.IS_MEETING === "Y" ? (String(e.MEETING_HOST || e.CREATED_BY || "") === String(uid)) : true, rec: !!e.RRULE && !(typeof e.RRULE === "object" && !Object.keys(e.RRULE).length), dbg: [e.DATE_FROM, e.DATE_TO, e.TZ_FROM, e.RRULE ? "повтор" : "", e.DT_LENGTH, e.MEETING_STATUS].join(" | ") };
+    return { id: String(e.ID) + "@" + a.slice(0, 10), name: String(e.NAME || "Событие").slice(0, 200), at: a, end: b, allDay, org: e.IS_MEETING === "Y" ? (String(e.MEETING_HOST || e.CREATED_BY || "") === String(uid)) : true, loc: String(e.LOCATION || "").slice(0, 60), rec: !!e.RRULE && !(typeof e.RRULE === "object" && !Object.keys(e.RRULE).length), dbg: [e.DATE_FROM, e.DATE_TO, e.TZ_FROM, e.RRULE ? "повтор" : "", e.DT_LENGTH, e.MEETING_STATUS].join(" | ") };
   }).filter((e) => e.at);
   return { uid, evs };
 }
@@ -117,6 +117,21 @@ Deno.serve(async (req) => {
       }
       return out({ ok: !fail, added: add, deleted: del, skipped: (Array.isArray(b.blocks) ? b.blocks.length : 0) - bl.length, error: fail });
     }
+    if (b.a === "occ") {   // занятость переговорок 2–3 этажа: {from,to} → rooms:[{id,name}], busy:{id:[{at,end,who}]}
+      const sb = createClient(SU, sk, { auth: { persistSession: false } });
+      const { data: row } = await sb.from("user_settings").select("data").eq("user_id", u.id).eq("key", "b24:cfg").maybeSingle();
+      const url = String((row?.data as any)?.url || "").trim(); if (!url) return out({ ok: false, error: "no_hook" });
+      if (!hookOk(url)) return out({ ok: false, error: "Сохранённый адрес не похож на вебхук Битрикс24" });
+      const hk = url.endsWith("/") ? url : url + "/";
+      const call = async (m: string, q: Record<string, string>) => { try { const j = await (await fetch(hk + m + ".json?" + new URLSearchParams(q).toString(), { signal: AbortSignal.timeout(20000) })).json(); return j?.error ? { err: String(j.error_description || j.error).slice(0, 200) } : { res: j?.result }; } catch (e) { return { err: String((e as any)?.message || e).slice(0, 200) }; } };
+      const f = /^\d{4}-\d{2}-\d{2}$/.test(String(b.from)) ? String(b.from) : day(0), t = /^\d{4}-\d{2}-\d{2}$/.test(String(b.to)) ? String(b.to) : day(7);
+      const sl: any = await call("calendar.section.get", { type: "location", ownerId: "0" });
+      if (sl.err) return out({ ok: false, error: sl.err });
+      const rooms = (Array.isArray(sl.res) ? sl.res : []).filter((x: any) => /^[23]\s*этаж/i.test(String(x.NAME || ""))).map((x: any) => ({ id: String(x.ID), name: String(x.NAME) })).slice(0, 12);
+      const busy: Record<string, any[]> = {};
+      await Promise.all(rooms.map(async (r: any) => { const g: any = await call("calendar.event.get", { type: "location", ownerId: "0", from: f, to: t, section: r.id }); busy[r.id] = g.err ? [{ err: g.err }] : (Array.isArray(g.res) ? g.res : []).filter((e: any) => e && !["Y", "y", true, "1", 1].includes(e.DELETED)).map((e: any) => ({ at: pd(e.DATE_FROM) || "", end: pd(e.DATE_TO) || "", who: String(e.NAME || "").slice(0, 50) })).filter((e: any) => e.at); }));
+      return out({ ok: true, rooms, busy });
+    }
     if (b.a === "wupd") {   // перенос встреч, где ты организатор: {items:[{id:"ID@дата", from:"YYYY-MM-DD HH:MM", to:"YYYY-MM-DD HH:MM"}], tz}; повторяющиеся не трогаем (правятся только целиком)
       const sb = createClient(SU, sk, { auth: { persistSession: false } });
       const { data: row } = await sb.from("user_settings").select("data").eq("user_id", u.id).eq("key", "b24:cfg").maybeSingle();
@@ -139,6 +154,7 @@ Deno.serve(async (req) => {
         const q: Record<string, string> = { id: base, type: "user", ownerId: uid, name: String(e.NAME || "Встреча"), from: f + ":00", to: t + ":00" }, ztz = String(e.TZ_FROM || tz || ""); if (ztz) { q.timezone_from = ztz; q.timezone_to = ztz; }
         if (e.SECTION_ID || e.SECTIONS) q.section = String(e.SECTION_ID || (Array.isArray(e.SECTIONS) ? e.SECTIONS[0] : e.SECTIONS) || ""); if (!q.section) delete q.section;
         if (e.DESCRIPTION) q.description = String(e.DESCRIPTION); if (e.LOCATION) q.location = String(e.LOCATION);
+        if (/^calendar_\d+$/.test(String(it?.loc || ""))) q.location = String(it.loc);   // смена переговорки; занята — Битрикс вернёт CALENDAR_LOCATION_OCCUPANCY_CONFLICT
         if (e.IS_MEETING === "Y") { q.is_meeting = "Y"; q.host = uid; const ids = (Array.isArray(e.ATTENDEES_CODES) ? e.ATTENDEES_CODES : []).map((c: string) => /^U(\d+)$/.exec(String(c))?.[1]).filter(Boolean) as string[]; ids.forEach((id, i) => { q["attendees[" + i + "]"] = id; }); q["meeting[notify]"] = "Y"; q["meeting[reinvite]"] = "N"; }
         const r = await call("calendar.event.update", q);
         res.push(r?.error ? { id: full, ok: false, why: String(r.error_description || r.error) } : { id: full, ok: true });
