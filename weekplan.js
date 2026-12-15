@@ -2200,7 +2200,7 @@ window.WKP_INIT = function (X) {
     const td = todayISO(), out = [];
     days().forEach(d => { if (d < td) return; const L = planOf(d).filter(x => !bx[x.t.id] && !/совещ|отсутств/i.test(x.t.category || "")).map(x => [x.s, x.e]); const M = [];
       L.forEach(x => { const l = M[M.length - 1]; if (l && x[0] <= l[1] + 5) l[1] = Math.max(l[1], x[1]); else M.push(x.slice()); });
-      M.forEach(m => out.push({ d, s: hh(m[0]), e: hh(m[1]) })); });
+      M.forEach(m => out.push({ d, s: hh(m[0]).padStart(5, "0"), e: hh(m[1]).padStart(5, "0") })); });
     return out;
   }
   async function b24Export(clear) {
@@ -2209,7 +2209,7 @@ window.WKP_INIT = function (X) {
     if (!confirm(txt)) return;
     try { const c = sb(), ss = (await c.auth.getSession()).data.session, ds = days(); toast("Битрикс24: отправляю…");
       const r = await fetch(c.supabaseUrl + "/functions/v1/b24-cal", { method: "POST", signal: AbortSignal.timeout(90000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + ss.access_token, apikey: c.supabaseKey }, body: JSON.stringify({ a: "wsync", from: ds[0], to: ds[4], blocks: bl, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }), j = await r.json();
-      B24V = {}; toast(j.ok ? "Битрикс24: добавлено " + j.added + ", убрано старых " + j.deleted : "Битрикс24: не получилось" + (j.step ? " (" + j.step + ")" : "") + " — " + (j.error || "ошибка") + (j.added ? ". Успело добавиться: " + j.added : ""), { ms: 9000 });
+      B24V = {}; toast(j.ok ? "Битрикс24: добавлено " + j.added + ", убрано старых " + j.deleted + (j.skipped > 0 ? ". Не принято блоков: " + j.skipped : "") : "Битрикс24: не получилось" + (j.step ? " (" + j.step + ")" : "") + " — " + (j.error || "ошибка") + (j.added ? ". Успело добавиться: " + j.added : ""), { ms: 9000 });
     } catch (e) { toast("Битрикс24: " + (e && e.message || e)); }
   }
   const b24Mm = x => { const m = /(\d{2}):(\d{2})$/.exec(x || ""); return m ? +m[1] * 60 + +m[2] : null; };

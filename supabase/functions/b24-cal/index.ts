@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
       const url = String((row?.data as any)?.url || "").trim(); if (!url) return out({ ok: false, error: "no_hook" });
       if (!hookOk(url)) return out({ ok: false, error: "Сохранённый адрес не похож на вебхук Битрикс24" });
       const re = /^\d{4}-\d{2}-\d{2}$/, f = String(b.from), t = String(b.to); if (!re.test(f) || !re.test(t)) return out({ ok: false, error: "плохой период" });
-      const bl: { d: string; s: string; e: string }[] = (Array.isArray(b.blocks) ? b.blocks : []).filter((x: any) => x && re.test(String(x.d)) && /^\d{2}:\d{2}$/.test(String(x.s)) && /^\d{2}:\d{2}$/.test(String(x.e)) && String(x.d) >= f && String(x.d) <= t && String(x.e) > String(x.s)).slice(0, 60);
+      const bl: { d: string; s: string; e: string }[] = (Array.isArray(b.blocks) ? b.blocks : []).map((x: any) => x && { ...x, s: String(x.s || "").replace(/^(\d):/, "0$1:"), e: String(x.e || "").replace(/^(\d):/, "0$1:") }).filter((x: any) => x && re.test(String(x.d)) && /^\d{2}:\d{2}$/.test(String(x.s)) && /^\d{2}:\d{2}$/.test(String(x.e)) && String(x.d) >= f && String(x.d) <= t && String(x.e) > String(x.s)).slice(0, 60);
       const hk = url.endsWith("/") ? url : url + "/", uid = (/\/rest\/(\d+)\//.exec(hk) || [])[1] || "", tz = /^[A-Za-z_]+\/[A-Za-z_\/+-]+$/.test(String(b.tz || "")) ? String(b.tz) : "";
       const call = async (m: string, q: Record<string, string>) => (await (await fetch(hk + m + ".json?" + new URLSearchParams(q).toString(), { signal: AbortSignal.timeout(20000) })).json().catch(() => ({})));
       const er = await call("calendar.event.get", { type: "user", ownerId: uid, from: f, to: t });
@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
         if (!sid) return out({ ok: false, step: "section", error: "в календаре не найден раздел для записи", deleted: del });
         for (const x of bl) { const q: Record<string, string> = { type: "user", ownerId: uid, section: sid, from: x.d + " " + x.s + ":00", to: x.d + " " + x.e + ":00", name: OWN, accessibility: "busy", private_event: "Y", is_meeting: "N" }; if (tz) { q.timezone_from = tz; q.timezone_to = tz; } const r = await call("calendar.event.add", q); if (r?.error) { fail = String(r.error_description || r.error); break; } add++; }
       }
-      return out({ ok: !fail, added: add, deleted: del, error: fail });
+      return out({ ok: !fail, added: add, deleted: del, skipped: (Array.isArray(b.blocks) ? b.blocks.length : 0) - bl.length, error: fail });
     }
     return out({ error: "unknown" }, 400);
   } catch (e) { return out({ ok: false, error: String((e as Error).message || e) }, 200); }
