@@ -97,7 +97,8 @@ Deno.serve(async (req) => {
       for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 20)) {
         const full = String(it?.id || ""), base = full.split("@")[0], day = String(it?.from || "").slice(0, 10), f = String(it?.from || ""), t = String(it?.to || "");
         if (!/^\d+$/.test(base) || !rx.test(f) || !rx.test(t) || t <= f) { res.push({ id: full, ok: false, why: "плохие данные" }); continue; }
-        const g = await call("calendar.event.get", { type: "user", ownerId: uid, from: day, to: day });
+        const oday = /^\d{4}-\d{2}-\d{2}$/.test(full.split("@")[1] || "") ? full.split("@")[1] : day;   // искать встречу там, где она стоит сейчас в календаре (старая дата)
+        const g = await call("calendar.event.get", { type: "user", ownerId: uid, from: oday, to: oday });
         if (g?.error) { res.push({ id: full, ok: false, why: String(g.error_description || g.error) }); continue; }
         const all = Array.isArray(g?.result) ? g.result : [], e = all.find((x: any) => String(x.ID) === base) || null;
         if (!e) { res.push({ id: full, ok: false, why: "встреча в календаре не найдена (возможно, уже перенесена)" }); continue; }

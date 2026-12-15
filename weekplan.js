@@ -2227,7 +2227,7 @@ window.WKP_INIT = function (X) {
       toast("📅 Битрикс24: перенесено встреч " + ok + (bad.length ? ". Не записал: " + bad.map(x => { const it = items.find(i => i.id === x.id); return "«" + (it ? it.n : x.id) + "» — " + x.why; }).join("; ") : ""), { ms: bad.length ? 14000 : 6000 });
     } catch (e) { toast("📅 Битрикс24: " + (e && e.message || e) + ". В плане время изменено", { ms: 10000 }); }
   }
-  const b24Moved = from => WZ.rules.filter(r => r.b24 && r.b24o && (r.st !== r.b24o.st || r.dur !== r.b24o.dur) && r.org !== false && !r.rec).map(r => { const day = r.b24.slice(-10); return day >= from ? { id: r.b24.split("|")[0], from: day + " " + hh(r.st), to: day + " " + hh(r.st + r.dur), n: r.n } : null; }).filter(Boolean);
+  const b24Moved = from => WZ.rules.filter(r => r.b24 && r.b24o && (r.st !== r.b24o.st || r.dur !== r.b24o.dur || (r.b24o.day && wzDayOf(r) !== r.b24o.day)) && r.org !== false && !r.rec).map(r => { const day = wzDayOf(r) || r.b24.slice(-10); return day >= from ? { id: r.b24.split("|")[0], from: day + " " + hh(r.st), to: day + " " + hh(r.st + r.dur), n: r.n, r } : null; }).filter(Boolean);
   const b24Mm = x => { const m = /(\d{2}):(\d{2})$/.exec(x || ""); return m ? +m[1] * 60 + +m[2] : null; };
   const b24Span = e => { const a = b24Mm(e.at); if (a == null) return null; let b = b24Mm(e.end); if (b == null || b <= a || String(e.end).slice(0, 10) !== String(e.at).slice(0, 10)) b = a + 60; return { a, d: Math.max(5, Math.min(600, b - a)) }; };
   /* встречи календаря, убранные вручную, не возвращаем при следующем подтягивании */
@@ -2249,8 +2249,8 @@ window.WKP_INIT = function (X) {
       const di = ds.indexOf(String(e.at).slice(0, 10)); if (di < 0 || ds[di] < fr || e.allDay) { if (di >= 0 && e.allDay) skip++; return; }
       const sp = b24Span(e); if (!sp) return; if (dis[e.id + "|" + ds[di]]) return; if (wzMeetDup(keep, di, sp)) { dup++; return; }
       const dd = [false, false, false, false, false]; dd[di] = true; const o = old[e.id + "|" + ds[di]] || old[e.id];
-      const mvd = o && o.b24o && (o.st !== sp.a || o.dur !== sp.d) && o.b24o.st === sp.a && o.b24o.dur === sp.d;   // время в календаре то же, а ты его сдвинул — сохраняем твоё
-      keep.push({ kind: "slot", ev: true, n: e.name, st: mvd ? o.st : sp.a, dur: mvd ? o.dur : sp.d, days: dd, b24: e.id + "|" + ds[di], cat: (o && o.cat) || b24Cat(e.name), org: e.org, rec: e.rec || undefined, b24o: mvd ? { st: sp.a, dur: sp.d } : undefined }); n++;
+      const od = o && o.b24o && o.b24o.day || ds[di], mvd = o && o.b24o && o.b24o.st === sp.a && o.b24o.dur === sp.d && od === ds[di] && (o.st !== sp.a || o.dur !== sp.d || wzDayOf(o) !== ds[di]);   // время в календаре то же, а ты его сдвинул — сохраняем твоё
+      keep.push({ kind: "slot", ev: true, n: e.name, st: mvd ? o.st : sp.a, dur: mvd ? o.dur : sp.d, days: mvd ? o.days.slice() : dd, b24: e.id + "|" + ds[di], cat: (o && o.cat) || b24Cat(e.name), org: e.org, rec: e.rec || undefined, b24o: mvd ? { st: sp.a, dur: sp.d, day: ds[di] } : undefined }); n++;
     });
     const adSig = JSON.stringify(WZ.allday); if (silent && b24Sig(keep) === before && adSig === WZ.adSig) return; WZ.adSig = adSig;
     WZ.rules = keep; if (!silent) WZ.acc = ""; if (!WZ.am) WZ.am = "e"; WZ.lay = null; WZ.nw = null; wzDraw();
@@ -2520,13 +2520,14 @@ window.WKP_INIT = function (X) {
   }
   function wzCommit(rs) {
     const from = wzFrom(), R = revGet(W.mon), pr = R.revs[R.revs.length - 1], L = WZ.lay || wzLayout(), slots = [];
+    const B24U = (() => { try { return b24Moved(from); } catch (e) { return []; } })();
+    B24U.forEach(it => { const r = it.r, nd = it.from.slice(0, 10); if (r.b24.slice(-10) !== nd) { r.b24 = r.b24.split("@")[0] + "@" + nd + "|" + nd; r.b24o.day = nd; } delete it.r; r.b24o.st = r.st; r.b24o.dur = r.dur; });
     U.lock = true;
     try {
       if (pr) pr.slots.forEach(x => { if (x.day < from) slots.push(x); else if (x.id && S.tasks[x.id]) { if (x.ot) upd(x.id, { plan_start: null }); else deleteTask(x.id); } });
       days().forEach(d => { if (d < from) return; L.days[d].sl.forEach(s => { if (s.k.indexOf(OTP) === 0) { const rid = s.k.slice(OTP.length), rt = S.tasks[rid]; if (rt) { upd(rid, { plan_start: isoAt(d, clamp(Math.round(s.s), 0, 1440 - 5)), est_minutes: s.d }); slots.push({ day: d, t: s.t, cat: s.cat || null, s: s.s, m: s.d, k: s.k, ev: 0, id: rid, ot: 1 }); } return; } const t = mkQ({ title: s.t, category: s.cat, d: s.d }, d, s.s); slots.push({ day: d, t: s.t, cat: s.cat || null, s: s.s, m: s.d, k: s.k, ev: s.ev ? 1 : 0, id: t && t.id, b24: (s.fx && WZ.rules[s.ri] && WZ.rules[s.ri].b24) || undefined }); }); });
     } finally { U.lock = false; }
     const debt = wzDebt().map(x => ({ c: x.c, plan: x.plan, fact: x.fact, owe: x.owe, ch: (WZ.debt[x.c] || {}).ch || "keep" })), rev = { debt, n: R.revs.length + 1, at: nowStr(), from, reason: rs ? rs.text.trim() : "", chips: rs ? rs.chips.map(i => WZCH[i]) : [], slots, sum: wzSumOf(slots), state: JSON.parse(wzState()), per: WZ.per, wk: WZ.wk };
-    const B24U = (() => { try { return b24Moved(from); } catch (e) { return []; } })();
     R.revs.push(rev); { const H = R.b24 || (R.b24 = {}); WZ.rules.forEach(r => { if (r.b24) H[r.b24] = 1; }); } wzSave(); const CMP = (() => { try { return wzCmpData(L); } catch (e) { return null; } })(); WZ.open = false; wzPersist(null); WZ.rs = null; WZ.hs = false; { const o = document.getElementById("wz-ov"); if (o) o.remove(); } if (CMP) wzCmpShow(CMP, rev.n); else wzOkAnim(rev.n);
     revPush(W.mon).then(ok => toast("Ревизия " + rev.n + " утверждена" + (ok ? "" : " — сохранена только на этом устройстве, повторю при следующем открытии мастера"))); render();
     if (B24U.length) b24Push(B24U);
@@ -2573,7 +2574,7 @@ window.WKP_INIT = function (X) {
       else if (a === "skipday") WZ.skip[m.k + "|" + m.d] = 1;
       else if (a === "skipwk") { const c0 = WZ.cats.find(x => x.k === m.k); if (c0) c0.on = false; }
       else if (a === "rmev") wzRmRule(+ri);
-      else if (/^mvd\d$/.test(a)) { const r0 = WZ.rules[+ri], j = +a.slice(3); if (r0 && di >= 0 && j >= 0) { r0.days[di] = false; r0.days[j] = true; } }
+      else if (/^mvd\d$/.test(a)) { const r0 = WZ.rules[+ri], j = +a.slice(3); if (r0 && di >= 0 && j >= 0) { const nm = wzNoDay(r0); if (nm) { toast(nm); } else { wzMv0(r0); r0.days[di] = false; r0.days[j] = true; } } }
       else if (a === "rmday") { const r0 = WZ.rules[+ri]; if (r0 && di >= 0) r0.days[di] = false; }
       if (a === "pinall" || a === "pinday") wzResolve(m.k, a === "pinday" ? m.d : null); wzSave(); return wzDraw(); }
     if (z === "epx") { WZ.ep = null; return wzDraw(); }
@@ -2663,7 +2664,9 @@ window.WKP_INIT = function (X) {
     toast("Копия: " + WZD[nj] + " " + hh(ns) + " · Ctrl+Z вернёт"); wzSave(); wzDraw();
   }
   /* 🔒 дело/событие/встреча: запоминаем исходное время встречи из Битрикса (чтобы понять, что её сдвинули) */
-  const wzMv0 = r => { if (r && r.b24 && !r.b24o) r.b24o = { st: r.st, dur: r.dur }; };
+  const wzDayOf = r => { const i = (r.days || []).findIndex(Boolean); return i >= 0 ? days()[i] : null; };
+  const wzMv0 = r => { if (r && r.b24 && !r.b24o) r.b24o = { st: r.st, dur: r.dur, day: wzDayOf(r) }; };
+  const wzNoDay = r => r && r.b24 && (r.org === false || r.rec) ? (r.org === false ? "Эту встречу организует не ты — Битрикс24 её не перенесёт, переноси там" : "Повторяющуюся встречу на другой день не переношу (в Битриксе сдвинулась бы вся серия) — переноси там") : "";
   /* перетащил 🔒-плашку по вертикали: меняется время (только этого дня; если правило на несколько дней — этот день выделяется в своё событие) */
   function wzFxTime(g) {
     const r = g.ri >= 0 ? WZ.rules[g.ri] : null; if (!r) { wzDraw(); return; }
@@ -2680,7 +2683,7 @@ window.WKP_INIT = function (X) {
   function wzMoveDay(g) {
     const ds = days(), di = ds.indexOf(g.d), nj = ds.indexOf(g.nd); if (di < 0 || nj < 0) return;
     if (g.nd < wzFrom()) { toast("Прошедший день менять нельзя"); wzDraw(); return; }
-    if (g.fx) { const r = g.ri >= 0 ? WZ.rules[g.ri] : null; if (!r) { wzDraw(); return; } if (r.days[nj]) { toast("В этот день такое дело уже есть"); wzDraw(); return; } if (r.b24) { toast("Встречу из календаря на другой день не переношу — в Битриксе она останется на своём месте. Менять время внутри дня можно"); wzDraw(); return; } wzTx(() => { r.days[di] = false; r.days[nj] = true; if (g.ns != null && g.ns !== g.st) r.st = clamp(Math.round(g.ns), 0, 1440 - (r.dur || g.du)); }); toast("Перенёс на " + WZD[nj]); wzSave(); wzDraw(); return; }
+    if (g.fx) { const r = g.ri >= 0 ? WZ.rules[g.ri] : null; if (!r) { wzDraw(); return; } if (r.days[nj]) { toast("В этот день такое дело уже есть"); wzDraw(); return; } { const nm = wzNoDay(r); if (nm) { toast(nm); wzDraw(); return; } } wzTx(() => { wzMv0(r); r.days[di] = false; r.days[nj] = true; if (g.ns != null && g.ns !== g.st) r.st = clamp(Math.round(g.ns), 0, 1440 - (r.dur || g.du)); }); toast("Перенёс на " + WZD[nj]); wzSave(); wzDraw(); return; }
     const c = WZ.cats.find(x => x.k === g.k); if (!c) { wzDraw(); return; } if (c.days[nj]) { const k = c.k, od = ds[di], nd = ds[nj], tot = Math.min(600, (g.du || 0) + (wzSlot(nd, k) ? wzSlot(nd, k).d : 0)); wzTx(() => { c.days[di] = false; delete WZ.skip[k + "|" + od]; delete WZ.skip[k + "|" + nd]; delete WZ.dov[k + "|" + od]; delete WZ.pin[k + "|" + od]; WZ.dov[k + "|" + nd] = tot; wzResolve(k, nd); }); toast("«" + c.t + "» в " + WZD[nj] + " уже было — объединил: " + fdur(tot) + " · Ctrl+Z вернёт"); wzSave(); wzDraw(); return; }
     wzTx(() => {
       const ns = g.ns != null ? g.ns : g.st, k = c.k, od = ds[di], nd = ds[nj], dv = WZ.dov[k + "|" + od];
