@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "15.12 13:47";
+const BUILD = "15.12 16:26";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4807,7 +4807,7 @@ function settingsHTML() {
     sndHTML();
   else if (tab === "integ") { if (!B24.loaded) b24Load();
     b = G("Календарь Битрикс24", '<div class="srw col"><div class="srt"><b>Входящий вебхук</b><span>Битрикс24 → Разработчикам → Другое → Входящий вебхук, только право «Календарь» (calendar), остальные не нужны. Скопируй адрес и вставь сюда. Он хранится только в твоём аккаунте.</span></div><div class="src full"><input id="b24-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://компания.bitrix24.ru/rest/1/код/" style="width:100%" value="' + esc(ui.b24v != null ? ui.b24v : B24.url) + '"></div></div>' +
-      R("Действия", B24.url ? "Вебхук сохранён: встречи подтягиваются." : "Пока не задан — календарь не используется.", BT("b24save", "💾 Сохранить") + " " + BT("b24test", "🔎 Проверить") + " " + BT("b24wtest", "✏️ Проверить запись") + " " + BT("b24del", "🗑 Удалить", "color:#dc2626")) +
+      R("Действия", B24.url ? "Вебхук сохранён: встречи подтягиваются." : "Пока не задан — календарь не используется.", BT("b24save", "💾 Сохранить") + " " + BT("b24test", "🔎 Проверить") + " " + BT("b24wtest", "✏️ Проверить запись") + " " + BT("b24rooms", "🚪 Переговорки") + " " + BT("b24del", "🗑 Удалить", "color:#dc2626")) +
       '<div class="srw col"><div id="b24-res" class="gres">' + (ui.b24r || '<span style="color:var(--sub)">Нажми «Проверить» — покажу, сколько встреч сегодня.</span>') + "</div></div>") +
     '<div class="sgn">Что даёт вебхук: утром в будни приходит сводка «сегодня N встреч», новые и перенесённые встречи — уведомлением, а в «Плане недели» → мастер → шаг 5 кнопка «📅 Встречи из календаря» ставит их занятыми окнами. Удалишь адрес — приложение перестанет обращаться к календарю.</div>' +
 
@@ -6064,6 +6064,13 @@ const acts = {
   async b24wtest() { if (!B24.url) { b24Say('<span style="color:#dc2626">Сначала сохрани вебхук</span>'); return; } if (!confirm("Создать в твоём календаре Битрикс24 закрытое событие «Занят (проверка)» на завтра в 23:30 и сразу удалить его?")) return; b24Say("⏳ Пробую записать…");
     const j = await b24Call({ a: "wtest" }); if (!j || !j.ok) { b24Say('<span style="color:#dc2626">✗ Запись не вышла' + (j && j.step ? " (шаг: " + esc(j.step) + ")" : "") + ": " + esc((j && j.error) || "нет ответа") + "</span><br>Скорее всего, у вебхука нет права на запись в календарь — поправь права вебхука в Битрикс24."); return; }
     b24Say('<span style="color:#16a34a;font-weight:600">✓ Запись работает.</span> Событие создано' + (j.deleted ? " и удалено." : ', но удалить не вышло: <span style="color:#dc2626">' + esc(j.delError || "") + "</span> — удали «Занят (проверка…)» в календаре вручную.")); },
+  async b24rooms() { if (!B24.url) { b24Say('<span style="color:#dc2626">Сначала сохрани вебхук</span>'); return; } b24Say("⏳ Смотрю переговорки (только чтение)…");
+    const j = await b24Call({ a: "rooms" }); if (!j || !j.ok) { b24Say('<span style="color:#dc2626">✗ ' + esc((j && j.error) || "нет ответа") + "</span>"); return; }
+    const L = (t, arr, f, er) => "<b>" + t + "</b>: " + (er ? '<span style="color:#dc2626">ошибка — ' + esc(er) + "</span>" : arr.length ? "<br>" + arr.map(f).join("<br>") : "пусто");
+    const bk = j.bookings || {};
+    b24Say(L("Ресурсы (calendar.resource.list)", j.resources || [], r => "• " + esc(String(r.name)) + " <span style=\"color:var(--sub)\">id " + esc(String(r.id)) + "</span>", j.resErr) + "<br>" +
+      L("Места проведения (section location)", j.locSections || [], r => "• " + esc(String(r.name)) + " <span style=\"color:var(--sub)\">id " + esc(String(r.id)) + "</span>", j.locErr) + "<br><b>Брони ресурсов на 7 дн.</b>: " + (bk.err ? '<span style="color:#dc2626">ошибка — ' + esc(bk.err) + "</span>" : bk.skipped ? esc(bk.skipped) : bk.n + (bk.sample && bk.sample.length ? "<br>" + bk.sample.map(x => "• " + esc(String(x.from || "")) + " " + esc(String(x.name || "")) + " [loc " + esc(String(x.loc || "")) + "]").join("<br>") : "")) + "<br>" +
+      L("Мои встречи с переговоркой (из " + j.myEvents + ")", j.withLocation || [], x => "• " + esc(x.at) + " " + esc(x.name) + " → <code>" + esc(x.loc) + "</code>", j.evErr)); },
   async b24del() { if (!B24.url && !($("b24-url") || {}).value) return; if (!confirm("Удалить вебхук? Сводки и встречи в плане перестанут работать.")) return;
     try { const r = await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cfg"); if (r.error) throw r.error; await sb.from("user_settings").delete().eq("user_id", S.user.id).eq("key", "b24:cal"); B24.url = ""; try { localStorage.removeItem("mytasks_b24on"); } catch (e) {} ui.b24v = null; ui.b24r = ""; toast("Вебхук удалён"); render(); } catch (e) { b24Say('<span style="color:#dc2626">✗ Не вышло: ' + esc(e.message || e) + "</span>"); } },
   async gdiag() {

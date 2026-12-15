@@ -50,6 +50,25 @@ Deno.serve(async (req) => {
       const { evs } = await load(url, f, t);
       return out({ ok: true, events: evs.filter((e) => e.at.slice(0, 10) >= f && e.at.slice(0, 10) <= t) });
     }
+    if (b.a === "rooms") {   // диагностика переговорок (только чтение): ресурсы, места проведения, поле LOCATION у моих встреч, брони ресурсов на 7 дней
+      const sb = createClient(SU, sk, { auth: { persistSession: false } });
+      const { data: row } = await sb.from("user_settings").select("data").eq("user_id", u.id).eq("key", "b24:cfg").maybeSingle();
+      const url = String((row?.data as any)?.url || "").trim(); if (!url) return out({ ok: false, error: "no_hook" });
+      if (!hookOk(url)) return out({ ok: false, error: "Сохранённый адрес не похож на вебхук Битрикс24" });
+      const hk = url.endsWith("/") ? url : url + "/", uid = (/\/rest\/(\d+)\//.exec(hk) || [])[1] || "";
+      const call = async (m: string, q: Record<string, string>) => { try { const j = await (await fetch(hk + m + ".json?" + new URLSearchParams(q).toString(), { signal: AbortSignal.timeout(20000) })).json(); return j?.error ? { err: String(j.error_description || j.error).slice(0, 200) } : { res: j?.result }; } catch (e) { return { err: String((e as any)?.message || e).slice(0, 200) }; } };
+      const f = day(0), t = day(7);
+      const rl = await call("calendar.resource.list", {});
+      const rs: any[] = Array.isArray((rl as any).res) ? (rl as any).res : [];
+      const sl = await call("calendar.section.get", { type: "location" });
+      const sls: any[] = Array.isArray((sl as any).res) ? (sl as any).res : [];
+      let bk: any = { skipped: "нет ресурсов" };
+      if (rs.length) { try { const q = new URLSearchParams(); rs.slice(0, 30).forEach((r, i) => q.set("filter[resourceTypeIdList][" + i + "]", String(r.ID ?? r.id))); q.set("filter[from]", f); q.set("filter[to]", t); const j = await (await fetch(hk + "calendar.resource.booking.list.json?" + q.toString(), { signal: AbortSignal.timeout(20000) })).json(); bk = j?.error ? { err: String(j.error_description || j.error).slice(0, 200) } : { n: Array.isArray(j?.result) ? j.result.length : 0, sample: (Array.isArray(j?.result) ? j.result : []).slice(0, 5).map((x: any) => ({ id: x.ID, name: x.NAME, from: x.DATE_FROM, to: x.DATE_TO, loc: x.LOCATION, sec: x.SECTION_ID })) }; } catch (e) { bk = { err: String((e as any)?.message || e).slice(0, 200) }; } }
+      const ev = await call("calendar.event.get", { type: "user", ownerId: uid, from: f, to: t });
+      const evs: any[] = Array.isArray((ev as any).res) ? (ev as any).res : [];
+      const withLoc = evs.filter((e) => String(e.LOCATION || "").trim()).slice(0, 12).map((e) => ({ name: String(e.NAME || "").slice(0, 60), at: String(e.DATE_FROM || ""), loc: String(e.LOCATION), meeting: e.IS_MEETING === "Y" }));
+      return out({ ok: true, resources: rs.slice(0, 40).map((r) => ({ id: r.ID ?? r.id, name: r.NAME ?? r.name, type: r.TYPE ?? r.type })), resErr: (rl as any).err || "", locSections: sls.slice(0, 40).map((x) => ({ id: x.ID, name: x.NAME, type: x.CAL_TYPE })), locErr: (sl as any).err || "", bookings: bk, myEvents: evs.length, withLocation: withLoc, evErr: (ev as any).err || "" });
+    }
     if (b.a === "wtest") {   // проверка права записи: создаёт закрытое событие «Занят (проверка)» на завтра 23:30–23:35 и сразу удаляет
       const sb = createClient(SU, sk, { auth: { persistSession: false } });
       const { data: row } = await sb.from("user_settings").select("data").eq("user_id", u.id).eq("key", "b24:cfg").maybeSingle();
