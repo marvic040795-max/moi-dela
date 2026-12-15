@@ -1109,7 +1109,7 @@ window.WKP_INIT = function (X) {
         const fa = F[d].filter(f => f.l.task_id === t.id).reduce((s, f) => s + f.d, 0);
         h += '<div class="wp-t' + (W.nocat && !catMain(t) ? " nc" : "") + (t.done ? " dn" : "") + (!t.done && d < today ? " late" : "") + (W.sel === t.id ? " sel" : "") + (ht <= 30 ? " sm" : "") + '" data-id="' + t.id + '" tabindex="0" role="button" aria-label="' + esc(tName(t) + ", " + hh(x.s) + "–" + hh(x.e) + (t.done ? ", выполнена" : "")) + '" title="' + esc(t.title || "") + '" style="top:' + top + "px;height:" + ht + "px;left:" + l.l * w + "%;width:calc(" + w + "% - 3px);--c:" + colorOf(t) + ";--fg:" + fgOf(colorOf(t)) + '">'
           + (W.inl && W.inl.id === t.id ? '<input class="wp-in" value="' + esc(t.title || "") + '">' : "<b>" + (isCopy(t) ? "↻ " : "") + esc(tName(t)) + "</b>")
-          + "<span class=\"wp-tm\">" + hh(x.s) + "–" + hh(x.e) + " · " + fdur(x.d) + (ht > 30 && fa ? " · факт " + fh(fa) : "") + "</span>" + '<button type="button" class="wp-x" data-a="wpunplan" data-id="' + t.id + '" aria-label="Снять с плана" title="Снять с плана">✕</button><i class="wp-rt"></i><i class="wp-rs"></i></div>';
+          + "<span class=\"wp-tm\">" + hh(x.s) + "–" + hh(x.e) + " · " + fdur(x.d) + (ht > 30 && fa ? " · факт " + fh(fa) : "") + (roomFor(t) ? " · 🚪 " + esc(roomFor(t)) : "") + "</span>" + '<button type="button" class="wp-x" data-a="wpunplan" data-id="' + t.id + '" aria-label="Снять с плана" title="Снять с плана">✕</button><i class="wp-rt"></i><i class="wp-rs"></i></div>';
       });
       if (d === cd && (W.pf === "td" || W.pf === "all") && !W.q) { const pv = previewDay(d); pv.forEach(g => { const top = (g.s - lo * 60) * PM, ht = Math.max(16, g.d * PM - 2); h += '<div class="wp-t gh' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + 'px;left:0;width:calc(100% - 3px);--c:' + colorOf(g.t) + '"><b><em>' + g.n + "</em>" + esc(tName(g.t)) + '</b><span class="wp-tm">' + hh(g.s) + "–" + hh(g.s + g.d) + " · " + fdur(g.d) + " · предпросмотр</span></div>"; }); }
       if (W.inl && W.inl.d === d) h += '<div class="wp-t new" style="top:' + (W.inl.m - lo * 60) * PM + "px;height:" + ((W.inl.dur || 60) * PM - 2) + 'px;left:0;width:calc(100% - 3px);--c:#8b919b"><input class="wp-in" placeholder="Название задачи…"></div>';
@@ -1449,9 +1449,9 @@ window.WKP_INIT = function (X) {
   const wgHwBig = (d, src) => { const el = d.createElement("div"); el.id = "hw-big"; el.style.cssText = "position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:8px;box-sizing:border-box;cursor:zoom-out"; el.innerHTML = '<img src="' + src + '" style="max-width:100%;height:auto;border-radius:6px">'; const kd = ev => { if (ev.key === "Escape") { ev.preventDefault(); el.remove(); } if (!el.isConnected) d.removeEventListener("keydown", kd, true); }; el.onclick = () => { el.remove(); d.removeEventListener("keydown", kd, true); }; d.addEventListener("keydown", kd, true); d.body.appendChild(el); };
   function wgDet(t) { const x = String(t.title || ""), i = x.indexOf("__"); let d = i > 0 ? x.slice(i + 2) : x.split("\n").slice(1).join(" "); d = d.replace(/^_+/, "").replace(/\s+/g, " ").trim(); const n = String(t.note || "").replace(/\s+/g, " ").trim(); if (n) d = d ? d + " — " + n : n; return d; }
   function wgBody(st) {
-    const c = st.cur, x = st.nxt, nxl = x ? '<div class="nx">Дальше: <b>' + hh(x.s) + "</b> " + esc(tName(x.t)) + "</div>" : '<div class="nx">Дальше задач на сегодня нет</div>';
+    const c = st.cur, x = st.nxt, nxl = x ? '<div class="nx">Дальше: <b>' + hh(x.s) + "</b> " + esc(tName(x.t)) + (roomFor(x.t) ? " · 🚪 " + esc(roomFor(x.t)) : "") + "</div>" : '<div class="nx">Дальше задач на сегодня нет</div>';
     if (c) { const tot = c.e - c.s, pc = Math.min(100, Math.max(0, Math.round((st.n - c.s) / tot * 100))), col = colorOf(c.t);
-      return '<div class="lb" style="color:' + col + '">СЕЙЧАС</div><div class="tr"><div class="ti" title="' + esc(c.t.title || "") + '">' + esc(tName(c.t)) + '</div>' + wgTag(c.t) + '</div><div class="tm">' + hh(c.s) + "–" + hh(c.e) + " · осталось <b>" + wgDur(c.e - st.n) + '</b></div>' + wgCat(c.t, tName(c.t)) + (wgDet(c.t) ? '<div class="dt" title="' + esc(wgDet(c.t)) + '">' + esc(wgDet(c.t)) + "</div>" : "") + wgHow(c.t) + '<div class="bar"><i style="width:' + pc + "%;background:" + col + '"></i></div>' + nxl; }
+      return '<div class="lb" style="color:' + col + '">СЕЙЧАС</div><div class="tr"><div class="ti" title="' + esc(c.t.title || "") + '">' + esc(tName(c.t)) + '</div>' + wgTag(c.t) + '</div><div class="tm">' + hh(c.s) + "–" + hh(c.e) + " · осталось <b>" + wgDur(c.e - st.n) + '</b>' + (roomFor(c.t) ? " · 🚪 " + esc(roomFor(c.t)) : "") + '</div>' + wgCat(c.t, tName(c.t)) + (wgDet(c.t) ? '<div class="dt" title="' + esc(wgDet(c.t)) + '">' + esc(wgDet(c.t)) + "</div>" : "") + wgHow(c.t) + '<div class="bar"><i style="width:' + pc + "%;background:" + col + '"></i></div>' + nxl; }
     if (WG.idle === "next" && x) return '<div class="lb">ДАЛЬШЕ</div><div class="ti">' + esc(tName(x.t)) + '</div><div class="tm">в <b>' + hh(x.s) + "</b> · через " + wgDur(x.s - st.n) + " · " + wgDur(x.e - x.s) + "</div>";
     if (WG.idle === "none") return '<div class="lb">СЕЙЧАС</div><div class="ti">—</div>' + nxl;
     return '<div class="lb">СВОБОДНО</div><div class="ti">' + (x ? "до " + hh(x.s) + " (" + wgDur(x.s - st.n) + ")" : "на сегодня задач в плане больше нет") + "</div>" + (x ? nxl : "");
@@ -2191,7 +2191,7 @@ window.WKP_INIT = function (X) {
       if (e.allDay || String(e.at).slice(0, 10) !== d) return; if (b24Dis()[e.id + "|" + d]) return; const sp = b24Span(e); if (!sp || sp.a + sp.d <= lo * 60 || sp.a >= W.hi * 60) return;
       if (pl.some(x => x.s < sp.a + sp.d && x.e > sp.a && (x.t.title || "").trim().toLowerCase() === String(e.name || "").trim().toLowerCase())) return;
       const col = catCol(b24Cat(e.name)) || "#7b8794", top = (sp.a - lo * 60) * PM, ht = Math.max(16, sp.d * PM - 2);
-      o += '<div class="wp-bx' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + "px;--c:" + col + '" title="' + esc("Встреча из календаря Битрикс24: " + e.name + " " + hh(sp.a) + "–" + hh(sp.a + sp.d) + ". Нажми ✕, чтобы скрыть") + '"><button type="button" class="bxx" data-a="wpbxhide" data-k="' + esc(e.id + "|" + d) + '" aria-label="Скрыть">✕</button><b>📅 ' + esc(e.name || "Встреча") + '</b><span>' + hh(sp.a) + "–" + hh(sp.a + sp.d) + "</span></div>";
+      o += '<div class="wp-bx' + (ht <= 30 ? " sm" : "") + '" style="top:' + top + "px;height:" + ht + "px;--c:" + col + '" title="' + esc("Встреча из календаря Битрикс24: " + e.name + " " + hh(sp.a) + "–" + hh(sp.a + sp.d) + ". Нажми ✕, чтобы скрыть") + '"><button type="button" class="bxx" data-a="wpbxhide" data-k="' + esc(e.id + "|" + d) + '" aria-label="Скрыть">✕</button><b>📅 ' + esc(e.name || "Встреча") + '</b><span>' + hh(sp.a) + "–" + hh(sp.a + sp.d) + (e.loc && RM.ok && rmId(e.loc) ? " · 🚪 " + esc(rmShort(rmId(e.loc)).replace(/^\d\s*этаж\s*/i, "")) : "") + "</span></div>";
     });
     return o;
   }
@@ -2250,6 +2250,16 @@ window.WKP_INIT = function (X) {
   }
   const rmAll = () => WZ.rules.map((r, i) => ({ r, i, c: rmConf(r) })).filter(x => x.c.length);
   const rmTag = s => { const r = s.fx && s.ri != null && WZ.rules[s.ri]; if (!r || !r.loc || !RM.ok) return ""; const n = rmShort(r.loc); return n ? ' <span class="rmt" title="Переговорка: ' + esc(rmName(r.loc)) + '">🚪' + esc(n.replace(/^\d\s*этаж\s*/i, "")) + "</span>" : ""; };
+  /* комната встречи для плитки/виджета: ищем встречу календаря с тем же названием и началом */
+  function roomFor(t) {
+    try {
+      if (!t || !t.plan_start) return ""; const d = dayOf(t.plan_start), mon = addDays(d, -((parseISO(d).getDay() + 6) % 7)), c = b24View(mon);
+      if (!RM.ok && !RM.busyLoad && !RM.tried) { RM.tried = 1; rmLoad().then(() => { if (viewOn() && !W.an) render(); }); }
+      if (!c || !c.j || !RM.ok) return ""; const s0 = minOf(t.plan_start), nm = wnrm(t.title || "");
+      const e = (c.j.events || []).find(x => !x.allDay && String(x.at).slice(0, 10) === d && b24Mm(x.at) === s0 && wnrm(x.name || "") === nm);
+      return e && e.loc ? rmShort(rmId(e.loc)).replace(/^\d\s*этаж\s*/i, "") : "";
+    } catch (e) { return ""; }
+  }
   const rmCls = s => { const r = s.fx && s.ri != null && WZ.rules[s.ri]; return r && rmConf(r).length ? " rcf" : ""; };
   function rmNearest(r, room) {
     const d = wzDayOf(r), out = []; for (let t = WS(); t + r.dur <= 21 * 60; t += 15) if (!rmBusy(room, d, t, r.dur, r).length) out.push(t);
