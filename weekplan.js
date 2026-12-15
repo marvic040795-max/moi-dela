@@ -2245,6 +2245,11 @@ window.WKP_INIT = function (X) {
   }
   /* автоподхват встреч для утверждённых недель: свободное окно — просто занимаем (задача «Совещание» + слот ревизии), пересечение с делом плана — предупреждение, править в мастере */
   let B24RUN = false;
+  function b24Note(head, text, day) {   // отмена/перенос встречи: тост + системное уведомление + крупное окно (ПК)
+    toast("🗓 " + head + ": " + text.replace(/\n/g, " "), { ms: 20000 });
+    try { wgNotify("🗓 " + head, text.replace(/\n/g, " · "), "wg-b24x", {}); } catch (e) {}
+    try { if (window.__bigNote) window.__bigNote(head, text, () => { try { if (day) { W.mon = wkMon(day); } X.goView ? X.goView("wkplan") : 0; render(); } catch (e) {} }); } catch (e) {}
+  }
   async function b24Auto() {
     if (B24RUN || !S.user || !sb() || document.visibilityState !== "visible") return; B24RUN = true;
     try {
@@ -2260,12 +2265,12 @@ window.WKP_INIT = function (X) {
         // встреча перенесена на другой день или отменена — убираем свою плашку; сдвинута по времени — двигаем, если нет пересечения
         if (!(j.events || []).length && tr.length >= 3) { /* пустой ответ при многих плашках — не доверяем, ничего не удаляем */ } else tr.forEach(x => {
           const e = evk[x.b24];
-          if (!e) { if (x.id && S.tasks[x.id] && !S.tasks[x.id].done) { U.lock = true; try { deleteTask(x.id); } finally { U.lock = false; } } rev.slots.splice(rev.slots.indexOf(x), 1); delete H[x.b24]; ch++; toast("🗓 Встреча «" + x.t + "» (" + wzDL(x.day) + " " + hh(x.s) + ") отменена или перенесена — убрал из плана", { ms: 12000 }); return; }
+          if (!e) { if (x.id && S.tasks[x.id] && !S.tasks[x.id].done) { U.lock = true; try { deleteTask(x.id); } finally { U.lock = false; } } rev.slots.splice(rev.slots.indexOf(x), 1); delete H[x.b24]; ch++; b24Note("Встреча отменена или перенесена", "«" + x.t + "»\nбыло " + wzDL(x.day) + " " + hh(x.s) + "–" + hh(x.s + x.m) + ". Убрал из плана — окно освободилось", x.day); return; }
           const sp = b24Span(e); if (!sp || (sp.a === x.s && sp.d === x.m)) return;
           const cf = planOf(x.day).filter(q => q.t.id !== x.id && !q.t.done && q.s < sp.a + sp.d && q.e > sp.a), lu = sp.a < LUNCH[1] && sp.a + sp.d > LUNCH[0], sig = sp.a + "-" + sp.d;
-          if (cf.length || lu) { if (M[x.b24] !== sig) { M[x.b24] = sig; ch++; toast("🗓 Встреча «" + x.t + "» сдвинута на " + hh(sp.a) + "–" + hh(sp.a + sp.d) + " и " + (cf.length ? "пересекается с «" + (cf[0].t.title || "делом плана") + "»" : "попадает на обед") + ". Поправь план в мастере", { ms: 20000 }); } return; }
+          if (cf.length || lu) { if (M[x.b24] !== sig) { M[x.b24] = sig; ch++; b24Note("Встреча сдвинута", "«" + x.t + "» теперь " + hh(sp.a) + "–" + hh(sp.a + sp.d) + " и " + (cf.length ? "пересекается с «" + (cf[0].t.title || "делом плана") + "»" : "попадает на обед") + ".\nПоправь план в мастере", x.day); } return; }
           if (x.id && S.tasks[x.id]) { U.lock = true; try { upd(x.id, { plan_start: isoAt(x.day, sp.a), est_minutes: sp.d }); } finally { U.lock = false; } }
-          x.s = sp.a; x.m = sp.d; delete M[x.b24]; ch++;
+          b24Note("Встреча перенесена", "«" + x.t + "»\nбыло " + wzDL(x.day) + " " + hh(x.s) + ", стало " + hh(sp.a) + "–" + hh(sp.a + sp.d) + ". Окно в плане освободилось", x.day); x.s = sp.a; x.m = sp.d; delete M[x.b24]; ch++;
         });
         // события «на весь день» (командировка, отпуск, выходной): план такого дня стоит пересмотреть — один раз предупреждаем
         (j.events || []).forEach(e => { const day = String(e.at).slice(0, 10); if (!e.allDay || dm.indexOf(day) < 0 || day < t) return; const k = "ad|" + e.id + "|" + day; if (H[k]) return; H[k] = 2; ch++; toast("🗓 На весь день " + wzDL(day) + ": «" + e.name + "». План этого дня стоит пересмотреть в мастере", { ms: 20000 }); });

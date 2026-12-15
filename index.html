@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "15.12 07:21";
+const BUILD = "15.12 08:22";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1336,6 +1336,15 @@ function brAct(a) {
   brDraw();
 }
 function brAdd(t) { if (!brOn()) return false; if (!BR.q.some(x => x.id === t.id)) BR.q.push({ id: t.id, at: t.remind_at }); brDraw(); return true; }
+window.__bigNote = function (head, text, openFn) {   // крупное информационное окно (ПК): «Понял» / «Открыть план»
+  if (!brOn()) return false;
+  brDocs().forEach(d => { try { const old = d.getElementById("bn-ov"); if (old) old.remove(); if (!d.getElementById("br-css")) { const st = d.createElement("style"); st.id = "br-css"; st.textContent = BRCSS; (d.head || d.documentElement).appendChild(st); }
+    const o = d.createElement("div"); o.id = "bn-ov"; o.className = "br-ov"; o.setAttribute("role", "alertdialog");
+    o.innerHTML = '<div class="br-c" style="border-top-color:#e8590c"><button type="button" class="br-x" data-bn="ok" aria-label="Закрыть">✕</button><div class="br-i">🗓</div><div class="br-h" style="color:#c2410c">' + esc(head) + '</div><div class="br-n" style="font-size:18px;white-space:pre-line">' + esc(text) + '</div><div class="br-b"><button type="button" data-bn="ok" style="background:#e8590c;border-color:#e8590c;color:#fff">Понял</button>' + (openFn ? '<button type="button" data-bn="open">Открыть план</button>' : "") + '</div></div>';
+    o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-bn]"); if (!b) return; brDocs().forEach(x => { try { const q = x.getElementById("bn-ov"); if (q) q.remove(); } catch (e) {} }); if (b.dataset.bn === "open" && openFn) { try { window.focus(); } catch (e) {} openFn(); } });
+    d.body.appendChild(o); } catch (e) {} });
+  try { window.focus(); } catch (e) {} snd("remind"); return true;
+};
 function fireReminder(t) {
   ui.alerts.unshift({ id: t.id, title: t.title, at: t.remind_at }); snd("remind");
   if (!brAdd(t)) toast("🔔 " + t.title, { ms: 20000, buttons: [["Открыть", () => { selId = t.id; render(); }], ["Выполнено", () => { toggleDone(t.id); render(); }]] });
@@ -7744,7 +7753,7 @@ Object.assign(acts, {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }

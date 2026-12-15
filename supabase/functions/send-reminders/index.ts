@@ -149,14 +149,22 @@ Deno.serve(async (req) => {
             const key = e.id + "|" + dd, hit = (rev.slots || []).find((x: any) => x.day === dd && x.b24 !== key && x.s < b && x.s + x.m > a);
             return hit ? String(hit.t || hit.cat || "дело плана") : (a < 780 && b > 720 ? "обед" : null);
           };
-          const seen = st.seen || null, ns: Record<string, string> = {};
-          for (const e of evs) ns[e.id] = e.at;
+          const seen = st.seen || null, ns: Record<string, string> = {}, nm0: Record<string, string> = (st as any).nm || {}, nm: Record<string, string> = {};
+          for (const e of evs) { ns[e.id] = e.at; nm[e.id] = e.name; }
+          const wd = (at: string) => (at.slice(0, 10) === day ? "сегодня" : dm(at.slice(0, 10))) + " " + at.slice(11);
+          // отменённые и перенесённые на другой день: встреча была в списке, теперь её нет (перенос на другой день = другой id@дата)
+          if (seen) for (const id of Object.keys(seen)) {
+            if (id in ns || seen[id].slice(0, 10) < day || seen[id] < nl.toISOString().slice(0, 16).replace("T", " ")) continue;
+            const base = id.split("@")[0], to = evs.find((e) => e.id.split("@")[0] === base && !(e.id in seen)), name = nm0[id] || "Встреча";
+            await send(to ? "🗓 Встреча перенесена" : "🗓 Встреча отменена", name + "\nбыло " + wd(seen[id]) + (to ? ", стало " + wd(to.at) : "") + ". Окно в плане освободилось", "cal-gone-" + id.slice(0, 30));
+          }
           if (seen) for (const e of evs) {
             const isNew = !(e.id in seen); if (!isNew && seen[e.id] === e.at) continue;
+            if (!isNew && seen[e.id] !== e.at && !(await confl(e))) { await send("🗓 Встреча перенесена", e.name + "\nбыло " + wd(seen[e.id]) + ", стало " + wd(e.at) + ". Окно в плане освободилось", "cal-mv-" + e.id.slice(0, 30)); continue; }
             const c = await confl(e); if (!c) continue;   // без пересечения с планом — не беспокоим
             await send(isNew ? "🗓 Новая встреча пересекается с планом" : "🗓 Встреча перенесена — пересекается с планом", (e.at.slice(0, 10) === day ? "сегодня" : dm(e.at.slice(0, 10))) + " " + hhmm(e) + " · " + e.name + "\nПересечение: «" + c + "». Поправь план в мастере недели", (isNew ? "cal-new-" : "cal-mv-") + e.id.slice(0, 30));
           }
-          st.seen = ns;
+          st.seen = ns; (st as any).nm = nm;
           await sb.from("user_settings").upsert({ user_id: owner, key: "b24:cal", data: st, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
         }
       }
