@@ -1559,12 +1559,12 @@ window.WKP_INIT = function (X) {
   const wgDLab = d => { const x = new Date(d + "T12:00:00"); return WDN[x.getDay()] + " " + x.getDate() + " " + WMN[x.getMonth()]; };
   /* день: внесено (без обеда), пропуски внутри рабочего окна (сегодня — до «сейчас», прошлый день — до конца рабочего дня или последней записи), конец последней записи */
   function wgDayInfo(day) {
-    const iv = []; let lunch = 0;
-    for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.start_at || !l.end_at || dayOf(l.start_at) !== day) continue; const a = Date.parse(l.start_at), b = Date.parse(l.end_at); if (!(b > a)) continue; iv.push([a, b]); if (l.wcat && catGroup(l.wcat) === "Обед") lunch += (b - a) / 60000; }
+    const iv = []; let lunch = 0, ab = 0;
+    for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.start_at || !l.end_at || dayOf(l.start_at) !== day) continue; const a = Date.parse(l.start_at), b = Date.parse(l.end_at); if (!(b > a)) continue; iv.push([a, b]); if (l.wcat && catGroup(l.wcat) === "Обед") lunch += (b - a) / 60000; else if (l.wcat && isAbs(l.wcat)) ab += (b - a) / 60000; }
     iv.sort((x, y) => x[0] - y[0]); const mg = []; iv.forEach(x => { const t = mg[mg.length - 1]; if (t && x[0] <= t[1]) t[1] = Math.max(t[1], x[1]); else mg.push([x[0], x[1]]); });
     const all = mg.reduce((q, x) => q + (x[1] - x[0]) / 60000, 0), last = mg.length ? mg[mg.length - 1][1] : 0, s0 = wgMs(WS(), day), e0 = day === todayISO() ? Date.now() : Math.max(wgMs(WE(), day), last), gaps = []; let cur = s0;
     mg.forEach(x => { if (x[0] > cur) gaps.push([cur, Math.min(x[0], e0)]); cur = Math.max(cur, x[1]); }); if (e0 > cur) gaps.push([cur, e0]);
-    return { rec: Math.max(0, all - lunch), last, gaps: gaps.filter(g => g[1] - g[0] >= 59000), norm: capM() / 1 };
+    return { rec: Math.max(0, all - lunch - ab), ab, last, gaps: gaps.filter(g => g[1] - g[0] >= 59000), norm: capM() / 1 };
   }
   let WGDX = false;   // полоска из 7 дней раскрыта?
   function wgDayBar() {
@@ -1639,7 +1639,7 @@ window.WKP_INIT = function (X) {
   function wgListHTML(day) {
     const L = wgLog(day), tot = L.reduce((q, l) => q + Math.max(0, (Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000), 0), bg = {}; L.forEach(l => { const g = l.wcat ? catGroup(l.wcat) : ""; if (g) bg[g] = (bg[g] || 0) + (Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000; });
     day = day || todayISO(); const I = wgDayInfo(day), past = day !== todayISO(), miss = Math.max(0, I.norm - I.rec), pc = I.norm > 0 ? Math.min(100, Math.round(I.rec / I.norm * 100)) : 0, items = [], endD = past || Date.now() >= wgMs(WE(), day);
-    let h = '<div class="hl"><div class="hh"><b>' + (past ? wgDLab(day) : "Сегодня") + "</b><span>внесено <b>" + wgDur(Math.round(I.rec)) + "</b> из " + wgDur(Math.round(I.norm)) + '</span></div><div class="ad"><button type="button" class="ab" data-g="addany" title="Внести дело за любое время этого дня: начало и конец можно поправить в форме">＋ внести дело за любое время</button></div><div class="bb dp" title="Сколько рабочей нормы дня уже внесено"><i style="width:' + pc + '%;background:' + (miss < 1 ? "#2f9e5f" : endD ? "#e0a100" : "var(--acc)") + '"></i></div>'
+    let h = '<div class="hl"><div class="hh"><b>' + (past ? wgDLab(day) : "Сегодня") + "</b><span>внесено <b>" + wgDur(Math.round(I.rec)) + "</b> из " + wgDur(Math.round(I.norm)) + (I.ab >= 1 ? " · отсутствие " + wgDur(Math.round(I.ab)) : "") + '</span></div><div class="ad"><button type="button" class="ab" data-g="addany" title="Внести дело за любое время этого дня: начало и конец можно поправить в форме">＋ внести дело за любое время</button></div><div class="bb dp" title="Сколько рабочей нормы дня уже внесено"><i style="width:' + pc + '%;background:' + (miss < 1 ? "#2f9e5f" : endD ? "#e0a100" : "var(--acc)") + '"></i></div>'
       + (miss < 1 ? '<div class="dsm ok">норма дня набрана ✓</div>' : endD ? '<div class="dsm">до нормы дня не хватает <b>' + wgDur(Math.round(miss)) + "</b></div>" : "")
       + (wgRepMin(day) >= 0.5 ? '<div class="dsr">📝 на внесение отчётов ушло <b>' + wgDur(Math.max(1, Math.round(wgRepMin(day)))) + "</b></div>" : "");
     const grow = (a, b, t) => '<div class="gp" data-g="gap" data-a="' + a + '" data-b="' + b + '" title="Нажми — внести дела на этот отрезок"><span class="t">' + wgHM(a) + "–" + (t || wgHM(b)) + '</span><span class="d">' + wgDur(Math.round((b - a) / 60000)) + '</span><span class="x">пропуск — внести</span></div>';
