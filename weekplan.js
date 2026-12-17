@@ -103,7 +103,7 @@ window.WKP_INIT = function (X) {
     }
     return { by, info };
   }
-  if (window.APP_CONFIG && APP_CONFIG.TEST) window.__wkp = { W, RMq: () => RM, rmAll: () => rmAll(), WZq: () => WZ, b24v: () => B24V, catCol, bud: d => wgBud(d), budHTML: (d, c) => wgBudHTML(d, c), csum: d => wgCatSumHTML(d), wgs: () => WG, RC: () => RC, rcMatch: v => rcCatMatch(v), rcDates, xParse, loadXlsx: () => loadXlsx(), render: () => render(), nc: () => ({ NC, run: ncRun, model: ncModel, rows: () => anRows(AN.cf || "2026-01-01", "2026-12-31") }) };
+  if (window.APP_CONFIG && APP_CONFIG.TEST) window.__wkp = { W, RMq: () => RM, rmAll: () => rmAll(), WZq: () => WZ, b24v: () => B24V, catCol, bud: d => wgBud(d), budHTML: (d, c) => wgBudHTML(d, c), mtt: () => mtTick(), mts: () => MT, csum: d => wgCatSumHTML(d), wgs: () => WG, RC: () => RC, rcMatch: v => rcCatMatch(v), rcDates, xParse, loadXlsx: () => loadXlsx(), render: () => render(), nc: () => ({ NC, run: ncRun, model: ncModel, rows: () => anRows(AN.cf || "2026-01-01", "2026-12-31") }) };
   const xInfoTxt = i => i ? "записей " + i.n + (i.n ? " (" + i.min.slice(8) + "." + i.min.slice(5, 7) + "." + i.min.slice(0, 4) + " – " + i.max.slice(8) + "." + i.max.slice(5, 7) + "." + i.max.slice(0, 4) + ")" : "") + (i.lunch ? ", обедов " + i.lunch : "") + (i.nodate ? ", без даты " + i.nodate : "") + (i.noend ? ", без конца " + i.noend : "") + (i.zero ? ", нулевых " + i.zero : "") : "";
   async function xIngest(f) { await loadXlsx(); const { by, info } = xParse(await f.arrayBuffer()); W.xl = { by, name: f.name, mtime: f.lastModified, at: Date.now(), info }; idb.set("data", { by, name: f.name, mtime: f.lastModified, at: W.xl.at, info }); if (!info.n) toast("В файле нет записей: " + xInfoTxt(info)); }
   async function xRead(h) { xBusy = true; try { await xIngest(await h.getFile()); } catch (e) { toast("Факт из Excel: " + (e.message || e)); } xBusy = false; }
@@ -1405,7 +1405,7 @@ window.WKP_INIT = function (X) {
     const pl = document.querySelector(".wp-pl"); if (pl) pl.innerHTML = plRows(panelItems());   // только список, без полной перерисовки приложения
   });
   /* ===== Виджет «Сейчас по плану»: плавающее окошко (Document Picture-in-Picture) + напоминания о слотах ===== */
-  const WG = Object.assign({ on: false, want: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free", ask: 15, cm: false, gp: 1010, ev: 1020, ids: 10 }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
+  const WG = Object.assign({ on: false, want: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free", ask: 15, cm: false, trm: 5, gp: 1010, ev: 1020, ids: 10 }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
   const wgSave = () => { try { localStorage.setItem("mytasks_wpwg", JSON.stringify(WG)); } catch (e) {} };
   let WGW = null, WGH = "";
   const wgOpened = () => !!(WGW && !WGW.closed);
@@ -1846,7 +1846,7 @@ window.WKP_INIT = function (X) {
       + sel("ev", [[0, "выкл"], [1020, "17:00"], [1050, "17:30"], [1110, "18:30"]], "Итог дня — в")
       + sel("ids", [[0, "выкл"], [5, "5 мин"], [10, "10 мин"], [15, "15 мин"], [30, "30 мин"]], "Простой: спросить, если не было")
       + sel("gp", [[0, "выкл"], [990, "16:30"], [1010, "16:50"], [1050, "17:30"], [1110, "18:30"]], "О пропусках за день — в")
-      + '<div class="at">ЕЩЁ</div>' + ck("ns", "В начале слота: «Сейчас: …»") + sel("pre", mins([3, 5, 10, 15]), "О следующей — за") + sel("ne", mins([3, 5, 10, 15]), "«Пора заканчивать» — за")
+      + '<div class="at">ЕЩЁ</div>' + ck("ns", "В начале слота: «Сейчас: …»") + sel("pre", mins([3, 5, 10, 15]), "О следующей — за") + sel("ne", mins([3, 5, 10, 15]), "«Пора заканчивать» — за") + sel("trm", mins([3, 5, 10]), "Крупное окно «переход» — за")
       + sel("idle", [["free", "«Свободно до …»"], ["next", "Следующая задача"], ["none", "Ничего"]], "Если слота нет")
       + '<div class="ar" style="margin-top:10px"><button type="button" data-ap="xl" title="Журнал за неделю или день строками для Excel">⧉ Факт для Excel</button><button type="button" data-ap="test">Проверить уведомление</button></div>';
   }
@@ -1944,7 +1944,18 @@ window.WKP_INIT = function (X) {
   const mtLead = () => { try { const v = +localStorage.getItem("mytasks_mtlead"); return v > 0 ? v : 10; } catch (e) { return 10; } };
   const mtOnCfg = () => { try { return localStorage.getItem("mytasks_mtoff") !== "1"; } catch (e) { return true; } };
   function mtList() { const td = todayISO(), n = wgNow(), a = []; for (const id in S.tasks) { const t = S.tasks[id]; if (t.done || !t.plan_start || dayOf(t.plan_start) !== td) continue; const cm = catMain(t); if (!cm || !/совещан|отсутств/i.test(cm.name)) continue; const s = minOf(t.plan_start), e = Math.min(s + (t.est_minutes || 30), 1440); if (n < e) a.push({ t, s, e, k: t.id + "@" + t.plan_start }); } return a.sort((x, y) => x.s - y.s); }
-  function mtHTML(m, n) { const left = m.s - n, ab = isAbsT(m.t), ww = ab ? "Отсутствие" : "Совещание", ttl = left > 0 ? ww + " через " + wgDur(left) : ww + " уже идёт", nm = tName(m.t); return '<div class="mt-c"><div class="mt-i">' + (ab ? "🚪" : "🗓") + '</div><div class="mt-h">' + esc(ttl) + '</div><div class="mt-n">' + esc(nm) + '</div><div class="mt-t">' + hh(m.s) + "–" + hh(m.e) + '</div><div class="mt-b"><button type="button" data-mt="ok">Понял</button><button type="button" data-mt="snz">Напомнить через 5 мин</button></div></div>'; }
+  /* крупное окно «переход»: за N мин до конца текущей плановой задачи (и начала следующей); совещания/отсутствие — своей плашкой */
+  function mtTr(n) {
+    const lead = +WG.trm; if (!lead) return null; const st = wgState(), c = st.cur, x = st.nxt, isM = t => { const cm = catMain(t); return !!(cm && /совещан|отсутств/i.test(cm.name)); }, cc = c && !isM(c.t) ? c : null, xx = x && !isM(x.t) ? x : null;
+    if (cc && cc.e - n <= lead && cc.e - cc.s > lead) { const nx = xx && xx.s - cc.e <= 15 ? xx : null; return { k: "tr" + cc.t.id + ">" + (nx ? nx.t.id : "") + "@" + cc.e, s: cc.e, a: tName(cc.t), b: nx ? tName(nx.t) : "", bs: nx ? nx.s : 0, left: cc.e - n, tr: 1 }; }
+    if (!c && xx && xx.s - n <= lead) return { k: "tr>" + xx.t.id + "@" + xx.s, s: xx.s, a: "", b: tName(xx.t), bs: xx.s, left: xx.s - n, tr: 1 };
+    return null;
+  }
+  function mtHTML(m, n) {
+    if (m.tr) { const L = wgDur(Math.max(1, m.left)), ttl = m.a && m.b ? "Через " + L + " переход" : m.a ? "Через " + L + " конец задачи" : "Через " + L + " начало задачи", nm = m.a && m.b ? m.a + " → " + m.b : (m.a || m.b), tm = m.a && m.b ? "до " + hh(m.s) + (m.bs && m.bs !== m.s ? ", следующая с " + hh(m.bs) : "") : (m.a ? "до " + hh(m.s) : "с " + hh(m.s));
+      return '<div class="mt-c"><div class="mt-i">⏭</div><div class="mt-h">' + esc(ttl) + '</div><div class="mt-n">' + esc(nm) + '</div><div class="mt-t">' + esc(tm) + '</div><div class="mt-b"><button type="button" data-mt="ok">Понял</button></div></div>'; }
+    return mtHTML0(m, n); }
+  function mtHTML0(m, n) { const left = m.s - n, ab = isAbsT(m.t), ww = ab ? "Отсутствие" : "Совещание", ttl = left > 0 ? ww + " через " + wgDur(left) : ww + " уже идёт", nm = tName(m.t); return '<div class="mt-c"><div class="mt-i">' + (ab ? "🚪" : "🗓") + '</div><div class="mt-h">' + esc(ttl) + '</div><div class="mt-n">' + esc(nm) + '</div><div class="mt-t">' + hh(m.s) + "–" + hh(m.e) + '</div><div class="mt-b"><button type="button" data-mt="ok">Понял</button><button type="button" data-mt="snz">Напомнить через 5 мин</button></div></div>'; }
   const MTCSS = ".mt-ov{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.62);font:16px system-ui,sans-serif;animation:mtIn .25s ease}@keyframes mtIn{from{opacity:0}to{opacity:1}}.mt-c{background:#fff;color:#1d2733;border-radius:20px;padding:26px 32px;text-align:center;min-width:300px;max-width:min(520px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4);border-top:8px solid #e8590c}.mt-i{font-size:44px}.mt-h{font-size:22px;font-weight:700;margin:6px 0 10px;color:#c2410c}.mt-n{font-size:20px;font-weight:600;word-break:break-word}.mt-t{font-size:16px;color:#556;margin:6px 0 18px}.mt-b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.mt-b button{font:inherit;font-weight:600;padding:12px 22px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#1d2733}.mt-b button[data-mt=ok]{background:#e8590c;border-color:#e8590c;color:#fff}.mt-b button:hover{filter:brightness(.95)}@media(prefers-reduced-motion:reduce){.mt-ov{animation:none}}";
   window.__brHook = { docs: () => { try { return typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.document ? [WGW.document] : []; } catch (e) { return []; } },
     grow: () => { try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo && !MT.wsz) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 440), Math.max(MT.wsz[1], 420)); } } catch (e) {} },
@@ -1957,15 +1968,19 @@ window.WKP_INIT = function (X) {
       o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-mt]"); if (b) mtHide(b.dataset.mt === "snz"); }); }
       const h = mtHTML(m, n); if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } });
     if (first) { try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 420), Math.max(MT.wsz[1], 360)); WGW.focus && WGW.focus(); } } catch (e) {} try { window.focus(); } catch (e) {}
+      if (m.tr) wgNotify("⏭ Через " + wgDur(Math.max(1, m.left)) + (m.a && m.b ? " переход" : m.a ? " конец задачи" : " начало задачи"), (m.a && m.b ? m.a + " → " + m.b : (m.a || m.b)) + " · нажми, чтобы открыть", "wg-tr", { wga: 0 }); else
       wgNotify((isAbsT(m.t) ? "🚪 Отсутствие через " : "🗓 Совещание через ") + wgDur(Math.max(1, m.s - n)) + ": " + tName(m.t), hh(m.s) + "–" + hh(m.e) + " · нажми, чтобы открыть", "wg-mt", { wga: 0 });
       let k = 0; const bp = () => { wgBeep(); if (++k < 3 && MT.shown === m) setTimeout(bp, 700); }; bp(); }
   }
   function mtTick() {
     if (!mtOnCfg()) { if (MT.shown) mtHide(true); return; }
-    const n = wgNow(), lead = mtLead(), list = mtList();
+    const n = wgNow(), lead = mtLead(), list = mtList(), sent = k => { try { return !!wgSent.k[k]; } catch (e) { return false; } };
+    const mDue = list.filter(m => m.s - n <= lead && n < m.e && !((MT.snz[m.k] || 0) > Date.now()) && !sent("mtd" + m.k));
+    if (MT.shown && MT.shown.tr) { const t2 = mtTr(n); if (!t2 || t2.k !== MT.shown.k || Date.now() - MT.shown.at > 120000 || mDue.length) mtHide(false); else { MT.shown.left = t2.left; mtShow(MT.shown, n); return; } }
     if (MT.shown && !list.some(x => x.k === MT.shown.k)) { mtHide(true); return; }
     if (MT.shown) { mtShow(list.find(x => x.k === MT.shown.k), n); return; }
     for (const m of list) { if (m.s - n > lead || n >= m.e) continue; if ((MT.snz[m.k] || 0) > Date.now()) continue; try { if (wgSent.k["mtd" + m.k]) continue; } catch (e) {} mtShow(m, n); break; }
+    if (!MT.shown && WG.on) { const t2 = mtTr(n); if (t2 && !sent("mtd" + t2.k)) { t2.at = Date.now(); mtShow(t2, n); } }
   }
   function wgTick() {
     try { mtTick(); } catch (e) {}
