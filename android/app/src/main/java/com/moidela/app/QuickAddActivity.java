@@ -90,8 +90,6 @@ public class QuickAddActivity extends Activity {
             if (videoId == null) { videoId = "__video"; listIds.add(videoId); listNames.add("📺 Видео (создам)"); }
         }
         final String vId = videoId;
-        final Runnable[] yesHook = new Runnable[1];
-        final boolean[] ans = new boolean[1];   // ответили на «Это видео?»
         spList = new Spinner(this);
         spList.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, listNames));
         String want = filesId != null ? filesId : presetList != null ? presetList : Store.p(this).getString("lastlist", "");
@@ -158,38 +156,15 @@ public class QuickAddActivity extends Activity {
             spList.setSelection(listIds.indexOf(vId));
             l.addView(vq); l.addView(l1); l.addView(spList);
             l1.setVisibility(View.GONE); spList.setVisibility(View.GONE);
-            yes.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { spList.setSelection(listIds.indexOf(vId)); vq.setVisibility(View.GONE); ans[0] = true; if (yesHook[0] != null) yesHook[0].run(); } });
-            no.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { spList.setSelection(0); ans[0] = true; vq.setVisibility(View.GONE); l1.setVisibility(View.VISIBLE); spList.setVisibility(View.VISIBLE); } });
+            yes.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { spList.setSelection(listIds.indexOf(vId)); vq.setVisibility(View.GONE); } });
+            no.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { spList.setSelection(0); vq.setVisibility(View.GONE); l1.setVisibility(View.VISIBLE); spList.setVisibility(View.VISIBLE); } });
         } else { l.addView(l1); l.addView(spList); }
         TextView l2 = new TextView(this); l2.setText("Срок"); l2.setPadding(0, pd / 2, 0, 0); l.addView(l2);
         l.addView(spDue);
-        final Button dl = new Button(this);
-        dl.setText("⬇ Скачать видео на телефон");
-        dl.setVisibility(View.GONE);
-        l.addView(dl);
         l.addView(ok);
         setContentView(l);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         ok.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { submit(); } });
-        if (vId != null) {   // выбран список «Видео» → появляется «Скачать»: вместо добавления дела качаем ролик в «Фильмы/Мои дела»
-            final Runnable updDl = new Runnable() { public void run() {
-                int p = spList.getSelectedItemPosition();
-                dl.setVisibility(ans[0] && p >= 0 && p < listIds.size() && vId.equals(listIds.get(p)) ? View.VISIBLE : View.GONE);
-            } };
-            spList.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                public void onItemSelected(AdapterView<?> p, View v, int i, long id) { updDl.run(); }
-                public void onNothingSelected(AdapterView<?> p) {}
-            });
-            updDl.run();
-            dl.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://(?:www\\.|m\\.|music\\.)?(?:youtube\\.com|youtu\\.be)/\\S+", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(et.getText().toString());
-                if (!m.find()) { Toast.makeText(QuickAddActivity.this, "В тексте нет ссылки на YouTube", Toast.LENGTH_SHORT).show(); return; }
-                VideoDlService.start(getApplicationContext(), m.group());
-                Toast.makeText(QuickAddActivity.this, "Скачиваю — прогресс в шторке", Toast.LENGTH_LONG).show();
-                finish();
-            } });
-            yesHook[0] = updDl;
-        }
         if (in.getBooleanExtra("voice", false)) {
             try {
                 Intent r = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
