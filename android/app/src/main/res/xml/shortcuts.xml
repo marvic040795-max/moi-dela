@@ -9,4 +9,7 @@
     <shortcut android:shortcutId="journal" android:enabled="true" android:icon="@drawable/sc_journal" android:shortcutShortLabel="@string/sc_journal_s" android:shortcutLongLabel="@string/sc_journal_l">
         <intent android:action="android.intent.action.VIEW" android:data="https://moi-dela-app.pages.dev/?app=journal" android:targetPackage="com.moidela.app" android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity" />
     </shortcut>
+    <shortcut android:shortcutId="whatdid" android:enabled="true" android:icon="@drawable/sc_journal" android:shortcutShortLabel="@string/sc_wd_s" android:shortcutLongLabel="@string/sc_wd_l">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.moidela.app" android:targetClass="com.moidela.app.JournalActivity" />
+    </shortcut>
 </shortcuts>

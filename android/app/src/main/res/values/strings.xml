@@ -6,6 +6,8 @@
     <string name="sc_tasks_l">Мои дела</string>
     <string name="sc_journal_s">Журнал</string>
     <string name="sc_journal_l">Журнал</string>
+    <string name="sc_wd_s">Что делал?</string>
+    <string name="sc_wd_l">Что делал?</string>
     <string name="sc_food_s">Питание</string>
     <string name="sc_food_l">Питание</string>
     <string name="sc_add_s">Добавить</string>
