@@ -1960,14 +1960,22 @@ window.WKP_INIT = function (X) {
   window.__brHook = { docs: () => { try { return typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.document ? [WGW.document] : []; } catch (e) { return []; } },
     grow: () => { try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo && !MT.wsz) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 440), Math.max(MT.wsz[1], 420)); } } catch (e) {} },
     shrink: () => { try { if (!MT.shown && MT.wsz && WGW && !WGW.closed) { WGW.resizeTo(MT.wsz[0], MT.wsz[1]); MT.wsz = null; } } catch (e) {} } };
-  function mtDocs() { const a = [document]; try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.document) a.push(WGW.document); } catch (e) {} return a; }
-  function mtHide(snooze) { const m = MT.shown; if (!m) return; if (snooze) MT.snz[m.k] = Date.now() + 5 * 60000; else wgOnce("mtd" + m.k); mtDocs().forEach(d => { const o = d.getElementById("mt-ov"); if (o) o.remove(); }); try { if (MT.wsz && WGW && !WGW.closed) WGW.resizeTo(MT.wsz[0], MT.wsz[1]); } catch (e) {} MT.wsz = null; MT.shown = null; }
+  function mtDocs() { const a = [document], pop = MT.pop && !MT.pop.closed ? MT.pop : null; try { if (pop) a.push(pop.document); else if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.document) a.push(WGW.document); } catch (e) {} return a; }
+  /* «переход»: отдельное окно по центру экрана (Document PiP двигать нельзя, а страница сайта может быть закрыта другими окнами) */
+  function mtPop() {
+    if (MT.pop && !MT.pop.closed) return true; MT.pop = null; if (!wgIsPip()) return false;
+    const sc = WGW.screen || screen, w = 480, h = 400, fe = "popup,width=" + w + ",height=" + h + ",left=" + Math.round((sc.availLeft || 0) + (sc.availWidth - w) / 2) + ",top=" + Math.round((sc.availTop || 0) + (sc.availHeight - h) / 2);
+    let pop = null; try { pop = WGW.open("", "wpwg_tr", fe); } catch (e) {} if (!pop) try { pop = window.open("", "wpwg_tr", fe); } catch (e) {}
+    if (!pop) { if (!mtPop.w) { mtPop.w = 1; toast("Чтобы окно «переход» появлялось по центру экрана, разреши сайту всплывающие окна"); } return false; }
+    try { pop.document.title = "Переход"; pop.document.body.style.margin = "0"; pop.focus(); } catch (e) {} MT.pop = pop; return true;
+  }
+  function mtHide(snooze) { const m = MT.shown; if (!m) return; if (snooze) MT.snz[m.k] = Date.now() + 5 * 60000; else wgOnce("mtd" + m.k); mtDocs().forEach(d => { const o = d.getElementById("mt-ov"); if (o) o.remove(); }); try { if (MT.pop && !MT.pop.closed) MT.pop.close(); } catch (e) {} MT.pop = null; try { if (MT.wsz && WGW && !WGW.closed) WGW.resizeTo(MT.wsz[0], MT.wsz[1]); } catch (e) {} MT.wsz = null; MT.shown = null; }
   function mtShow(m, n) {
-    const first = !MT.shown || MT.shown.k !== m.k; MT.shown = m;
+    const first = !MT.shown || MT.shown.k !== m.k; MT.shown = m; if (first && m.tr) mtPop();
     mtDocs().forEach(d => { let o = d.getElementById("mt-ov"); if (!o) { if (!d.getElementById("mt-css")) { const st = d.createElement("style"); st.id = "mt-css"; st.textContent = MTCSS; (d.head || d.documentElement).appendChild(st); } o = d.createElement("div"); o.id = "mt-ov"; o.className = "mt-ov"; o.setAttribute("role", "alertdialog"); o.setAttribute("aria-label", "Совещание"); d.body.appendChild(o);
       o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-mt]"); if (b) mtHide(b.dataset.mt === "snz"); }); }
       const h = mtHTML(m, n); if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } });
-    if (first) { try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 420), Math.max(MT.wsz[1], 360)); WGW.focus && WGW.focus(); } } catch (e) {} try { window.focus(); } catch (e) {}
+    if (first) { try { if (!(MT.pop && !MT.pop.closed) && typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 420), Math.max(MT.wsz[1], 360)); WGW.focus && WGW.focus(); } } catch (e) {} try { window.focus(); } catch (e) {}
       if (m.tr) wgNotify("⏭ Через " + wgDur(Math.max(1, m.left)) + (m.a && m.b ? " переход" : m.a ? " конец задачи" : " начало задачи"), (m.a && m.b ? m.a + " → " + m.b : (m.a || m.b)) + " · нажми, чтобы открыть", "wg-tr", { wga: 0 }); else
       wgNotify((isAbsT(m.t) ? "🚪 Отсутствие через " : "🗓 Совещание через ") + wgDur(Math.max(1, m.s - n)) + ": " + tName(m.t), hh(m.s) + "–" + hh(m.e) + " · нажми, чтобы открыть", "wg-mt", { wga: 0 });
       let k = 0; const bp = () => { wgBeep(); if (++k < 3 && MT.shown === m) setTimeout(bp, 700); }; bp(); }
