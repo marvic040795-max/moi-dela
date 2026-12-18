@@ -88,7 +88,7 @@ public class JournalActivity extends Activity {
     final ArrayList<Object[]> hist = new ArrayList<>();       // {title, tag, n}
 
     class Item {
-        boolean atWas;
+        boolean atWas; long fix = -1;
         LinearLayout root, drop;
         TextView num, min, x;
         EditText title, tag;
@@ -337,8 +337,21 @@ public class JournalActivity extends Activity {
         it.title.setMaxLines(4); it.title.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1); tl.leftMargin = dp(10);
         r1.addView(it.title, tl);
-        it.min = tv("", 13.5f, cMin, true); it.min.setGravity(Gravity.END); it.min.setMinWidth(dp(54));
-        r1.addView(it.min);
+        final EditText mf = new EditText(this); it.min = mf;
+        mf.setTextSize(13.5f); mf.setTextColor(cMin); mf.setTypeface(Typeface.DEFAULT_BOLD); mf.setSingleLine(); mf.setGravity(Gravity.CENTER);
+        mf.setInputType(InputType.TYPE_CLASS_TEXT); mf.setImeOptions(EditorInfo.IME_ACTION_DONE); mf.setSelectAllOnFocus(false);
+        mf.setBackground(rrs(cFld, 10, cBd2, 2)); mf.setPadding(dp(6), dp(7), dp(6), dp(7));
+        mf.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence x, int a, int b, int c) {}
+            public void onTextChanged(CharSequence x, int a, int b, int c) {}
+            public void afterTextChanged(Editable e) { if (it.prog) return; it.fix = parseMin(e.toString()); split(); }
+        });
+        mf.setOnFocusChangeListener(new View.OnFocusChangeListener() { public void onFocusChange(View v, boolean f) {
+            if (f && it.fix < 0) { it.prog = true; mf.setText(""); it.prog = false; }
+            if (!f) split();
+        } });
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(dp(66), -2); ml.leftMargin = dp(6);
+        r1.addView(mf, ml);
         it.x = tv("×", 20, cMut, false); it.x.setGravity(Gravity.CENTER);
         it.x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { removeItem(it); } });
         r1.addView(it.x, new LinearLayout.LayoutParams(dp(30), dp(40)));
@@ -408,7 +421,7 @@ public class JournalActivity extends Activity {
     void scrollTo(final View v) { body.postDelayed(new Runnable() { public void run() { int[] a = new int[2], b = new int[2]; v.getLocationInWindow(a); body.getLocationInWindow(b); int bottom = a[1] + v.getHeight() - b[1]; if (bottom > body.getHeight()) body.smoothScrollBy(0, bottom - body.getHeight() + dp(12)); } }, 120); }
 
     void removeItem(Item it) {
-        if (items.size() <= 1) { it.prog = true; it.title.setText(""); it.tag.setText(""); it.prog = false; it.tagMan = false; it.tagAuto = false; it.val = ""; it.valMan = false; paintVal(it); split(); return; }
+        if (items.size() <= 1) { it.prog = true; it.title.setText(""); it.tag.setText(""); it.prog = false; it.tagMan = false; it.tagAuto = false; it.val = ""; it.valMan = false; it.fix = -1; paintVal(it); split(); return; }
         list.removeView(it.root); items.remove(it); renum(); ensureEmpty(); split();
     }
     /** последняя строка всегда пустая: заполнил — появилась следующая; лишних пустых не держим */
@@ -512,22 +525,56 @@ public class JournalActivity extends Activity {
         }
     }
 
-    /** поровну: доля на каждое заполненное дело; итог внизу */
+    /** «90», «1:30», «1,5ч», «45м» → мс; пусто/непонятно → -1 (считается само) */
+    static long parseMin(String t) {
+        t = t.trim().toLowerCase(Locale.ROOT).replace(',', '.'); if (t.length() == 0) return -1;
+        try {
+            if (t.contains(":")) { String[] a = t.split(":"); return (Long.parseLong(a[0].trim()) * 60 + Long.parseLong(a[1].replaceAll("[^0-9]", ""))) * 60000L; }
+            boolean h = t.endsWith("ч") || t.endsWith("h"); String n = t.replaceAll("[^0-9.]", ""); if (n.length() == 0) return -1;
+            double v = Double.parseDouble(n); long ms = Math.round(v * (h ? 60 : 1)) * 60000L; return ms > 0 ? ms : -1;
+        } catch (Throwable e) { return -1; }
+    }
+    String allocErr = "";
+    /** длительности дел: заданные руками фиксированы, остаток отрезка делится поровну между остальными; -1 = дело пустое */
+    long[] alloc() {
+        long tot = endT - start; int n = 0, na = 0; long fx = 0;
+        for (Item it : items) if (it.filled()) { n++; if (it.fix >= 0) fx += it.fix; else na++; }
+        long[] r = new long[items.size()]; java.util.Arrays.fill(r, -1); allocErr = "";
+        if (n == 0) return r;
+        long rest = tot - fx;
+        if (na > 0) { if (rest < 60000L * na) allocErr = rest <= 0 ? "заданное время больше отрезка" : "на остальные дела не хватает времени"; }
+        else if (rest < -30000L) allocErr = "заданное время больше отрезка на " + dur(-rest);
+        else if (rest > 30000L) allocErr = "осталось " + dur(rest) + " — оставь одно дело без времени";
+        long auto = na > 0 ? Math.max(0, rest) / na : 0; int seenA = 0; long used = 0; int lastI = -1;
+        for (int i = 0; i < items.size(); i++) {
+            Item it = items.get(i); if (!it.filled()) continue;
+            if (it.fix >= 0) r[i] = it.fix; else { seenA++; r[i] = seenA == na ? Math.max(0, rest) - auto * (na - 1) : auto; }
+            used += r[i]; lastI = i;
+        }
+        if (na == 0 && allocErr.length() == 0 && lastI >= 0) r[lastI] += tot - used;
+        return r;
+    }
+    /** итог внизу, длительности в полях */
     void split() {
         if (sumL == null) return;
-        int n = 0, noTag = 0;
-        for (Item it : items) if (it.filled()) { n++; if (it.tag.getText().toString().trim().length() == 0) noTag++; }
-        long tot = endT - start, per = n > 0 ? tot / n : tot;
+        int n = 0, noTag = 0, nf = 0;
+        for (Item it : items) if (it.filled()) { n++; if (it.fix >= 0) nf++; if (it.tag.getText().toString().trim().length() == 0) noTag++; }
+        long tot = endT - start; long[] a = alloc();
         for (int i = 0; i < items.size(); i++) {
             Item it = items.get(i);
-            it.min.setText(it.filled() || (n == 0 && i == 0) ? hmm(per) : "");
+            it.min.setTextColor(it.fix >= 0 ? cTx : cMin);
+            it.min.setTypeface(it.fix >= 0 ? Typeface.DEFAULT_BOLD : Typeface.defaultFromStyle(Typeface.ITALIC));
+            if (it.min.hasFocus()) continue;
+            String tx = it.filled() ? hmm(it.fix >= 0 ? it.fix : a[i]) : (n == 0 && i == 0 ? hmm(tot) : "");
+            if (!tx.equals(it.min.getText().toString())) { it.prog = true; it.min.setText(tx); it.prog = false; }
         }
+        boolean bad = allocErr.length() > 0;
         if (n == 0) { sumL.setText("1 дело"); sumR.setText("всё время на него"); }
-        else if (n == 1) { sumL.setText("1 дело · " + dur(tot)); sumR.setText(noTag > 0 ? "нет тега" : "всё время на него"); }
-        else { sumL.setText(n + " " + plural(n) + " · по " + dur(per)); sumR.setText(noTag > 0 ? (noTag == 1 ? "у одного нет тега" : "без тега: " + noTag) : "время делится поровну"); }
-        sumR.setTextColor(noTag > 0 ? WARN : cMut);
+        else if (n == 1 && nf == 0) { sumL.setText("1 дело · " + dur(tot)); sumR.setText(noTag > 0 ? "нет тега" : "всё время на него"); }
+        else { sumL.setText(n + " " + plural(n) + (nf > 0 ? " · заданы вручную: " + nf : " · по " + dur(tot / n))); sumR.setText(bad ? allocErr : noTag > 0 ? (noTag == 1 ? "у одного нет тега" : "без тега: " + noTag) : nf > 0 ? "остаток делится сам" : "время делится поровну"); }
+        sumR.setTextColor(bad ? 0xFFDC2626 : noTag > 0 ? WARN : cMut);
         saveB.setText(n > 1 ? "Записать · " + n + " " + plural(n) : "Записать");
-        saveB.setAlpha(n > 0 ? 1f : 0.45f);
+        saveB.setAlpha(n > 0 && !bad ? 1f : 0.45f);
     }
     static String plural(int n) { int m = n % 100, k = n % 10; return (m >= 11 && m <= 14) ? "дел" : k == 1 ? "дело" : (k >= 2 && k <= 4) ? "дела" : "дел"; }
 
@@ -540,14 +587,15 @@ public class JournalActivity extends Activity {
         long tot = endT - start;
         if (tot < 60000L * f.size()) { Toast.makeText(this, "Отрезок слишком короткий для " + f.size() + " " + plural(f.size()), Toast.LENGTH_SHORT).show(); return; }
         final Context c = getApplicationContext();
-        long per = tot / f.size();
-        String lastT = "", lastC = "";
+        long[] al = alloc();
+        if (allocErr.length() > 0) { Toast.makeText(this, "Время не сходится: " + allocErr, Toast.LENGTH_LONG).show(); return; }
+        long acc = 0; String lastT = "", lastC = "";
         for (int i = 0; i < f.size(); i++) {
             Item it = f.get(i);
             String tg = it.tag.getText().toString().trim().replace(",", " ");
             String t = it.title.getText().toString().trim();
             if (t.length() == 0) { t = tg; for (String[] g : goals) if (g[0].equalsIgnoreCase(tg) && g[1].length() > 0) t = g[1]; if (t.startsWith("🎯")) t = t.substring(2).trim(); }
-            long s0 = start + per * i, e0 = i == f.size() - 1 ? endT : s0 + per;
+            long s0 = start + acc, e0 = i == f.size() - 1 ? endT : s0 + al[items.indexOf(it)]; acc = e0 - start;
             JQueue.add(c, t, s0, e0, tg, it.val);
             pushRecent(c, t, tg); learn(c, t, tg);
             lastT = t; lastC = tg;
