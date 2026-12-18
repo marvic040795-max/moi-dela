@@ -88,6 +88,7 @@ public class JournalActivity extends Activity {
     final ArrayList<Object[]> hist = new ArrayList<>();       // {title, tag, n}
 
     class Item {
+        boolean atWas;
         LinearLayout root, drop;
         TextView num, min, x;
         EditText title, tag;
@@ -387,8 +388,9 @@ public class JournalActivity extends Activity {
             }
         });
         it.tag.setOnFocusChangeListener(new View.OnFocusChangeListener() { public void onFocusChange(View v, boolean f) {
-            if (f) { if (it.tagAuto) { it.tag.selectAll(); } drawDrop(it); it.drop.setVisibility(View.VISIBLE); scrollTo(it.drop); }
-            else it.drop.setVisibility(View.GONE);
+            if (f) { if (it.tagAuto) { it.prog = true; it.tag.setText(""); it.prog = false; it.tagAuto = false; it.tagMan = false; it.tag.setTextColor(cTx); it.tag.setTypeface(Typeface.DEFAULT); it.atWas = true; }
+                drawDrop(it); it.drop.setVisibility(View.VISIBLE); scrollTo(it.drop); }
+            else { it.drop.setVisibility(View.GONE); if (it.atWas && it.tag.getText().toString().trim().length() == 0) { it.atWas = false; autoTag(it); } it.atWas = false; }
         } });
         it.tag.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { drawDrop(it); it.drop.setVisibility(View.VISIBLE); scrollTo(it.drop); } });
         it.tag.setOnEditorActionListener(new TextView.OnEditorActionListener() { public boolean onEditorAction(TextView v, int a, KeyEvent ev) {
@@ -441,6 +443,7 @@ public class JournalActivity extends Activity {
         ensureEmpty(); split();
     }
     void autoTag(Item it) {
+        if (it.tag.hasFocus()) return;
         String g = guessTag(it.title.getText().toString());
         if (g.length() > 0) { if (!g.equals(it.tag.getText().toString())) setTag(it, g, true); }
         else if (it.tagAuto) { setTag(it, "", true); it.tagAuto = false; }
