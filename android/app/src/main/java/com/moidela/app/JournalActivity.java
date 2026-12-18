@@ -544,16 +544,15 @@ public class JournalActivity extends Activity {
         long rest = tot - fx;
         if (na > 0) { if (rest < 60000L * na) allocErr = rest <= 0 ? "заданное время больше отрезка" : "на остальные дела не хватает времени"; }
         else if (rest < -30000L) allocErr = "заданное время больше отрезка на " + dur(-rest);
-        else if (rest > 30000L) allocErr = "осталось " + dur(rest) + " — оставь одно дело без времени";
         long auto = na > 0 ? Math.max(0, rest) / na : 0; int seenA = 0; long used = 0; int lastI = -1;
         for (int i = 0; i < items.size(); i++) {
             Item it = items.get(i); if (!it.filled()) continue;
             if (it.fix >= 0) r[i] = it.fix; else { seenA++; r[i] = seenA == na ? Math.max(0, rest) - auto * (na - 1) : auto; }
             used += r[i]; lastI = i;
         }
-        if (na == 0 && allocErr.length() == 0 && lastI >= 0) r[lastI] += tot - used;
         return r;
     }
+    static long sumOf(long[] a) { long t = 0; for (long x : a) if (x > 0) t += x; return t; }
     /** итог внизу, длительности в полях */
     void split() {
         if (sumL == null) return;
@@ -571,7 +570,7 @@ public class JournalActivity extends Activity {
         boolean bad = allocErr.length() > 0;
         if (n == 0) { sumL.setText("1 дело"); sumR.setText("всё время на него"); }
         else if (n == 1 && nf == 0) { sumL.setText("1 дело · " + dur(tot)); sumR.setText(noTag > 0 ? "нет тега" : "всё время на него"); }
-        else { sumL.setText(n + " " + plural(n) + (nf > 0 ? " · заданы вручную: " + nf : " · по " + dur(tot / n))); sumR.setText(bad ? allocErr : noTag > 0 ? (noTag == 1 ? "у одного нет тега" : "без тега: " + noTag) : nf > 0 ? "остаток делится сам" : "время делится поровну"); }
+        else { sumL.setText(n + " " + plural(n) + (nf > 0 ? " · заданы вручную: " + nf : " · по " + dur(tot / n))); sumR.setText(bad ? allocErr : noTag > 0 ? (noTag == 1 ? "у одного нет тега" : "без тега: " + noTag) : nf > 0 ? (nf == n ? (tot - sumOf(a) > 30000L ? "свободно останется " + dur(tot - sumOf(a)) : "") : "остаток делится сам") : "время делится поровну"); }
         sumR.setTextColor(bad ? 0xFFDC2626 : noTag > 0 ? WARN : cMut);
         saveB.setText(n > 1 ? "Записать · " + n + " " + plural(n) : "Записать");
         saveB.setAlpha(n > 0 && !bad ? 1f : 0.45f);
@@ -589,18 +588,20 @@ public class JournalActivity extends Activity {
         final Context c = getApplicationContext();
         long[] al = alloc();
         if (allocErr.length() > 0) { Toast.makeText(this, "Время не сходится: " + allocErr, Toast.LENGTH_LONG).show(); return; }
+        boolean part = true; for (Item it : f) if (it.fix < 0) part = false;
+        long endEff = part ? start + sumOf(al) : endT;
         long acc = 0; String lastT = "", lastC = "";
         for (int i = 0; i < f.size(); i++) {
             Item it = f.get(i);
             String tg = it.tag.getText().toString().trim().replace(",", " ");
             String t = it.title.getText().toString().trim();
             if (t.length() == 0) { t = tg; for (String[] g : goals) if (g[0].equalsIgnoreCase(tg) && g[1].length() > 0) t = g[1]; if (t.startsWith("🎯")) t = t.substring(2).trim(); }
-            long s0 = start + acc, e0 = i == f.size() - 1 ? endT : s0 + al[items.indexOf(it)]; acc = e0 - start;
+            long s0 = start + acc, e0 = i == f.size() - 1 && !part ? endT : s0 + al[items.indexOf(it)]; acc = e0 - start;
             JQueue.add(c, t, s0, e0, tg, it.val);
             pushRecent(c, t, tg); learn(c, t, tg);
             lastT = t; lastC = tg;
         }
-        Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", endT).putString("jl_title", lastT).putString("jl_cat", lastC).apply();
+        Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", endEff).putString("jl_title", lastT).putString("jl_cat", lastC).apply();
         PingReceiver.cancel(c);
         JournalWidget.refreshAll(c);
         final int nn = f.size();

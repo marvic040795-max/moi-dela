@@ -46,6 +46,7 @@ public class LyricsListener extends NotificationListenerService {
     @Override public void onListenerDisconnected() {
         try { if (msm != null) msm.removeOnActiveSessionsChangedListener(sl); if (cur != null) cur.unregisterCallback(cb); } catch (Throwable e) { }
         cur = null;
+        try { if (Build.VERSION.SDK_INT >= 24) NotificationListenerService.requestRebind(new ComponentName(this, LyricsListener.class)); } catch (Throwable e) { }
     }
 
     private void attach(List<MediaController> l) {
