@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "18.12 19:02";
+const BUILD = "21.12 06:51";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -4190,7 +4190,7 @@ select.inp option{color:#111}
 .jr-ebt{display:flex;gap:10px;margin-top:12px}.jr-ebt .btn{flex:1}
 .jr-big{height:52px;font-size:calc(18px*var(--z,1));border-radius:14px}
 .jr-edel{width:100%;margin-top:10px;height:46px;color:#d13438;display:flex;align-items:center;justify-content:center;gap:8px;font-size:calc(16px*var(--z,1))}
-#toasts{position:fixed;right:14px;bottom:14px;z-index:90;display:flex;flex-direction:column;gap:8px;max-width:min(380px,92vw)}
+#toasts{position:fixed;right:14px;bottom:14px;z-index:9600;display:flex;flex-direction:column;gap:8px;max-width:min(380px,92vw)}
 .toast{background:#323130;color:#fff;border-radius:8px;padding:10px 12px;font-size:calc(13.5px*var(--z,1));display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .toast span{flex:1} .toast button{color:#9ec5ff;font-weight:600;white-space:nowrap} .toast .x{color:#bbb}
 
