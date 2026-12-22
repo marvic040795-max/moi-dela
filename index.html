@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "22.12 18:05";
+const BUILD = "22.12 18:17";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -5869,12 +5869,14 @@ let hDepth = 0, hSkip = 0, fDown = false;   // fDown: палец на экран
 const layerDepth = () => !isMobile() || !S.user ? 0 : (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.trk ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
 function innerLayers() { return innerLayers0() + (ui.settings && !ui.smenu ? 1 : 0); }   // подраздел настроек — свой слой «Назад»
 function innerLayers0() {
+  if (view === "goals" && GLM && !ui.left) return GLM.layers();
   if (view === "food" && ui.nu && ui.nu.sheet) return ["grams", "custom", "scan", "quick"].indexOf(ui.nu.sheet) >= 0 ? 2 : 1;
   if (view === "journal" && ui.jr) return (ui.jr.wh ? 1 : 0) + (ui.jr.hist ? 1 : 0) + (ui.jr.sum ? 1 : 0) + (ui.jr.an ? 1 : 0) + (ui.jr.edit ? 1 : 0) + (ui.jr.mode === "p" ? 1 : 0);
   return 0;
 }
 function innerBack() {
   if (ui.settings && !ui.smenu) { ui.smenu = true; ui.msg = ""; return true; }
+  if (view === "goals" && GLM && !ui.left && !ui.settings && !ui.pop && !selId && GLM.back()) return true;
   if (view === "food" && ui.nu && ui.nu.sheet) { const N = ui.nu; if (["grams", "custom", "scan", "quick"].indexOf(N.sheet) >= 0) { nuScanStop(); N.sheet = "pick"; N.f = {}; } else nuClose(); return true; }
   if (view === "journal" && ui.jr) { const J = ui.jr; if (J.wh) J.wh = null; else if (J.sum) J.sum = false; else if (J.an) J.an = false; else if (J.edit) J.edit = null; else if (J.mode === "p") J.mode = "t"; else if (J.hist) J.hist = false; else return false; return true; }
   return false;
@@ -7769,7 +7771,7 @@ function loadPers() {
 let GLM = null, glLoading = false;   // «Цели» — лениво, отдельный файл goals.js
 function loadGoals() {
   if (glLoading || GLM) return; glLoading = true;
-  const ok = () => { try { GLM = window.GOALS_INIT({ S, ic, esc, $, render, toast, mtopHTML, uid, todayISO, addDays, parseISO, pad2, acts, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Цели»"); } glLoading = false; render(); };
+  const ok = () => { try { GLM = window.GOALS_INIT({ S, ic, esc, $, render, toast, mtopHTML, uid, todayISO, addDays, parseISO, pad2, acts, isMobile, addTask, toggleDone, addLog, delLog, arch: ARCH, jx: () => JX, jv: () => JV, sync: () => syncHistory(), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Цели»"); } glLoading = false; render(); };
   if (window.GOALS_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "goals.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { glLoading = false; toast("Нет связи: «Цели» не загрузились"); }; document.head.appendChild(sc);
 }
