@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "22.12 15:00";
+const BUILD = "22.12 18:05";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -246,7 +246,10 @@ function persistSoon() { clearTimeout(persistTimer); persistTimer = setTimeout(w
 
 /* ----- темы ----- */
 const THEMES = {
-  classic:  { n: "Классика (как в To Do)", bg: "#faf9f8", l: "#ffffff", m: "#faf9f8", r: "#ffffff", tx: "#292827", sel: "#eff6fc", acc: "#2564cf", font: "sys", rad: "4px", sh: "0 0.3px 0.9px rgba(0,0,0,.1),0 1.6px 3.6px rgba(0,0,0,.1)", bd: "0 solid transparent", gap: "8px", rowh: "52px" },
+  classic:  { n: "Классика", bg: "#faf9f8", l: "#ffffff", m: "#faf9f8", r: "#ffffff", tx: "#292827", sel: "#eff6fc", acc: "#2564cf", font: "sys", rad: "4px", sh: "0 0.3px 0.9px rgba(0,0,0,.1),0 1.6px 3.6px rgba(0,0,0,.1)", bd: "0 solid transparent", gap: "8px", rowh: "52px" },
+  alatau:   { n: "Алатау", bg: "linear-gradient(180deg,#fbdcc6 0%,#ecdfe6 38%,#c3d8ea 100%)", l: "rgba(255,255,255,.5)", m: "rgba(255,255,255,.12)", r: "rgba(255,255,255,.72)", card: "rgba(255,255,255,.86)", tx: "#1b2d40", sub: "#52667a", ln: "rgba(30,60,90,.16)", acc: "#2b6a99", hd: "#1f4f75", font: "sys", rad: "14px", sh: "0 4px 14px rgba(31,79,117,.14)", bd: "1px solid rgba(255,255,255,.85)", hov: "rgba(43,106,153,.1)" },
+  drawing:  { n: "Чертёж", dark: 1, bg: "repeating-linear-gradient(0deg,rgba(190,225,255,.1) 0 1px,transparent 1px 100px),repeating-linear-gradient(90deg,rgba(190,225,255,.1) 0 1px,transparent 1px 100px),repeating-linear-gradient(0deg,rgba(190,225,255,.05) 0 1px,transparent 1px 20px),repeating-linear-gradient(90deg,rgba(190,225,255,.05) 0 1px,transparent 1px 20px),linear-gradient(160deg,#123760,#0c2748)", l: "rgba(5,20,40,.4)", m: "transparent", r: "rgba(5,20,40,.6)", card: "rgba(24,62,102,.72)", solid: "#12365e", tx: "#eaf4ff", sub: "#a9c8e6", ln: "rgba(190,225,255,.22)", acc: "#4a9cf0", hd: "#a9d6ff", sel: "rgba(110,180,250,.24)", font: "narrow", rad: "2px", sh: "none", bd: "1px solid rgba(175,215,255,.42)" },
+  poster:   { n: "Плакат", bg: "#f3efe6", l: "#e8e2d4", m: "#f3efe6", r: "#e8e2d4", card: "#fffdf8", tx: "#15130f", sub: "#5d564a", ln: "rgba(21,19,15,.22)", acc: "#d02c14", hd: "#15130f", sel: "rgba(208,44,20,.12)", font: "sys", rad: "0px", sh: "3px 3px 0 #15130f", bd: "1.5px solid #15130f", gap: "11px", tw: "600", hov: "rgba(21,19,15,.07)" },
   paper:    { n: "Бумага", fx: "plane", bg: "#f3e9d2", l: "#ecdfc0", m: "#f3e9d2", r: "#ecdfc0", card: "#fffbef", tx: "#3b2f1e", sub: "#7a6a50", ln: "rgba(90,60,20,.22)", acc: "#8b4513", hd: "#5c3a1e", font: "serif", rad: "2px", sh: "none", bd: "1px solid #cdb98c", tw: "600" },
   sky:      { n: "Небо", fx: "clouds", bg: "linear-gradient(160deg,#a8d0ff,#d9e7ff 60%,#f1f6ff)", l: "rgba(255,255,255,.55)", m: "rgba(255,255,255,.2)", r: "rgba(255,255,255,.7)", card: "rgba(255,255,255,.78)", acc: "#1d6bf3", hd: "#1553c7", font: "round", rad: "20px", sh: "0 6px 20px rgba(29,107,243,.18)", bd: "1px solid rgba(255,255,255,.9)" },
   mint:     { n: "Мята", fx: "leaves", bg: "#d9f2e4", l: "#c6ead6", m: "#d9f2e4", r: "#c6ead6", card: "#ffffff", tx: "#16372a", sub: "#4d7564", acc: "#0b9a6a", hd: "#0a7a55", font: "hum", rad: "14px", sh: "0 3px 10px rgba(11,154,106,.16)", bd: "0 solid transparent" },
@@ -281,6 +284,10 @@ const THEMES = {
   THEMES.honey.img = SV('viewBox="0 0 380 200">' + hx);
   THEMES.berry.img = SV('viewBox="0 0 380 200">' + st);
   THEMES.forest.img = SV('viewBox="0 0 380 200">' + lf);
+  {   // «Алатау»: три гряды гор в утренней дымке, снег на дальней
+    const m = '<path d="M0 190L90 120L150 158L250 62L330 130L400 88L500 20L590 96L660 60L760 128L850 70L950 140L1040 92L1200 170V300H0Z" fill="#8fb0cb" fill-opacity=".6"/><path d="M500 20L548 60L522 56L508 74L486 52L458 58Z M250 62L282 90L262 88L248 102L222 90Z M850 70L886 96L862 94L848 108L816 96Z M660 60L692 84L664 82L640 78Z" fill="#fff" fill-opacity=".85"/><path d="M0 230L120 168L230 214L360 140L470 206L610 150L720 212L860 160L980 220L1090 180L1200 224V300H0Z" fill="#5f8bad" fill-opacity=".55"/><path d="M0 268L160 226L300 262L450 214L620 262L790 222L940 266L1080 232L1200 262V300H0Z" fill="#2f5f86" fill-opacity=".6"/>';
+    THEMES.alatau.lay = { i: SV('viewBox="0 0 1200 300" preserveAspectRatio="none"><g opacity=".78">' + m + "</g>"), s: "100% min(300px,34vh),cover", p: "left bottom,center" };
+  }
   let sk = "M0 150V110h20V90h18v20h14V70h26v40h12V95h16v15h22V55h24v55h14V85h18v25h26V60h16v50h20V100h18v50Z";
   let w = ""; for (let x = 0; x < 6; x++) w += '<rect x="' + (24 + x * 50) + '" y="' + (90 + (x % 3) * 8) + '" width="4" height="4" fill="#ffd54f" fill-opacity=".75"/>';
   THEMES.webl.img2 = SV('viewBox="0 0 316 150" preserveAspectRatio="none"><path d="' + sk + '" fill="#1b2a5e" fill-opacity=".16"/>' + w);
@@ -303,7 +310,7 @@ function applyTheme() {
     "--bg": T.bg, "--tx": T.tx || "#323130", "--sub": T.sub || "#605e5c", "--rad": T.rad || "6px", "--gap": T.gap || "3px", "--rowh": T.rowh || "48px", "--cbd": T.bd || "0 solid transparent", "--tw": T.tw || "400",
     "--ln": T.ln || "rgba(0,0,0,.1)", "--card": hasBg ? "rgba(255,255,255,.9)" : (T.card || "#ffffff"),
     "--hov": d ? "rgba(255,255,255,.1)" : (T.hov || "rgba(0,0,0,.05)"), "--inp": d ? "rgba(255,255,255,.08)" : "#ffffff",
-    "--acc": acc, "--hd": (T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12), "--top": d ? shade(acc, -0.4) : ((T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12)), "--sel": T.sel && acc === T.acc ? T.sel : rgba(acc, .13), "--solid": d ? "#1b2236" : "#ffffff",
+    "--acc": acc, "--hd": (T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12), "--top": d ? shade(acc, -0.4) : ((T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12)), "--sel": T.sel && acc === T.acc ? T.sel : rgba(acc, .13), "--solid": T.solid || (d ? "#1b2236" : "#ffffff"),
     "--tdy": (() => { const c = hexRgb(acc); const red = c[0] > 140 && c[0] > c[1] * 1.9 && c[0] > c[2] * 1.7; return red ? (d ? "#7fb2ff" : "#1f5fd6") : acc; })(), "--od": d ? "#ff8a80" : "#a4262c", "--catl": d ? "72%" : "36%", "--shadow": T.sh || "0 1px 2px rgba(0,0,0,.12)",
     "--lp": hasBg ? (d ? "rgba(8,12,24,.62)" : "rgba(255,255,255,.66)") : T.l,
     "--mp": hasBg ? (d ? "rgba(8,12,24,.38)" : "rgba(255,255,255,.4)") : T.m,
@@ -313,6 +320,7 @@ function applyTheme() {
   Object.keys(v).forEach(k => app.style.setProperty(k, v[k]));
   const tc = (PR.tc || {})[view], mn = $("main"); if (mn) { if (tc) { mn.style.setProperty("--tx", tc); mn.style.color = tc; } else { mn.style.removeProperty("--tx"); mn.style.color = ""; } }
   if (hasBg) { app.style.backgroundImage = 'url("' + TH.bg.replace(/["\\\n]/g, "") + '")'; app.style.backgroundSize = "cover"; app.style.backgroundPosition = "center"; }
+  else if (T.lay) { app.style.backgroundImage = T.lay.i + "," + T.bg; app.style.backgroundSize = T.lay.s; app.style.backgroundPosition = T.lay.p; app.style.backgroundRepeat = "no-repeat"; }
   else if (T.img) { const two = !!T.img2; app.style.backgroundImage = T.img + "," + (two ? T.img2 + "," : "") + T.bg; app.style.backgroundSize = "min(360px,80vw)," + (two ? "100% min(150px,22vh)," : "") + "cover"; app.style.backgroundPosition = "right top," + (two ? "left bottom," : "") + "center"; app.style.backgroundRepeat = "no-repeat"; }
   else { app.style.backgroundImage = ""; app.style.backgroundSize = ""; app.style.backgroundPosition = ""; app.style.backgroundRepeat = ""; }
   app.classList.toggle("dk", !!d); app.classList.toggle("glass", !!TH.glass); ["emb", "met", "gld"].forEach(k => app.classList.toggle("lx-" + k, TH.lux === k)); app.classList.toggle("hasbg", hasBg);
@@ -509,6 +517,10 @@ function themeFx(kind, row, force) {
 
 /* ----- иконки (линейные, 24x24) ----- */
 const IC = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>',
+  plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  disk: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
+  keyb: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"/>',
   dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
@@ -4162,6 +4174,22 @@ select.inp option{color:#111}
 .srw{display:flex;align-items:center;gap:16px;padding:12px 14px;border-top:1px solid var(--ln);min-height:50px}.srw:first-child{border-top:0}.srt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.srt b{font-weight:600;font-size:calc(14.5px*var(--z,1))}.srt span{font-size:calc(12px*var(--z,1));color:var(--sub);line-height:1.4}.src{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:62%}.src select{min-width:140px}.src .sv{color:var(--sub);font-size:calc(13px*var(--z,1));word-break:break-all;text-align:right}
 .src input[type=range]{min-width:120px}.srw.col .src input[type=range]{width:100%}.src .hkr{white-space:nowrap}.srw.col{flex-direction:column;align-items:stretch;gap:10px}.srw.col .src{max-width:none;justify-content:flex-start}.srw.col .src.full{display:block}.sgn{margin:14px 6px 4px;font-size:calc(12px*var(--z,1));color:var(--sub);line-height:1.45}
 @media(max-width:760px){.srw{padding:13px 12px;gap:12px}.src{max-width:55%}.src select{min-width:0;max-width:100%}}
+.swb{width:46px;height:26px;border-radius:13px;border:0;padding:0;background:rgba(128,128,128,.38);position:relative;flex:none;cursor:pointer;transition:background .15s}.swb::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}.swb.on{background:var(--acc)}.swb.on::after{transform:translateX(20px)}.swb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* настройки на телефоне: четыре размера — экран 20, строка 16, управление 15, пояснение 13 */
+.sheet.sset:not(.sdesk) .sht{flex:1;font-size:calc(20px*var(--z,1));font-weight:600}
+.sset:not(.sdesk) .smenu{border:1px solid var(--ln);border-radius:16px;background:var(--card);overflow:hidden;margin:10px 0 14px}
+.sset:not(.sdesk) .smi{width:100%;gap:14px;padding:11px 14px;min-height:64px;cursor:pointer}.sset:not(.sdesk) .smi:last-child{border-bottom:0}.sset:not(.sdesk) .smi:active{background:var(--hov)}
+.smic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}.smi .smic svg{color:#fff}
+.smx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.smx b{font-size:calc(16px*var(--z,1));font-weight:500}.smi .smx i{flex:none;text-align:left;white-space:normal;font-size:calc(13px*var(--z,1));line-height:1.3}
+.sset:not(.sdesk) .sgl{margin:22px 4px 8px;font-size:calc(14px*var(--z,1));font-weight:600;letter-spacing:0;text-transform:none}.sset:not(.sdesk) .sgl:first-child,.sset:not(.sdesk) .shead+.sgl{margin-top:12px}
+.sset:not(.sdesk) .sgc{border-radius:16px}.sset:not(.sdesk) .srw{padding:12px 14px;min-height:58px}
+.sset:not(.sdesk) .srt b{font-size:calc(16px*var(--z,1));font-weight:500;line-height:1.3}.sset:not(.sdesk) .srt span,.sset:not(.sdesk) .sgn,.sset:not(.sdesk) .gres{font-size:calc(13px*var(--z,1));line-height:1.4}.sset:not(.sdesk) .src .sv{font-size:calc(15px*var(--z,1))}
+.sset:not(.sdesk) .src{max-width:50%}.sset:not(.sdesk) .srw.col .src{max-width:none}
+.sset:not(.sdesk) .srw .btn:not([style*="font"]),.sset:not(.sdesk) label.btn{font-size:calc(15px*var(--z,1));font-weight:500;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--ln);background:var(--hov);color:var(--tx);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.sset:not(.sdesk) .srw select,.sset:not(.sdesk) .srw input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]){font:inherit;font-size:calc(15px*var(--z,1));height:40px;padding:0 10px;border:1px solid var(--ln);border-radius:10px;background:var(--inp);color:var(--tx);box-sizing:border-box;max-width:100%}
+.sset:not(.sdesk) .srw select option{background:var(--solid);color:var(--tx)}
+.sset:not(.sdesk) .srw.bts .src{display:grid;grid-template-columns:1fr 1fr}.sset.sdesk .srw.bts .src{justify-content:flex-start}
+@media(max-width:760px){body:has(.sheet.sset) #netpill{display:none}}
 .tmv{border:1px solid var(--ln);border-radius:16px;background:var(--card);padding:16px;margin-bottom:14px}.tmh{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.tma.big{width:52px;height:52px;font-size:17px}.tmhn{flex:1;min-width:180px;display:flex;flex-direction:column;gap:3px}.tmhn b{font-size:calc(20px*var(--z,1))}.tmhn small{color:var(--sub);font-size:calc(12.5px*var(--z,1))}.tmha{display:flex;gap:8px;flex-wrap:wrap}
 .tmk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 4px}.tmk>div{min-width:0!important;text-align:left}.tmsec{margin:14px 0 6px;border:1px solid var(--ln);border-radius:12px;overflow:hidden}.tmsh{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:rgba(128,128,128,.07);color:var(--tx);font:inherit;font-weight:600;padding:11px 14px;cursor:pointer}.tmsec .ng-box,.tmsec>div:not(.tmsh){margin:0}
 @media(max-width:760px){.tmk{grid-template-columns:repeat(2,1fr)}.tmv{padding:12px}}
@@ -4753,10 +4781,12 @@ function settingsHTML() {
   const R = (t, h, c, cls) => '<div class="srw' + (cls ? " " + cls : "") + '"><div class="srt"><b>' + t + "</b>" + (h ? "<span>" + h + "</span>" : "") + '</div><div class="src">' + c + "</div></div>";
   const G = (t, rows) => '<div class="sgl">' + t + '</div><div class="sgc">' + rows + "</div>";
   const TG = (id, on) => '<input type="checkbox" class="sw" id="' + id + '"' + (on ? " checked" : "") + ">";
+  const SW = (a, on) => '<button class="swb' + (on ? " on" : "") + '" role="switch" aria-checked="' + !!on + '" data-a="' + a + '" aria-label="Включить или выключить"></button>';
   const BT = (a, label, st) => '<button class="btn ghost" data-a="' + a + '"' + (st ? ' style="' + st + '"' : "") + ">" + label + "</button>";
   const smenu = isMobile() && ui.smenu;
-  const SHINT = { gen: "часовой пояс, рабочий день, лимит недели", view: "тема, шрифт, цвета категорий", plan: "утренний план, Мой день, меню", notif: "пуши, «После обеда», звуки", integ: "Битрикс24, Gemini, Android", bk: "место и резервные копии", acc: "почта, выход", keys: "" };
-  if (smenu) b = '<div class="smenu">' + TABS.map(t => '<button class="smi" data-a="stab" data-v="' + t[0] + '"><span class="smt">' + t[1] + '</span><i>' + (SHINT[t[0]] || "") + '</i>' + ic("chevr", 16) + "</button>").join("") + '</div><div class="sub" style="margin:14px 4px;color:var(--sub);font-size:calc(12px*var(--z,1))">' + esc(S.user ? S.user.email : "") + " · сборка " + BUILD + "</div>";
+  const SHINT = { gen: "Рабочий день, лимит недели, резерв", view: "Тема, шрифт, цвета категорий", plan: "Утренний план, «Мой день», меню", notif: "Пуши, «После обеда», голос", integ: "Битрикс24, Gemini, Android", bk: "Место и резервные копии", acc: "Почта, синхронизация, выход", keys: "" };
+  const SIC = { gen: ["gear", "#5b6b7d"], view: ["palette", "#8b5cf6"], plan: ["cal", "#2f7de1"], notif: ["bell", "#e2572b"], integ: ["plug", "#0e9384"], bk: ["disk", "#b7791f"], acc: ["user", "#3f8f4f"], keys: ["keyb", "#5b6b7d"] };
+  if (smenu) b = [["gen", "view", "plan", "notif"], ["integ", "bk", "acc"]].map(g => '<div class="smenu">' + g.map(k => '<button class="smi" data-a="stab" data-v="' + k + '"><span class="smic" style="background:' + SIC[k][1] + '">' + ic(SIC[k][0], 19) + '</span><span class="smx"><b>' + esc((TABS.filter(t => t[0] === k)[0] || ["", ""])[1].replace(/^\S+\s/, "")) + "</b><i>" + (SHINT[k] || "") + "</i></span>" + ic("chevr", 18) + "</button>").join("") + "</div>").join("") + '<div class="sub" style="margin:14px 4px;color:var(--sub);font-size:calc(12px*var(--z,1))">' + esc(S.user ? S.user.email : "") + " · сборка " + BUILD + "</div>";
   else if (tab === "gen") b =
 
     G("Рабочий день",
@@ -4769,7 +4799,7 @@ function settingsHTML() {
   else if (tab === "view") b =
 
     G("Оформление",
-      '<div class="srw col"><div class="srt"><b>Тема</b><span>Внешний вид всего приложения</span></div><div class="src full"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + Object.keys(THEMES).map(k => { const T = THEMES[k], on = TH.theme === k; return '<button data-a="theme" data-v="' + k + '" style="background:' + T.bg + ";border:" + (on ? "3px solid " + T.acc : (T.bd && T.bd[0] !== "0" ? T.bd : "1px solid rgba(0,0,0,.15)")) + ";color:" + (T.tx || "#222") + ";border-radius:" + T.rad + ";font-family:" + FONTS[T.font] + ";box-shadow:" + (T.sh || "none") + ';padding:10px 6px 9px;font-size:calc(13px*var(--z,1));font-weight:' + (T.tw || 500) + ';text-align:center"><div style="height:8px;border-radius:' + T.rad + ";background:" + T.acc + ';margin:0 8px 7px"></div>' + T.n + "</button>"; }).join("") + "</div></div></div>" +
+      '<div class="srw col"><div class="srt"><b>Тема</b><span>Внешний вид всего приложения</span></div><div class="src full"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + Object.keys(THEMES).map(k => { const T = THEMES[k], on = TH.theme === k; return '<button data-a="theme" data-v="' + k + '" style="background:' + T.bg + ";border:" + (on ? "3px solid " + T.acc : (T.bd && T.bd[0] !== "0" ? T.bd : "1px solid rgba(0,0,0,.15)")) + ";color:" + (T.tx || "#222") + ";border-radius:" + T.rad + ";font-family:" + FONTS[T.font].replace(/"/g, "'") + ";box-shadow:" + (T.sh || "none") + ';height:58px;padding:0 6px;display:flex;flex-direction:column;justify-content:center;font-size:calc(13px*var(--z,1));line-height:1.15;font-weight:' + (T.tw || 500) + ';text-align:center"><div style="height:7px;flex:none;border-radius:' + T.rad + ";background:" + T.acc + ';margin:0 8px 6px"></div>' + T.n + "</button>"; }).join("") + "</div></div></div>" +
       R("Анимация закрытия", "Что происходит со строкой, когда задача выполнена", sel("s-dfx", TH.dfx || ((THEMES[TH.theme] || {}).fx ? (TH.fx === false ? "off" : "") : "off"), [["off", "Без анимации"]].concat((THEMES[TH.theme] || {}).fx ? [["", "По теме (эмодзи и т.п.)"]] : []).concat(FX2N)) + BT("fxtest", "▶ Показать")) +
       R("Акцентный цвет", (view.indexOf("list:") === 0 && S.lists[view.slice(5)] && S.lists[view.slice(5)].color ? "У списка «" + esc(S.lists[view.slice(5)].name) + "» свой цвет, выбор здесь поменяет и его." : "У списков может быть свой цвет"), '<div style="display:flex;gap:8px;flex-wrap:wrap">' + ACCENTS.map(c => '<button data-a="accent" data-v="' + c + '" style="width:30px;height:30px;border-radius:50%;background:' + c + ";border:3px solid " + (curAccent() === c ? "var(--tx)" : "transparent") + '"></button>').join("") + "</div>", "col") +
       R("Цвет текста", "Только для «" + esc(viewInfo().name) + "». У каждого списка и раздела свой, остальные не меняются.", '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button data-a="tcolor" data-v="" style="height:30px;padding:0 10px;border-radius:15px;border:3px solid ' + (!(PR.tc || {})[view] ? "var(--tx)" : "var(--ln)") + ';background:transparent;color:var(--tx);font-size:12px">авто</button>' + TCOLORS.map(c => '<button data-a="tcolor" data-v="' + c + '" style="width:30px;height:30px;border-radius:50%;background:' + c + ";border:3px solid " + ((PR.tc || {})[view] === c ? "var(--acc)" : "rgba(128,128,128,.45)") + '"></button>').join("") + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)">свой <input type="color" id="s-tc" value="' + ((PR.tc || {})[view] || "#323130") + '" style="width:34px;height:30px;padding:0;border:0;background:none"></label></div>', "col")) +
@@ -4784,7 +4814,7 @@ function settingsHTML() {
       (TH.bg ? '<div class="srw col"><div class="bgprev" style="background-image:url(\'' + TH.bg.replace(/['"\\\n]/g, "") + '\')"></div></div>' : "") +
       R("Стеклянные панели", "Размытие фона под панелями", TG("s-glass", TH.glass))) +
 
-    G("Цвета категорий (список «Работа» и план недели)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catColor(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--ch:' + hh + '">' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>")).join(""); })());
+    G("Цвета категорий (список «Работа» и план недели)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catColor(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--ch:' + hh + '">' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>", "col")).join(""); })());
   else if (tab === "plan") b =
 
     G("План и напоминания",
@@ -4798,16 +4828,16 @@ function settingsHTML() {
     G("Уведомления",
       R("В браузере", "Разрешить показывать оповещения", BT("notify", "🔔 Разрешить")) +
       R("Как показывать", stickOn() ? "Висят на экране, пока не нажмёшь (откроется задача)" : "Тихо, в трее: исчезают сами", BT("nstick", stickOn() ? "📌 Висят" : "🔕 В трее")) +
-      R("Крупное окно", jget("mytasks_bigrem", true) !== false ? "Напоминания — большим окном по центру экрана с кнопками «Готово / Отложить», сигнал повторяется (только ПК)" : "Выключено: напоминания — маленькой всплывашкой", BT("bigrem", jget("mytasks_bigrem", true) !== false ? "🔔 Включено" : "🔕 Выключено")) +
-      R("Пуши в фоне", pushOn() ? "Включены: приходят и при закрытой вкладке" : "Выключены", BT("pushtog", pushOn() ? "Выключить" : "Включить")) +
+      R("Крупное окно", jget("mytasks_bigrem", true) !== false ? "Напоминания — большим окном по центру экрана с кнопками «Готово / Отложить», сигнал повторяется (только ПК)" : "Выключено: напоминания — маленькой всплывашкой", SW("bigrem", jget("mytasks_bigrem", true) !== false)) +
+      R("Пуши в фоне", pushOn() ? "Включены: приходят и при закрытой вкладке" : "Выключены", SW("pushtog", pushOn())) +
       R("Проверка пушей", "Диагностика доставки", BT("pushdiag", "🩺 Проверить"))) +
     G("Пуш «После обеда»", (LNC.loaded ? "" : (lncLoad(), "")) +
-      R("Сводка дел после обеда", LNC.on ? "Будни, в " + LNC.t + " по часам твоего телефона: что запланировано на вторую половину дня" : "Выключена", BT("lnctog", LNC.on ? "🔔 Включена" : "🔕 Выключена") + ' <input type="time" id="lnc-t" value="' + esc(LNC.t) + '" style="width:92px">')) +
+      R("Сводка дел после обеда", LNC.on ? "Будни, в " + LNC.t + " по часам твоего телефона: что запланировано на вторую половину дня" : "Выключена", '<input type="time" id="lnc-t" value="' + esc(LNC.t) + '" style="width:92px">' + SW("lnctog", LNC.on))) +
     '<div class="sgn">На Android звук и вибрация пушей настраиваются так: долгое нажатие на уведомление, затем «Настройки».</div>' + vcHTML() +
     sndHTML();
   else if (tab === "integ") { if (!B24.loaded) b24Load();
     b = G("Календарь Битрикс24", '<div class="srw col"><div class="srt"><b>Входящий вебхук</b><span>Битрикс24 → Разработчикам → Другое → Входящий вебхук, только право «Календарь» (calendar), остальные не нужны. Скопируй адрес и вставь сюда. Он хранится только в твоём аккаунте.</span></div><div class="src full"><input id="b24-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://компания.bitrix24.ru/rest/1/код/" style="width:100%" value="' + esc(ui.b24v != null ? ui.b24v : B24.url) + '"></div></div>' +
-      R("Действия", B24.url ? "Вебхук сохранён: встречи подтягиваются." : "Пока не задан — календарь не используется.", BT("b24save", "💾 Сохранить") + " " + BT("b24test", "🔎 Проверить") + " " + BT("b24wtest", "✏️ Проверить запись") + " " + BT("b24rooms", "🚪 Переговорки") + " " + BT("b24del", "🗑 Удалить", "color:#dc2626")) +
+      R("Действия", B24.url ? "Вебхук сохранён: встречи подтягиваются." : "Пока не задан — календарь не используется.", BT("b24save", "💾 Сохранить") + " " + BT("b24test", "🔎 Проверить") + " " + BT("b24wtest", "✏️ Проверить запись") + " " + BT("b24rooms", "🚪 Переговорки") + " " + BT("b24del", "🗑 Удалить", "color:#dc2626"), "col bts") +
       '<div class="srw col"><div id="b24-res" class="gres">' + (ui.b24r || '<span style="color:var(--sub)">Нажми «Проверить» — покажу, сколько встреч сегодня.</span>') + "</div></div>") +
     '<div class="sgn">Что даёт вебхук: утром в будни приходит сводка «сегодня N встреч», новые и перенесённые встречи — уведомлением, а в «Плане недели» → мастер → шаг 5 кнопка «📅 Встречи из календаря» ставит их занятыми окнами. Удалишь адрес — приложение перестанет обращаться к календарю.</div>' +
 
@@ -4816,7 +4846,7 @@ function settingsHTML() {
 
     G("Приложение для Android",
       R("Подключение", "Связать приложение с этим аккаунтом", BT("devlink", "🤖 Подключить")) +
-      R("Запуск с «Новая задача»", "Окно добавления открывается сразу", BT("openadd", jget("mytasks_openadd", false) ? "✅ Включено" : "⬜ Выключено")) +
+      R("Запуск с «Новая задача»", "Окно добавления открывается сразу", SW("openadd", jget("mytasks_openadd", false))) +
       R("Скачать приложение для Android", "Свежая сборка APK (обновляется при каждой правке Android-части)", BT("apkdl", "⬇ Скачать APK")) + (/Android/i.test(navigator.userAgent) ? R("Голосовое добавление", "Микрофон и ответы голосом", BT("voiceset", "🎤 Настроить")) + R("«Что делал?» по расписанию", "Телефон сам спрашивает каждые 15–60 мин в выбранные часы: ответ одним тапом", BT("pingset", "⏱ Настроить")) + R("Тексты песен", "Яндекс Музыка: текст и перевод в шторке под плеером", BT("lyrset", "🎵 Включить")) + R("Совещания", "Запись и расшифровка текста на телефоне, без интернета", BT("meetset", "🎙 Открыть")) + R("Домофон", "Виджеты домофона с именами («калитка 1», «подъезд») — голосом «открой калитку 1»", BT("doorset", "🚪 Настроить")) : "")); }
   else if (tab === "keys" && !isMobile()) b = hkHTML();
   else if (tab === "bk") b = bkHTML();
@@ -4825,7 +4855,8 @@ function settingsHTML() {
     G("Об аккаунте", R("Почта", "", '<span class="sv">' + esc(S.user ? S.user.email : "") + "</span>") + R("Задач в базе", "", '<span class="sv">' + Object.keys(S.tasks).length + "</span>") + R("Сборка", "", '<span class="sv">' + BUILD + "</span>") + R("Обновить приложение", "Сбросить кэш и загрузить свежую версию. Данные не теряются.", '<button class="tool" data-a="hardupd">Обновить</button>')) +
     G("Синхронизация", R("Данные с сервера", "Принудительно обновить", BT("sync", "🔄 Обновить")) + R("Связь", "Проверить соединение", BT("ping", "📡 Проверить"))) +
     G("Сессия", R("Выход", "Завершить сеанс на этом устройстве", BT("logout", "Выйти", "color:#d13438"))) + mfaSettingsHTML();
-  return '<div class="ovl" data-a="ovl"><div class="sheet sset' + (isMobile() ? "" : " sdesk") + (freshS ? " fade" : "") + '">' + (isMobile() ? '<div class="shead"><button class="ibtn" data-a="closeSettings">' + ic("arrowl", 22) + '</button><div style="flex:1;font-size:calc(22px*var(--z,1))">' + (smenu ? "Параметры" : esc((TABS.filter(t => t[0] === tab)[0] || ["", ""])[1].replace(/^\S+\s/, ""))) + '</div></div>' : '<div class="sdh"><div style="flex:1">Настройки</div><button class="btn ghost" data-a="closeSettings" style="padding:6px 10px">✕</button></div>') +
+  b = b.replace(/(<button class="btn[^>]*>)([^<]+)/g, (m, a, t) => a + (/\p{L}{2}/u.test(t) ? t.replace(/^[^\p{L}\d«]+/u, "") : t));   // в кнопках настроек — только слова
+  return '<div class="ovl" data-a="ovl"><div class="sheet sset' + (isMobile() ? "" : " sdesk") + (freshS ? " fade" : "") + '">' + (isMobile() ? '<div class="shead"><button class="ibtn" data-a="closeSettings">' + ic("arrowl", 22) + '</button><div class="sht">' + (smenu ? "Настройки" : esc((TABS.filter(t => t[0] === tab)[0] || ["", ""])[1].replace(/^\S+\s/, ""))) + '</div></div>' : '<div class="sdh"><div style="flex:1">Настройки</div><button class="btn ghost" data-a="closeSettings" style="padding:6px 10px">✕</button></div>') +
     (isMobile() ? "" : '<div class="sdb"><nav class="snav">' + TABS.map(t => '<button class="stab' + (tab === t[0] ? " on" : "") + '" data-a="stab" data-v="' + t[0] + '">' + t[1] + "</button>").join("") + '</nav><div class="spane"><h2 class="spt">' + esc((TABS.filter(t => t[0] === tab)[0] || ["", ""])[1].replace(/^\S+\s/, "")) + "</h2>") + b +
     '<div id="msg" style="margin-top:10px;min-height:18px;font-size:calc(13px*var(--z,1));white-space:pre-line;color:' + (ui.msgOk ? "#22c55e" : "#f87171") + '">' + esc(ui.msg) + "</div>" + (isMobile() ? "" : "</div></div>") + "</div></div>";
 }
