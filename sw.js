@@ -1,5 +1,5 @@
 // Версию поднимай при каждом обновлении оболочки (иконки/манифест). index.html отдаётся из кэша мгновенно и обновляется в фоне.
-const CACHE = "moidela-shell-v506";
+const CACHE = "moidela-shell-v507";
 const SHELL = ["./", "./index.html", "./tz.js", "./webshooter.png", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png", "./manifest-journal.json", "./manifest-food.json", "./manifest-tasks.json", "./notes.js", "./knowledge.js", "./knowledge-data.js", "./health.js", "./goals.js", "./personal.js", "./weekplan.js", "./jrsearch.js", "./vendor/xlsx.mini.js", "./icon-journal-192.png", "./icon-food-192.png", "./icon-tasks-192.png", "./foods.json?v=4"];
 
 self.addEventListener("install", e => {
@@ -8,7 +8,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html"]).then(() => Promise.all(SHELL.map(u => c.add(u).catch(() => {}))))));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "moidela-prefs" && k !== "moidela-asr" && k !== "moidela-asr-lib" && k !== "moidela-jrsem-lib").map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "moidela-prefs" && k !== "moidela-asr" && k !== "moidela-asr-lib" && k !== "moidela-jrsem-lib" && k !== "moidela-goals-img").map(k => caches.delete(k)))));
   self.clients.claim();
 });
 // Chrome не разрешает отвечать на переход по ссылке ответом, который прошёл через редирект (Cloudflare Pages: /index.html → /): будет ERR_FAILED, то есть «This site can\'t be reached».
@@ -29,6 +29,10 @@ self.addEventListener("fetch", e => {
   }
   if (url.pathname.indexOf("/asr/") >= 0) {               // библиотеки расшифровки (ONNX Runtime ≈15 МБ): сначала свой долгий кэш, версия — в ?v=
     e.respondWith(caches.open("moidela-asr-lib").then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
+  if (url.pathname.indexOf("/goals-img/") >= 0) {        // картины «Целей» (≈0,4 МБ на сезон): свой долгий кэш, при обновлениях приложения не перекачиваются
+    e.respondWith(caches.open("moidela-goals-img").then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
   if (url.searchParams.has("fresh")) return;           // принудительно с сервера (обновление версии)      // метка версии — всегда с сервера

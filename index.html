@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "22.12 18:17";
+const BUILD = "23.12 06:57";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2722,7 +2722,7 @@ function hkKey(e) {
     return;
   }
   if (ui.settings || ui.qa || ui.pop || e.ctrlKey || e.metaKey) return;
-  if ((tag === "BUTTON" || tag === "A") && (e.code === "Enter" || e.code === "Space")) return;     // не перехватываем нажатие на сфокусированной кнопке
+  if ((tag === "BUTTON" || tag === "A" || (view === "goals" && tg && tg.closest && tg.closest("[role=button]"))) && (e.code === "Enter" || e.code === "Space")) return;     // не перехватываем нажатие на сфокусированной кнопке
   let act = null;
   if (!e.altKey && !e.shiftKey && e.code === "ArrowDown") act = "nav_next"; else if (!e.altKey && !e.shiftKey && e.code === "ArrowUp") act = "nav_prev";
   else if (!e.altKey && !e.shiftKey && e.code === "Space") act = "ord_toggle"; else if (e.altKey && !e.shiftKey && e.code === "ArrowUp") act = "ord_up"; else if (e.altKey && !e.shiftKey && e.code === "ArrowDown") act = "ord_down";
@@ -6716,14 +6716,9 @@ function jrRange() {
 }
 const jrUS = (key, data) => { const id = huid((S.user ? S.user.id : "") + ":jr:" + key), r = S.user_settings[id]; if (data === undefined) return r && r.data || null; S.user_settings[id] = { id, key: "jr:" + key, data, created_at: (r && r.created_at) || nowISO() }; mark("user_settings", id, "u"); return data; };
 const jrGoals = () => { const d = jrUS("goals"); return d && d.goals || []; };
-const jrGoalsSave = gs => jrUS("goals", { goals: gs });
+const jrGoalsMoved = old => jrUS("goals", { goals: [], moved: old });   // список целей теперь один — раздел «Цели» (goals.js переносит старые сам), прежние лежат в moved
 const jrRevGet = (p, from) => jrUS("rev:" + p + ":" + from) || {};
 function jrRevSave(p, from, k, v) { const d = Object.assign({}, jrRevGet(p, from), { p, from }); d[k] = v; jrUS("rev:" + p + ":" + from, d); }
-function jrGoalMin(R, g) {
-  const tg = (g.tags || []).map(nrm); if (!tg.length) return 0; let m = 0;
-  Object.values(S.time_log).forEach(l => { const d = jrDay(l); if (!d || d < R.from || d >= R.to) return; const min = jrMinOf(l); if (min && jrTagsOf(l.cat).some(t => tg.indexOf(nrm(t)) >= 0)) m += min; });
-  return m;
-}
 // ---- «дашборд» итогов: KPI со спарклайном, кольцо оценок, тепловая карта часов (дизайн-язык Bklit, на чистом SVG/CSS) ----
 function jrDash(R, cur, prev) {
   if (!cur.tot) return "";
@@ -6764,26 +6759,10 @@ function jrGlance(cur, R) {
   return '<div class="jr-sbox jr-gl"><div class="jr-st">Одним взглядом</div><div class="jr-gn"><div class="u"><b>' + P("u") + '%</b><span>🟢 полезное<br>' + fmtDurM(v.u) + '</span></div><div class="n"><b>' + P("n") + '%</b><span>⚪ нейтральное<br>' + fmtDurM(v.n) + '</span></div><div class="x"><b>' + P("x") + '%</b><span>🔴 бесполезное<br>' + fmtDurM(v.x) + '</span></div></div>' +
     (rated < cur.tot * 0.8 ? '<div class="jr-hint">Оценено только ' + Math.round(rated / cur.tot * 100) + "% записанного времени — доли считаются по оценённому.</div>" : "") + '</div>';
 }
-function jrGoalsHTML(R) {
-  const gs = jrGoals(), wk = R.n / 7; let tot = 0, onG = 0;
-  Object.values(S.time_log).forEach(l => { const d = jrDay(l); if (!d || d < R.from || d >= R.to) return; const m = jrMinOf(l); if (!m) return; tot += m; const t = jrTagsOf(l.cat).map(nrm); if (gs.some(g => (g.tags || []).some(x => t.indexOf(nrm(x)) >= 0))) onG += m; });
-  const rows = gs.map(g => {
-    const m = jrGoalMin(R, g), tgt = g.hpw ? g.hpw * 60 * wk : 0, pr = tgt ? Math.round(m / tgt * 100) : 0, cl = !tgt ? "" : pr >= 100 ? "ok" : pr >= 50 ? "mid" : "low";
-    return '<div class="jr-gr"><div class="jr-grh"><b>' + esc(g.name) + '</b><button class="jr-cx" data-a="jrgdel" data-id="' + esc(g.id) + '" title="Удалить цель">✕</button></div>' +
-      (tgt ? '<div class="jr-gb ' + cl + '"><i style="width:' + Math.min(100, pr) + '%"></i></div><div class="jr-hint">' + fmtDurM(m) + " из " + fmtDurM(Math.round(tgt)) + " (" + pr + "%)" + '</div>' : '<div class="jr-hint">' + fmtDurM(m) + (tot ? " · " + pc(m, tot) + "% записанного времени" : "") + '</div>') +
-      ((g.tags || []).length ? '<div class="jr-hint">Темы: ' + g.tags.map(esc).join(", ") + '</div>' : '<div class="jr-hint">Не привязаны темы — время не считается.</div>') + '</div>';
-  }).join("");
-  return '<div class="jr-sbox"><div class="jr-st">🎯 Глобальные цели</div>' +
-    (gs.length ? (tot ? '<div class="jr-hint" style="margin-top:0"><b>На цели ушло ' + pc(onG, tot) + '%</b> записанного времени (' + fmtDurM(onG) + ').</div>' : "") + rows : '<div class="jr-hint" style="margin-top:0">Добавьте 1–3 главные цели и привяжите к ним темы из журнала — здесь будет видно, двигаетесь ли вы к ним.</div>') +
-    '<details class="jr-gadd"' + (gs.length ? "" : " open") + '><summary>＋ Добавить цель</summary><div class="jr-f" style="margin-top:8px"><input id="jrg-n" class="inp" style="flex:1 1 100%" placeholder="Цель, например: Выучить английский" autocomplete="off"><input id="jrg-t" class="inp" style="flex:1 1 100%" placeholder="Темы журнала через запятую: английский, курсы" autocomplete="off"><input id="jrg-h" class="inp" style="flex:1 1 140px" inputmode="decimal" placeholder="Часов в неделю (необяз.)" autocomplete="off"><button class="btn" data-a="jrgadd">Добавить</button></div></details></div>';
-}
 function jrReview3(R, cur, prev) {   // обзор за 10 минут: цифра → пожиратель → одно изменение
   if (!cur.tot || R.p !== "w") return "";
-  const gs = jrGoals(), v = cur.val, rated = v.u + v.n + v.x, ch = jrRevGet(R.p, R.from).change;
-  let s1, g = gs.find(x => x.hpw);
-  if (g) { const m = jrGoalMin(R, g), tgt = g.hpw * 60, pr = Math.round(m / tgt * 100); s1 = "«" + esc(g.name) + "»: <b>" + fmtDurM(m) + "</b> из " + fmtDurM(Math.round(tgt)) + " (" + pr + "%)" + (pr >= 100 ? " ✅" : ""); }
-  else if (JV && rated) s1 = "Доля полезного: <b>" + Math.round(v.u / rated * 100) + "%</b>. Поставьте себе цель (например, не ниже 60%) или добавьте цель по часам в блоке «Цели» ниже.";
-  else s1 = "Цели пока нет. Добавьте цель по часам в неделю в блоке «Цели» ниже — тогда здесь будет прогресс.";
+  const v = cur.val, rated = v.u + v.n + v.x, ch = jrRevGet(R.p, R.from).change;
+  const s1 = JV && rated ? "Доля полезного: <b>" + Math.round(v.u / rated * 100) + "%</b>." : "Записано: <b>" + fmtDurM(cur.tot) + "</b>. Оцени записи 🟢⚪🔴 в «🏷 Разметке», и здесь появится доля полезного.";
   const ex = Object.keys(cur.catx).sort((a, b) => cur.catx[b] - cur.catx[a])[0], hasX = ex && cur.catx[ex] >= 15, tp = hasX ? ex : Object.keys(cur.cat).sort((a, b) => cur.cat[b] - cur.cat[a])[0];
   const s2 = tp ? "«" + esc(tp) + "» — <b>" + fmtDurM(hasX ? cur.catx[tp] : cur.cat[tp]) + "</b>" + (hasX ? " бесполезного времени (больше всего за неделю)" : " — больше всего времени (оценок «🔴» пока нет)") + ' <button class="jr-chip" data-a="jreater" data-t="' + esc(tp) + '" data-x="' + (hasX ? 1 : 0) + '">Смотреть записи</button>' : "Пока нечего показать.";
   return '<div class="jr-sbox jr3"><div class="jr-st">⏱ Обзор недели за 10 минут</div><ol class="jr3-l"><li><b>Главная цифра</b><div>' + s1 + '</div></li><li><b>Главный «пожиратель»</b><div>' + s2 + '</div></li><li><b>Одно изменение на следующую неделю</b><div>' + (ch ? "Записано: " + esc(ch).replace(/\n/g, "<br>") : "Что одно конкретное поменяю?") + ' <button class="jr-chip" data-a="jrgoch">' + (ch ? "Изменить" : "Записать") + "</button></div></li></ol></div>";
@@ -6822,7 +6801,7 @@ function jrSummaryHTML() {
   } else ins.push(R.p === "m" ? "За этот месяц записей со временем пока нет." : "За эту неделю записей со временем пока нет.");
   return '<div class="jr-chips jr-sp"><button class="jr-chip' + (R.p === "w" ? " on" : "") + '" data-a="jrsp" data-v="w">Неделя</button><button class="jr-chip' + (R.p === "m" ? " on" : "") + '" data-a="jrsp" data-v="m">Месяц</button></div>' +
     '<div class="jr-nav"><button class="ibtn" data-a="jrswp">' + ic("arrowl", 22) + '</button><div class="jr-nl" style="cursor:default">' + lab + '</div><button class="ibtn jr-nr" data-a="jrswn">' + ic("arrowl", 22) + "</button></div>" +
-    jrReview3(R, cur, prev) + jrDash(R, cur, prev) + jrGlance(cur, R) + '<div class="jr-sbox"><div class="jr-st">Итого записано: <b>' + fmtDurM(cur.tot) + '</b></div>' + jrValBar(cur) + (rows || '<div class="jr-empty">Нет записей со временем</div>') + '<div class="jr-leg"><i></i> ' + (R.p === "m" ? "этот месяц" : "эта неделя") + ' <u></u> ' + (R.p === "m" ? "прошлый" : "прошлая") + '</div></div>' + jrGoalsHTML(R) + jrReviewHTML(R) +
+    jrReview3(R, cur, prev) + jrDash(R, cur, prev) + jrGlance(cur, R) + '<div class="jr-sbox"><div class="jr-st">Итого записано: <b>' + fmtDurM(cur.tot) + '</b></div>' + jrValBar(cur) + (rows || '<div class="jr-empty">Нет записей со временем</div>') + '<div class="jr-leg"><i></i> ' + (R.p === "m" ? "этот месяц" : "эта неделя") + ' <u></u> ' + (R.p === "m" ? "прошлый" : "прошлая") + '</div></div>' + jrReviewHTML(R) +
     '<div class="jr-sbox"><div class="jr-st">Что видно по цифрам</div><ul class="jr-ul">' + ins.map(x => "<li>" + x + "</li>").join("") + "</ul></div>" +
     jrPeriodList(R) +
     '<button class="btn jr-go" data-a="jrmk">🏷 Разметка записей</button>' + (R.p === "w" ? '<button class="btn jr-go" data-a="jrai">🤖 ИИ-разбор недели</button>' : "") + aiBox(J.ai) + jrCzHTML();
@@ -6964,11 +6943,6 @@ Object.assign(acts, {
   jrswp() { const J = jrState(); if (J.sp === "m") J.sm = jrMonthShift(J.sm, -1); else J.sw = addDays(J.sw || jrMon(todayISO()), -7); J.ai = null; render(); },
   jrswn() { const J = jrState(); if (J.sp === "m") J.sm = jrMonthShift(J.sm, 1); else J.sw = addDays(J.sw || jrMon(todayISO()), 7); J.ai = null; render(); },
   jrsp(a) { const J = jrState(); J.sp = a.dataset.v === "m" ? "m" : "w"; J.ai = null; render(); },
-  jrgadd() {
-    const v = id => (document.getElementById(id) || {}).value || "", name = v("jrg-n").trim().slice(0, 60); if (!name) { toast("Введите название цели"); return; }
-    const gs = jrGoals().slice(); gs.push({ id: uid(), name, tags: jrTagsOf(v("jrg-t")), hpw: Math.max(0, +String(v("jrg-h")).replace(",", ".") || 0) }); jrGoalsSave(gs); render();
-  },
-  jrgdel(a) { const g = jrGoals().find(x => x.id === a.dataset.id); if (!g || !confirm("Удалить цель «" + g.name + "»?")) return; jrGoalsSave(jrGoals().filter(x => x.id !== g.id)); render(); },
   jrai() {
     const J = jrState(), m0 = J.sw || jrMon(todayISO()), weeks = [];
     for (let i = 3; i >= 0; i--) { const w = addDays(m0, -7 * i), d = jrWeekData(w); weeks.push({ week_from: w, minutes_by_category: d.cat, total_minutes: d.tot, days_with_records: d.days }); }
@@ -7771,7 +7745,7 @@ function loadPers() {
 let GLM = null, glLoading = false;   // «Цели» — лениво, отдельный файл goals.js
 function loadGoals() {
   if (glLoading || GLM) return; glLoading = true;
-  const ok = () => { try { GLM = window.GOALS_INIT({ S, ic, esc, $, render, toast, mtopHTML, uid, todayISO, addDays, parseISO, pad2, acts, isMobile, addTask, toggleDone, addLog, delLog, arch: ARCH, jx: () => JX, jv: () => JV, sync: () => syncHistory(), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Цели»"); } glLoading = false; render(); };
+  const ok = () => { try { GLM = window.GOALS_INIT({ S, ic, esc, $, render, toast, mtopHTML, uid, todayISO, addDays, parseISO, pad2, acts, isMobile, addTask, toggleDone, addLog, delLog, arch: ARCH, jx: () => JX, jv: () => JV, jrRevGet, jrGoals, jrGoalsMoved, sync: () => syncHistory(), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Цели»"); } glLoading = false; render(); };
   if (window.GOALS_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "goals.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { glLoading = false; toast("Нет связи: «Цели» не загрузились"); }; document.head.appendChild(sc);
 }
