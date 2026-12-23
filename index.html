@@ -67,11 +67,11 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "23.12 06:57";
+const BUILD = "23.12 07:28";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const pad = n => String(n).padStart(2, "0");
 const isoLocal = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); // ЛОКАЛЬНАЯ дата (не UTC!)
 const todayISO = () => isoLocal(new Date());
@@ -241,7 +241,25 @@ let rt = null, flushing = false, flushSeq = 0, loading = false, flushTimer = nul
 let down = false, want = false;
 const pendCount = () => Object.keys(P.lists).length + Object.keys(P.tasks).length + Object.keys(P.time_log).length + Object.keys(P.foods).length + Object.keys(P.food_log).length + Object.keys(P.weight_log).length + Object.keys(P.user_settings).length;
 const savePending = () => jset(LSK.pending, P);
-function writeCache() { if (S.user) jset(LSK.cache, { user: { id: S.user.id, email: S.user.email }, lists: S.lists, tasks: Object.fromEntries(Object.entries(S.tasks).filter(([id, t]) => !t.done || t.parent_id || (t.done_at && Date.now() - new Date(t.done_at) < 2 * 864e5))), time_log: S.time_log, foods: S.foods, food_log: S.food_log, weight_log: S.weight_log, user_settings: S.user_settings }); }
+// Кэш для мгновенного открытия — три отдельных ключа: места в localStorage ≈5 млн знаков на всё, и раньше один большой ключ с журналом за годы не помещался, поэтому не сохранялось ничего.
+const CKF = LSK.cache + "_food", CKL = LSK.cache + "_log"; let logDirty = true;
+function writeCache() {
+  if (!S.user) return; const u = S.user.id, us = {};
+  Object.keys(S.user_settings).forEach(k => { const r = S.user_settings[k]; try { if (JSON.stringify(r).length < 40000) us[k] = r; } catch (e) {} });   // инструкции с картинками — только из базы
+  jset(LSK.cache, { user: { id: u, email: S.user.email }, lists: S.lists, tasks: Object.fromEntries(Object.entries(S.tasks).filter(([id, t]) => !t.done || t.parent_id || (t.done_at && Date.now() - new Date(t.done_at) < 2 * 864e5))), user_settings: us });
+  jset(CKF, { u, foods: S.foods, food_log: S.food_log, weight_log: S.weight_log });
+  if (!logDirty) return; logDirty = false;
+  for (const d of [180, 60, 14]) {   // журнал: последние месяцы, старое приходит из базы; оставляем место для неотправленных правок
+    const a = new Date(Date.now() - d * 864e5).toISOString(), s = JSON.stringify({ u, time_log: Object.fromEntries(Object.entries(S.time_log).filter(x => P.time_log[x[0]] || !x[1].start_at || x[1].start_at >= a)) });
+    if (s.length > 15e5 && d > 14) continue; try { localStorage.setItem(CKL, s); return; } catch (e) {}
+  }
+  try { localStorage.removeItem(CKL); } catch (e) {}
+}
+function readCache(uid) {   // null — кэша этого пользователя нет; старый формат (всё в одном ключе) тоже читается
+  const c = jget(LSK.cache, null); if (!c || !c.user || c.user.id !== uid) return null;
+  const f = jget(CKF, null), l = jget(CKL, null); if (f && f.u === uid) Object.assign(c, { foods: f.foods, food_log: f.food_log, weight_log: f.weight_log }); if (l && l.u === uid) c.time_log = l.time_log; return c;
+}
+const dropCache = () => [LSK.cache, CKF, CKL].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
 function persistSoon() { clearTimeout(persistTimer); persistTimer = setTimeout(writeCache, 400); }
 
 /* ----- темы ----- */
@@ -711,7 +729,7 @@ function updateSyncUI() {
   else { el.textContent = n ? "⟳ не отправлено: " + n : "✓ сохранено"; el.title = "Синхронизировано"; }
 }
 function scheduleFlush() { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 600); }
-function mark(tbl, id, op) { P.uid = S.user.id; P[tbl][id] = op; savePending(); persistSoon(); scheduleFlush(); updateSyncUI(); }
+function mark(tbl, id, op) { if (tbl === "time_log") logDirty = true; P.uid = S.user.id; P[tbl][id] = op; savePending(); persistSoon(); scheduleFlush(); updateSyncUI(); }
 
 async function pushGroup(tbl, op) {
   const ids = Object.keys(P[tbl]).filter(id => P[tbl][id] === op);
@@ -780,7 +798,20 @@ async function fetchAll(tbl, mod) {
   }
   return out;
 }
+// «Питание»: записи за вчера, сегодня и открытый день — отдельным маленьким запросом, не дожидаясь общей загрузки
+let nuQat = 0, nuQv = "";
+async function nuQuick() {
+  if (!sb || !S.user || !NX || isLite() || Date.now() - nuQat < 3000) return; nuQat = Date.now();
+  const seq = flushSeq, uid0 = S.user.id, td = todayISO(), days = [...new Set([addDays(td, -1), td, (ui.nu && ui.nu.day) || td])];
+  try {
+    const r = await sb.from("food_log").select("*").in("day", days).limit(500); if (r.error || seq !== flushSeq || !S.user || S.user.id !== uid0) return; const seen = new Set(); let ch = false;
+    (r.data || []).forEach(x => { seen.add(x.id); if (P.food_log[x.id]) return; const n = norm("food_log", x); if (JSON.stringify(n) !== JSON.stringify(S.food_log[x.id])) { S.food_log[x.id] = n; ch = true; } });
+    Object.values(S.food_log).forEach(x => { if (days.indexOf(x.day) >= 0 && !seen.has(x.id) && !P.food_log[x.id]) { delete S.food_log[x.id]; ch = true; } });
+    if (ch) { persistSoon(); if (view === "food") renderSoon(); }
+  } catch (e) {}
+}
 function applyServer(tbl, rows) {
+  if (tbl === "time_log") logDirty = true;
   const seen = new Set();
   rows.forEach(r => { seen.add(r.id); if (P[tbl][r.id]) return; S[tbl][r.id] = norm(tbl, r); });
   Object.keys(S[tbl]).forEach(id => { if (!seen.has(id) && !P[tbl][id] && !(tbl === "tasks" && DL.has(id))) delete S[tbl][id]; });
@@ -794,24 +825,27 @@ function seedLists() {
 }
 async function loadAll() {
   if (!sb || !S.user || loading) return;
-  loading = true; setSync("sync");
+  loading = true; setSync("sync"); if (view === "food") nuQuick();
   try {
     await flush();
     while (flushing) await new Promise(r => setTimeout(r, 100));
-    if (!OR) { try { const pr = await sb.from("tasks").select("ord").limit(1); if (!pr.error) orSet(true); } catch (e) {} }
-    if (!RP) { try { const pr = await sb.from("tasks").select("remind_place").limit(1); if (!pr.error) rpSet(true); } catch (e) {} }
-    if (!RV) { try { const pr = await sb.from("tasks").select("remind_via").limit(1); if (!pr.error) rvSet(true); } catch (e) {} }
-    const seq = flushSeq;
-    const ls = await fetchAll("lists"), ts = await fetchAll("tasks", q => q.or("done.eq.false,parent_id.not.is.null,done_at.gte." + new Date(Date.now() - 2 * 864e5).toISOString()));   // выполненные старше 2 дней — только по запросу
-    let lg = null; if (!isLite()) try { lg = await fetchAll("time_log"); } catch (e) { lg = null; }
-    if (lg) { try { const pr = await sb.from("time_log").select("kind").limit(1); jxSet(!pr.error); } catch (e) {} }
-    if (lg && !JW) { try { const pr = await sb.from("time_log").select("wcat").limit(1); if (!pr.error) jwSet(true); } catch (e) {} }
-    let nu = null;
-    if (!isLite()) try { nu = { foods: await fetchAll("foods"), food_log: await fetchAll("food_log", q => q.gte("day", addDays(todayISO(), -120))), weight_log: await fetchAll("weight_log"), user_settings: await fetchAll("user_settings") }; nxSet(true); }
-    catch (e) { nu = null; if (/relation|does not exist|schema cache|PGRST205|42P01/i.test((e && (e.message || e.code)) || "")) nxSet(false); }   // нет таблицы (SQL не выполнен) — остальное работает
+    const probe = (on, tb, col, set) => on ? null : sb.from(tb).select(col).limit(1).then(r => { if (!r.error) set(true); }, () => {});
+    await Promise.all([probe(OR, "tasks", "ord", orSet), probe(RP, "tasks", "remind_place", rpSet), probe(RV, "tasks", "remind_via", rvSet)]);
+    // всё качаем одновременно и показываем каждую часть сразу, как пришла: раньше «Питание» ждало в очереди за задачами и всем журналом за годы
+    const seq = flushSeq, put = o => { if (seq !== flushSeq) return; for (const t in o) applyServer(t, o[t]); persistSoon(); renderSoon(); }, full = !isLite();
+    const pL = !full ? null : (async () => {
+      const kind = sb.from("time_log").select("kind").limit(1).then(r => jxSet(!r.error), () => {}), wc = probe(JW, "time_log", "wcat", jwSet);
+      try { const lg = await fetchAll("time_log"); await kind; await wc; put({ time_log: lg }); } catch (e) {}
+    })();
+    const pN = !full ? null : (async () => {
+      try {
+        const [fd, fl, wl, us] = await Promise.all([fetchAll("foods"), fetchAll("food_log", q => q.gte("day", addDays(todayISO(), -120))), fetchAll("weight_log"), fetchAll("user_settings")]);
+        nxSet(true); put({ foods: fd, food_log: fl, weight_log: wl, user_settings: us });
+      } catch (e) { if (/relation|does not exist|schema cache|PGRST205|42P01/i.test((e && (e.message || e.code)) || "")) nxSet(false); }   // нет таблицы (SQL не выполнен) — остальное работает
+    })();
+    const [ls, ts] = await Promise.all([fetchAll("lists"), fetchAll("tasks", q => q.or("done.eq.false,parent_id.not.is.null,done_at.gte." + new Date(Date.now() - 2 * 864e5).toISOString()))]);   // выполненные старше 2 дней — только по запросу
+    put({ lists: ls, tasks: ts }); await Promise.all([pL, pN]);
     if (seq !== flushSeq) { loading = false; setTimeout(loadAll, 1500); return; }
-    applyServer("lists", ls); applyServer("tasks", ts); if (lg) applyServer("time_log", lg);
-    if (nu) for (const t in nu) applyServer(t, nu[t]);
     if (!isLite() && !TM.at && !TM.busy) setTimeout(teamLoad, 600);
     if (!ls.length && !ts.length && !Object.keys(S.lists).length && !pendCount()) seedLists();
     lastLoad = Date.now(); try { Object.values(S.tasks).forEach(t => { if (/^⏰/.test(t.title || "") && !t.remind_at) upd(t.id, { title: t.title.replace(/^⏰\s*/, "") }); }); } catch (e) {} persistSoon(); shareMaybe(); setTimeout(videoCatchup, 3000);
@@ -821,7 +855,7 @@ async function loadAll() {
   finally { loading = false; }
 }
 function onRt(tbl, p) {
-  if (!S.user) return;
+  if (!S.user) return; if (tbl === "time_log") logDirty = true;
   { const o = p.new || p.old; if (o && o.user_id && o.user_id !== S.user.id) { const fid = o.id; if (fid && S[tbl] && S[tbl][fid] && S[tbl][fid].user_id && S[tbl][fid].user_id !== S.user.id) delete S[tbl][fid]; return; } }   // у руководителя есть право читать чужое (вкладка «Команда»): события чужих строк в наши данные и напоминания не попадают
   if (p.eventType === "DELETE") {
     const id = p.old && p.old.id;
@@ -5657,6 +5691,7 @@ function render() {
   try { updBadge(); } catch (e) {}
   if (view === "health" && !HLM) loadHealth();
   if (view === "goals" && !GLM) loadGoals();
+  if (view !== nuQv) { nuQv = view; if (view === "food") nuQuick(); }
   if (view === "pers" && !PLM) loadPers();
   if (view === "wkplan" && !WKPM) loadWkplan();
   if (view === "asr" && !ASRM) loadAsr();
@@ -5820,15 +5855,15 @@ function setUser(u) {
   if (!u) { S.user = null; S.lists = {}; S.tasks = {}; S.time_log = {}; S.foods = {}; S.food_log = {}; S.weight_log = {}; S.user_settings = {}; selId = null; ui.settings = false; ui.pop = null; render(); return; }
   S.user = { id: u.id, email: u.email };
   if (P.uid && P.uid !== u.id) { P = newP(); savePending(); }
-  const c = jget(LSK.cache, null);
+  const c = readCache(u.id); logDirty = true;
   S.lists = {}; S.tasks = {}; S.time_log = {}; S.foods = {}; S.food_log = {}; S.weight_log = {}; S.user_settings = {};
-  if (c && c.user && c.user.id === u.id) { S.lists = c.lists || {}; S.tasks = c.tasks || {}; S.time_log = c.time_log || {}; S.foods = c.foods || {}; S.food_log = c.food_log || {}; S.weight_log = c.weight_log || {}; S.user_settings = c.user_settings || {}; }
+  if (c) { S.lists = c.lists || {}; S.tasks = c.tasks || {}; S.time_log = c.time_log || {}; S.foods = c.foods || {}; S.food_log = c.food_log || {}; S.weight_log = c.weight_log || {}; S.user_settings = c.user_settings || {}; }
   ui.msg = ""; ui.mfaGate = isOwnerNow() ? { wait: 1 } : null; render(); subRt(); setTimeout(loadAll, 0); UIS.loaded = false; UIS.boot = JSON.stringify(uiPart()); setTimeout(uiPull, 800); setTimeout(() => { try { if (!B24.loaded) b24Load(); lncTz(); } catch (e) {} }, 2000); if (ui.mfaGate) mfaCheck(); NG.at = 0; NG.rule = (NG.rule && NG.rule.uid === u.id) ? NG.rule : null; setTimeout(() => ngLoad(true), 1500);
 }
 async function logout() {
   if (pendCount() && !confirm("Есть неотправленные изменения (" + pendCount() + "). Выйти и потерять их?")) return;
   try { await sb.auth.signOut(); } catch (e) {}
-  P = newP(); savePending(); try { localStorage.removeItem(LSK.cache); } catch (e) {}
+  P = newP(); savePending(); dropCache();
   setUser(null);
 }
 async function boot() {
@@ -7669,7 +7704,7 @@ function init() {
   }
   document.addEventListener("pointerdown", () => { down = true; }, true);
   document.addEventListener("pointerup", () => { down = false; if (want) setTimeout(() => { if (want && !down) render(); }, 40); }, true);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.user && Date.now() - lastLoad > 30000) loadAll(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden || !S.user) return; if (view === "food") nuQuick(); if (Date.now() - lastLoad > 30000) loadAll(); });
   const offBar = () => {
     let b = document.getElementById("offbar");
     if (navigator.onLine !== false) { if (b) b.remove(); return; }
