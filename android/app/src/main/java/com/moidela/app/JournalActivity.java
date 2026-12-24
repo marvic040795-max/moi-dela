@@ -43,6 +43,7 @@ import org.json.JSONObject;
  */
 public class JournalActivity extends Activity {
     static volatile boolean visible;
+    static java.lang.ref.WeakReference<JournalActivity> open = new java.lang.ref.WeakReference<>(null);
     static final int ACC = Color.parseColor("#6D5CE8"), ACC2 = Color.parseColor("#8B7CF6"), WARN = Color.parseColor("#F59E0B");
     static final String[] VK = {"u", "n", "x"};
     static final int[] VC = {Color.parseColor("#22C55E"), Color.parseColor("#94A3B8"), Color.parseColor("#EF4444")};
@@ -99,8 +100,19 @@ public class JournalActivity extends Activity {
         boolean filled() { return title.getText().toString().trim().length() > 0 || tag.getText().toString().trim().length() > 0; }
     }
 
+    /** «То же» нажали в шторке, а окно открыто поверх — убрать и его (если в нём ещё ничего не набрано) */
+    static void closeIfEmpty() {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
+            JournalActivity a = open.get();
+            if (a == null || a.isFinishing()) return;
+            for (Item it : a.items) if (it.filled()) return;
+            a.closeNow();
+        } });
+    }
+
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        open = new java.lang.ref.WeakReference<>(this);
         if (!Store.linked(this)) {
             Toast.makeText(this, "Сначала подключите телефон: Настройки → Интеграции → Android", Toast.LENGTH_LONG).show();
             startActivity(W.openApp(this)); finish(); return;
@@ -306,7 +318,13 @@ public class JournalActivity extends Activity {
         TextView ch = tv(s, 15, dark ? col("#D9CCFF") : col("#1D4FD7"), true);
         ch.setSingleLine(); ch.setEllipsize(TextUtils.TruncateAt.END); ch.setGravity(Gravity.CENTER);
         ch.setBackground(rrs(cIt, 14, cBd2, 2)); ch.setPadding(dp(12), dp(12), dp(12), dp(12));
-        ch.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { fillFromChip(lt, firstTag(lc)); } });
+        ch.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            boolean typed = false; for (Item x : items) if (x.filled()) typed = true;
+            fillFromChip(lt, firstTag(lc));
+            if (typed) return;   // уже что-то набрано — только добавить строку
+            if (firstTag(lc).length() == 0) autoTag(items.get(0));
+            save();   // пустое окно: «То же» = записать и закрыть
+        } });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.bottomMargin = dp(2);
         chips.addView(ch, cl);
     }

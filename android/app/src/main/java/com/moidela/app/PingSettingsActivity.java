@@ -110,6 +110,8 @@ public class PingSettingsActivity extends Activity {
         b.append("Последнее решение: ").append(d.length() > 0 ? d : "—").append('\n');
         int q = JQueue.pending(this);
         b.append("Не отправлено в журнал: ").append(q);
+        String h = sp.getString("pg_hist", "");
+        if (h.length() > 0) b.append("\n\nПоследние вопросы:\n").append(h);
         return b.toString();
     }
 

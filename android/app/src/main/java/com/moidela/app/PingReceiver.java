@@ -64,7 +64,7 @@ public class PingReceiver extends BroadcastReceiver {
         long now = System.currentTimeMillis(), nx = sp.getLong("pg_next", 0);
         if (nx > 0 && now - nx > 60000 && now - nx < 25 * 60000L && sp.getLong("pg_tick", 0) < nx) {
             sp.edit().putLong("pg_tick", now).apply();
-            try { fire(c, false); dbg(c, "вопрос показан с опозданием (будильник не сработал вовремя)"); } catch (Throwable e) { dbg(c, "ошибка: " + e); }
+            try { fire(c, false, "с опозданием"); dbg(c, "вопрос показан с опозданием (будильник не сработал вовремя)"); } catch (Throwable e) { dbg(c, "ошибка: " + e); }
         }
         if (nx <= 0 || now - nx > 60000) schedule(c);
     }
@@ -155,7 +155,22 @@ public class PingReceiver extends BroadcastReceiver {
     static String hm(long t) { return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(t)); }
 
     /** показать вопрос; force — для кнопки «Проверить» в настройках (без проверок «только что записал» и «таймер идёт») */
-    static void fire(Context c, boolean force) {
+    static void note(Context c, String why) {
+        SharedPreferences sp = Store.p(c);
+        Calendar n = Calendar.getInstance();
+        int[] w = win(sp, n);
+        int off = n.getTimeZone().getOffset(n.getTimeInMillis()) / 60000;
+        String line = new SimpleDateFormat("EEE HH:mm", new Locale("ru")).format(n.getTime()) + " · " + why + " · окно " + mm(w[0]) + "–" + mm(w[1]) + " · шаг " + sp.getInt("pg_int", 30) + " · UTC" + (off >= 0 ? "+" : "-") + mm(Math.abs(off));
+        String[] old = sp.getString("pg_hist", "").split("\n");
+        StringBuilder b = new StringBuilder(line);
+        for (int i = 0; i < old.length && i < 7; i++) if (old[i].length() > 0) b.append('\n').append(old[i]);
+        sp.edit().putString("pg_hist", b.toString()).apply();
+    }
+    static String mm(int m) { return String.format(Locale.US, "%02d:%02d", m / 60, m % 60); }
+
+    static void fire(Context c, boolean force) { fire(c, force, force ? "проверка" : "по расписанию"); }
+
+    static void fire(Context c, boolean force, String why) {
         SharedPreferences sp = Store.p(c);
         if (!Store.linked(c)) { dbg(c, "пропуск: телефон не подключён"); return; }
         long now = System.currentTimeMillis();
@@ -169,6 +184,7 @@ public class PingReceiver extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         try { if (!nm.areNotificationsEnabled()) { dbg(c, "уведомления для приложения ВЫКЛЮЧЕНЫ в настройках телефона"); return; } } catch (Throwable e) { /* старый Android */ }
         sp.edit().putBoolean("pg_open", true).putInt("pg_rep", 0).apply();
+        note(c, why);
         show(c, true);
         // поверх всего: при разрешении «Поверх других приложений» окно ввода открывается сразу (и на работающем экране)
         if (canOverlay(c) && !JournalActivity.visible) {
@@ -232,6 +248,7 @@ public class PingReceiver extends BroadcastReceiver {
         JQueue.add(c, t, st, end, ct, "");
         sp.edit().putLong("jt_last", end).apply();
         cancel(c);
+        JournalActivity.closeIfEmpty();
         boolean sent = JQueue.flush(c);
         try { JournalWidget.refreshAll(c); } catch (Throwable e) { /* виджета может не быть */ }
         toast(c, sent ? "В журнале ✓ " + hm(st) + "–" + hm(end) : "Записал " + hm(st) + "–" + hm(end) + ". Нет связи: отправится позже (в очереди " + JQueue.pending(c) + ")");
