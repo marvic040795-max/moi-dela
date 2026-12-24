@@ -171,7 +171,7 @@ small,.crow small,.pill small{font-size:.72em;font-weight:400;opacity:1;display:
 .brow+.fab,.ring+.brow{margin-top:4px}
 .fab{display:grid;grid-template-columns:1fr 1fr;justify-items:center;padding:0;bottom:calc(20px + env(safe-area-inset-bottom))}
 .fb{width:102px;height:102px;border-width:5px;background:var(--fabbg)}
-.fb::before,.fb::after{width:22px;height:5px}.fb.p::after{width:5px;height:22px}
+.fb::before,.fb::after{width:22px;height:5px}.fb.p::after{width:5px;height:22px}.fb.cam::before,.fb.cam::after{display:none}
 .bg{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none}.bg i{font-style:normal;line-height:1}.bg svg{display:block}.bg.soft{border-radius:30%}
 .iset{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.iset button{background:var(--card);border-radius:10px;padding:8px 4px;border:2px solid transparent}.iset button.on{border-color:var(--acc)}.iset div{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin-bottom:6px}.iset span{font-size:.85em}
 .full{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;max-width:720px;margin:0 auto;overflow-y:auto}
@@ -221,7 +221,7 @@ small,.crow small,.pill small{font-size:.72em;font-weight:400;opacity:1;display:
 [data-a=edit].lp::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--exp) 38%,transparent);transform-origin:left;animation:lpf 1s linear forwards;pointer-events:none}@keyframes lpf{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .toast .tu{margin-left:12px;border:0;background:rgba(255,255,255,.18);color:inherit;font:inherit;font-weight:700;padding:3px 12px;border-radius:10px}
 @media (prefers-reduced-motion:reduce){.full.roll,.rcp.prt,.rcp.prt .rl>*,[data-a=edit].lp::after{animation-duration:.01s!important}}
-.nmc{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;border:0;background:var(--card2);color:var(--sub);font:inherit;font-size:.7em;padding:5px 10px;border-radius:999px;cursor:pointer}.nmc.on{background:var(--acc);color:#fff}
+.dt:has(.nmc){justify-content:flex-start;padding:0 0 0 14px}.dt>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nmc{position:relative;margin-left:auto;flex:none;white-space:nowrap;z-index:2;border:0;background:var(--card2);color:var(--sub);font:inherit;font-size:.7em;padding:5px 10px;border-radius:999px;cursor:pointer}.nmc.on{background:var(--acc);color:#fff}
 .amtbox{height:66px;margin:45px 14px 0}
 .amtbox .cur{width:39px;align-items:flex-start;justify-content:space-between;padding:6px 0 4px 4px;margin:4px 0}
 .amtbox .cur svg{width:30px;height:24px}.amtbox .cur small{font-size:13px}
@@ -686,12 +686,12 @@ function budBody() {
     h += '<div class="capin"><input class="in" id="cap-v" inputmode="decimal" placeholder="Потолок трат на месяц, ₽" value="' + (PR.cap || "") + '"><button class="btn" data-a="capset">Задать</button></div>';
     if (!(PR.cap > 0)) return h + '<div class="sub">Введи потолок — разложу его по категориям. Уже потраченное в этом месяце не урезается, урезается только то, что ещё осталось потратить. Категории, которые нельзя урезать (еда, жильё), закрепи замочком 🔒 — они останутся как обычно.</div>';
   }
-  const base = capOn ? PR.cap : (() => { let t = 0; cats.filter(c => c.kind === "exp").forEach(c => { const b = budgetOf(c, am); if (b) t += b.v; }); return t; })();
+  const base = budBase(am);
   if (md === "off" || !base) return h + '<div class="sub">' + (md === "off" ? "Контроль выключен. Включи «по норме» или «потолок» — и появятся планы по категориям." : "Нормы пока нет: она появится, когда накопится хотя бы один полный месяц истории. Можно сразу задать лимиты — тапни категорию ниже.") + "</div>" + (md === "off" ? "" : budRows(am));
-  const r = sp / base, left = base - sp, dl = dim - day, fc = cur && day >= 5 ? sp / f : sp, st = r > 1 ? "over" : (cur && fc > base * 1.1 ? "pace" : r >= .85 ? "warn" : "ok");
+  const r = sp / base, left = base - sp, dl = dim - day, fc = cur && day >= 5 ? forecast(am) : sp, st = r > 1 ? "over" : (cur && fc > base * 1.1 ? "pace" : r >= .85 ? "warn" : "ok");
   h += '<div class="bt"><b>' + fm(sp) + '</b><span class="sub"> из ' + fm(base) + (capOn ? " (потолок)" : " (норма)") + '</span></div><div class="gb"><i style="width:' + Math.min(100, r * 100).toFixed(1) + "%;background:" + BCOL[st] + '"></i>' + (cur ? '<s style="left:' + (f * 100).toFixed(1) + '%"></s>' : "") + "</div>";
   let t = cur ? "Сегодня " + day + " из " + dim + " дней. " : "";
-  if (left < 0) t += '<span class="exp">' + (capOn ? "Потолок" : "Норма") + " превышен" + (capOn ? "" : "а") + " на " + fm(-left) + ".</span>";
+  if (left < 0) t += '<span class="exp">' + (capOn ? "Потолок" : "Норма") + " превышен" + (capOn ? "" : "а") + " на " + fm(-left) + ".</span> ";
   else if (cur && dl > 0) t += "Осталось <b>" + fm(left) + "</b> на " + dl + " дн. — это ≈ <b>" + fm(left / dl) + "</b> в день. ";
   if (cur && !capOn && fc > base) t += 'Прогноз к концу месяца ≈ ' + fm(fc) + ' <span class="exp">(выше нормы)</span>.';
   const clIds = Object.keys((PR.cl || {})[am] || {}); let freed = 0; clIds.forEach(id => { const c = cats.find(x => x.id === id); if (!c) return; const n = normOf(id, am), ref = +c.lim > 0 ? +c.lim : n && n.avg > 0 ? n.avg : 0; freed += Math.max(0, ref - catSpent(id, am)); });
@@ -856,11 +856,28 @@ function nutBody() {
   return o + '<div class="sub" style="font-size:.78em;margin-top:10px">Оценка по покупкам и заметкам, а не по съеденному. Распознано продуктов в ' + r.matched + " из " + r.total + " трат. Это ориентир, не медицинская рекомендация.<br><br><b>Опора:</b> ВОЗ — не меньше 400 г овощей и фруктов в день, больше бобовых, цельных круп и орехов, меньше сахара, сладких напитков и переработанного мяса; рыба 1–2 раза в неделю (рекомендации ВОЗ и кардиологических обществ). Сроки «давно» мои практичные: свежее (овощи, фрукты, молочное) — 5 дней, мясо и рыба — 10, крупы — 14.</div>";
 }
 function budScreen() { return topBar(true) + '<div class="card"><h3>🎯 Бюджет месяца <span class="sub" style="font-size:.8em;font-weight:400">' + budSum() + '</span></h3><div class="acb" style="padding:0">' + budBody() + "</div></div>"; }
+function budBase(am) {   // план на месяц: потолок или сумма планов по категориям — одна цифра для всех экранов
+  const md = bmode(); if (md === "cap" && PR.cap > 0) return PR.cap;
+  return cats.filter(c => c.kind === "exp").reduce((t, c) => { const b = md === "off" ? (n => n && { v: n.avg })(normOf(c.id, am)) : budgetOf(c, am); return t + (b ? b.v : 0); }, 0);
+}
+function forecast(am) {   // прогноз расходов на конец месяца по категориям: разовые платежи (аренда, связь) не размазываются по дням
+  const ms = monthSums(), first = firstMonth(), dim = daysIn(am), f = am === mk(new Date()) ? new Date().getDate() / dim : 1, mon = [], cnt = {};
+  for (let i = 1; i <= (PR.normN || 6); i++) { const m = shiftMonth(am, -i); if (!first || m < first) break; mon.push(m); }
+  const tally = (m, k) => ofMonth(m).forEach(t => { if (t.kind !== "exp") return; const o = cnt[t.category_id || "_"] || (cnt[t.category_id || "_"] = { now: 0, old: 0 }); o[k]++; });
+  tally(am, "now"); mon.forEach(m => tally(m, "old"));
+  return Object.keys(cnt).reduce((sum, id) => {
+    const sp = (ms[am] || {})[id] || 0, o = cnt[id]; if (f >= 1 || isCl(id, am)) return sum + sp;
+    const vals = mon.map(m => (ms[m] || {})[id] || 0), avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0, hit = vals.filter(v => v > 0).length;
+    if (mon.length ? o.old / mon.length > 2 : o.now > 2) return sum + sp / f;   // частые траты — текущим темпом
+    if (hit >= 2 && hit >= mon.length - 1) return sum + Math.max(sp, avg);   // платёж раз-два в месяц: уже оплачен — не растёт, ещё нет — ждём обычную сумму
+    return sum + sp + avg * (1 - f);   // редкие траты — обычная доля на оставшиеся дни
+  }, 0);
+}
 function budSum() {
   const am = anchorMonth(), md = bmode(); if (md === "off") return "выкл.";
   const sp = monTot(monthSums(), am);
   if (md === "cap") { if (!(PR.cap > 0)) return "потолок не задан"; return PR.cap >= sp ? "ост. " + fmN(PR.cap - sp) : "превыш. +" + fmN(sp - PR.cap); }
-  const n = normOf("*", am); return n ? (sp > n.avg ? "превыш. +" + fmN(sp - n.avg) : "ост. " + fmN(n.avg - sp)) : "нормы пока нет";
+  const b = budBase(am); return b ? (sp > b ? "превыш. +" + fmN(sp - b) : "ост. " + fmN(b - sp)) : "нормы пока нет";
 }
 
 /* ---- средние траты за период / по годам ---- */
@@ -1341,11 +1358,12 @@ function pMonths(k, am) {
 const pChips = (act, cur, list) => '<div class="wch">' + list.map(x => '<button class="chip' + (cur === x[0] ? " on" : "") + '" data-a="' + act + '" data-v="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>";
 function hmBody(am) {
   const k = PR.hmN || "m6", ms = pMonths(k, am), set = {}; ms.forEach(m => set[m] = 1);
-  const top = byCat([].concat(...ms.map(ofMonth)), "exp").slice(0, 12), ch = pChips("hmset", k, PSEL);
+  const all = byCat([].concat(...ms.map(ofMonth)), "exp"), top = all.length > 13 ? all.slice(0, 12) : all, ch = pChips("hmset", k, PSEL);
   if (!top.length) return ch + '<div class="sub">За этот промежуток трат нет</div>';
-  const MS = monthSums(), grid = top.map(x => ms.map(m => (MS[m] || {})[x.cat.id || "_"] || 0)), gm = Math.max(1, ...grid.flat()), tot = ms.map((m, i) => grid.reduce((a, r) => a + r[i], 0));
+  const MS = monthSums(), grid = top.map(x => ms.map(m => (MS[m] || {})[x.cat.id || "_"] || 0)), gm = Math.max(1, ...grid.flat()), tot = ms.map(m => monTot(MS, m));
+  const rest = all.length > top.length ? ms.map((m, i) => tot[i] - grid.reduce((a, r) => a + r[i], 0)) : null;
   const lab = m => MONS_S[+m.slice(5) - 1] + (k[0] === "m" && ms.length > 6 ? " " + m.slice(2, 4) : "");
-  return ch + '<div class="hmw"><table class="hm2"><tr><th class="hn"></th>' + ms.map(m => "<th>" + lab(m) + "</th>").join("") + "<th>Σ</th></tr>" + top.map((x, r) => '<tr><th class="hn"><span>' + ic(x.cat.icon, x.cat.color, 30) + "<em>" + esc(x.cat.name) + "</em></span></th>" + grid[r].map(v => '<td style="background:rgba(var(--hm),' + (v / gm * .8).toFixed(2) + ')">' + (v ? fmN(v) : "") + "</td>").join("") + "<td class=\"tt\">" + fmN(x.v) + "</td></tr>").join("") + '<tr class="sm"><th class="hn"><span><em>Итого</em></span></th>' + tot.map(v => "<td>" + (v ? fmN(v) : "") + "</td>").join("") + '<td class="tt">' + fmN(sumBy(tot, x => x)) + "</td></tr></table></div>" + '<div class="sub" style="font-size:.78em;margin-top:6px">В рублях. Чем темнее клетка, тем больше потрачено. ' + (ms.length > 6 ? "Таблицу можно листать вбок." : "") + "</div>";
+  return ch + '<div class="hmw"><table class="hm2"><tr><th class="hn"></th>' + ms.map(m => "<th>" + lab(m) + "</th>").join("") + "<th>Σ</th></tr>" + top.map((x, r) => '<tr><th class="hn"><span>' + ic(x.cat.icon, x.cat.color, 30) + "<em>" + esc(x.cat.name) + "</em></span></th>" + grid[r].map(v => '<td style="background:rgba(var(--hm),' + (v / gm * .8).toFixed(2) + ')">' + (v ? fmN(v) : "") + "</td>").join("") + "<td class=\"tt\">" + fmN(x.v) + "</td></tr>").join("") + (rest ? '<tr><th class="hn"><span>' + ic("📦", "#8d99ae", 30) + "<em>Остальные</em></span></th>" + rest.map(v => "<td>" + (Math.round(v) ? fmN(v) : "") + "</td>").join("") + '<td class="tt">' + fmN(sumBy(rest, x => x)) + "</td></tr>" : "") + '<tr class="sm"><th class="hn"><span><em>Итого</em></span></th>' + tot.map(v => "<td>" + (v ? fmN(v) : "") + "</td>").join("") + '<td class="tt">' + fmN(sumBy(tot, x => x)) + "</td></tr></table></div>" + '<div class="sub" style="font-size:.78em;margin-top:6px">В рублях. Чем темнее клетка, тем больше потрачено. ' + (ms.length > 6 ? "Таблицу можно листать вбок." : "") + "</div>";
 }
 function topBody(am) {
   const k = PR.topN || "m", ms = k === "m" ? [am] : k === "q" ? pMonths("m3", am) : k === "y" ? pMonths("y0", am) : null, set = {}; if (ms) ms.forEach(m => set[m] = 1);
@@ -1398,7 +1416,7 @@ function moreHTML() {
     '<button class="set" data-a="fullsync"><span>🔄</span><span style="flex:1">Полная синхронизация</span></button>' +
     '<a class="set" href="https://moi-dela-app.pages.dev/" style="color:inherit;text-decoration:none"><span>✅</span><span style="flex:1">Мои дела</span></a>' +
     '<button class="set" data-a="logout"><span>🚪</span><span style="flex:1">Выйти</span></button>' +
-    '<div class="empty" style="font-size:.8em">Версия 63 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
+    '<div class="empty" style="font-size:.8em">Версия 69 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
 }
 /* ---- справочник цен ---- */
 const rub = n => { n = +n || 0; return (n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; };
@@ -1501,7 +1519,7 @@ function pulseHTML() {
   const now = new Date(), cm = mk(now), td = dayKey(now), dim = daysIn(cm), day = now.getDate(), ms = monthSums(), spent = monTot(ms, cm), dl = dim - day, md = bmode(), capOn = md === "cap" && PR.cap > 0;
   const dsum = k => sumBy(ofMonth(k.slice(0, 7)).filter(t => t.kind === "exp" && dayKey(new Date(t.ts)) === k), t => t.amount), kd = i => dayKey(new Date(+now - i * 864e5));
   const today = dsum(td), yest = dsum(kd(1)); let w0 = 0, w1 = 0; for (let i = 0; i < 7; i++) { w0 += dsum(kd(i)); w1 += dsum(kd(i + 7)); }
-  const nrm = normOf("*", cm), base = capOn ? PR.cap : nrm ? nrm.avg : 0, allow = base ? Math.max(0, (base - (spent - today)) / (dl + 1)) : 0, fc = day >= 3 ? spent / day * dim : null;
+  const base = budBase(cm), allow = base ? Math.max(0, (base - (spent - today)) / (dl + 1)) : 0, fc = day >= 3 ? forecast(cm) : null;
   const row = (l, v, c) => '<div class="pr"><span>' + l + "</span><b" + (c ? ' style="color:' + c + '"' : "") + ">" + v + "</b></div>", pctS = (a, b) => (b > 0 ? " (" + (a >= b ? "+" : "") + Math.round((a / b - 1) * 100) + "%)" : "");
   let h = '<div class="ov" data-a="shclose"><div class="sheet" data-a="nop"><h2>📍 Сводка · сегодня</h2>';
   h += row("Сегодня потрачено", fm(today)) + (base ? row("Можно сегодня ≈", fm(allow), today > allow ? "var(--exp)" : "var(--inc)") : "") + row("Вчера", fm(yest));
@@ -1514,7 +1532,7 @@ function pulseHTML() {
   if (up.length) h += '<h3 style="margin:12px 0 4px;font-size:.95em">Скоро спишется</h3>' + up.sort((a, b) => a.df - b.df).map(u => '<div class="pr"><span>' + (u.df === 0 ? "сегодня" : u.df === 1 ? "завтра" : "через " + u.df + " дн.") + " · " + esc(u.r.note || catOf(u.r.cat).name) + "</span><b>" + fmN(u.r.amt) + "</b></div>").join("");
   const last = txs.slice().sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 4);
   if (last.length) h += '<h3 style="margin:12px 0 4px;font-size:.95em">Последние траты</h3>' + last.map(t => { const c = catOf(t.category_id); return '<button class="pr" data-a="edit" data-id="' + t.id + '" style="width:100%;text-align:left"><span style="display:flex;align-items:center;gap:8px">' + ic(c.icon, c.color, 22) + esc(t.note || c.name) + '</span><b class="' + t.kind + '">' + fmN(t.amount) + "</b></button>"; }).join("");
-  return h + '<button class="btn g" style="width:100%;margin-top:12px" data-a="qbudgo">Вся аналитика</button></div></div>';
+  return h + '<button class="btn g" style="width:100%;margin-top:12px" data-a="qstatgo">Вся аналитика</button></div></div>';
 }
 function cmpSheetHTML() {
   const K = ui.kind, cur = byCat(rgTx(), K), prv = byCat(rgTx(-1), K), pm = {}, cm = {}; prv.forEach(x => pm[x.cat.id || "_"] = x.v); cur.forEach(x => cm[x.cat.id || "_"] = x.v);
@@ -1532,11 +1550,11 @@ function budSheetHTML() {
   const rows = cats.filter(c => c.kind === "exp" && !c.archived).map(c => ({ c, sp: catSpent(c.id, am), b: budgetOf(c, am) })).filter(r => r.b || r.sp > 0).map(r => Object.assign(r, { r: r.b ? r.sp / r.b.v : 0 })).sort((a, b) => (!!b.b - !!a.b) || b.r - a.r || b.sp - a.sp);
   const base = capOn ? PR.cap : rows.reduce((a, r) => a + (r.b ? r.b.v : 0), 0), left = base - sp, dl = dim - day;
   let h = '<div class="ov" data-a="shclose"><div class="sheet" data-a="nop"><h2>Бюджет · ' + MONS[+am.slice(5) - 1] + "</h2>";
-  if (!rows.some(r => r.b) || !base) return h + '<div class="sub" style="margin:8px 0 12px">Пока нет ни нормы, ни лимитов. Задай потолок трат на месяц в аналитике — и тут появится сводка.</div><button class="btn" style="width:100%" data-a="qbudgo">Открыть аналитику</button></div></div>';
+  if (!rows.some(r => r.b) || !base) return h + '<div class="sub" style="margin:8px 0 12px">Пока нет ни нормы, ни лимитов. Задай потолок трат на месяц в бюджете — и тут появится сводка.</div><button class="btn" style="width:100%" data-a="qbudgo">Открыть бюджет</button></div></div>';
   h += '<div class="bt"><b>' + fm(sp) + '</b><span class="sub"> из ' + fm(base) + " · " + (capOn ? "потолок" : md === "norm" ? "норма" : "лимиты") + '</span></div><div class="gb"><i style="width:' + Math.min(100, sp / base * 100).toFixed(1) + "%;background:" + (sp > base ? "var(--exp)" : "var(--acc)") + '"></i>' + (cur ? '<s style="left:' + (day / dim * 100).toFixed(1) + '%"></s>' : "") + "</div>";
   h += '<div class="sub" style="margin:6px 0 10px">' + (left < 0 ? '<span class="exp">Превышено на ' + fm(-left) + ".</span>" : cur && dl > 0 ? "Осталось " + fm(left) + " · можно тратить ≈ <b>" + fm(left / dl) + "</b> в день" : "Осталось " + fm(left)) + "</div>";
   h += '<div class="bsl">' + rows.map(r => r.b ? '<div class="qrow" style="padding:7px 0"><div class="ci" style="width:30px;height:30px;flex:none">' + ic(r.c.icon, r.c.color, 30) + '</div><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between"><span>' + esc(r.c.name) + '</span><span class="' + (r.r > 1 ? "exp" : "sub") + '" style="font-size:.9em">' + (r.b.kind === "closed" ? "✔ закрыто" : r.r > 1 ? "+" + fmN(r.sp - r.b.v) : "ост. " + fmN(r.b.v - r.sp)) + '</span></div><div class="gb sm"><i style="width:' + Math.min(100, r.r * 100).toFixed(1) + "%;background:" + (r.r > 1 ? "var(--exp)" : r.r >= .85 ? "#f2b36d" : r.c.color) + '"></i></div></div></div>' : '<div class="qrow" style="padding:7px 0"><div class="ci" style="width:30px;height:30px;flex:none">' + ic(r.c.icon, r.c.color, 30) + '</div><div style="flex:1;min-width:0;display:flex;justify-content:space-between"><span>' + esc(r.c.name) + '</span><span class="sub" style="font-size:.9em">' + fmN(r.sp) + " · без нормы</span></div></div>").join("") + "</div>";
-  return h + '<button class="btn g" style="width:100%;margin-top:12px" data-a="qbudgo">Подробнее в аналитике</button></div></div>';
+  return h + '<button class="btn g" style="width:100%;margin-top:12px" data-a="qbudgo">Подробнее в бюджете</button></div></div>';
 }
 let _cuv = -1, _cu = null;
 function catUse() { if (_cuv === txv && _cu) return _cu; const u = {}, now = Date.now(); txs.forEach(t => { const id = t.category_id; if (!id) return; const o = u[id] || (u[id] = { last: 0, n: 0, n90: 0 }), ts = +new Date(t.ts); if (ts > o.last) o.last = ts; o.n++; if (now - ts < 90 * 864e5) o.n90++; }); _cu = u; _cuv = txv; return u; }
@@ -1679,7 +1697,7 @@ function sheetHTML() {
       (c ? '<button class="cbtn sv" data-a="txsave">Сохранить · ' + esc(c.name) + "</button>" : "") + '<button class="cbtn" data-a="cstep">Выбор категории</button></div>';
   }
   if (s.type === "cat") {
-    return '<div class="ov" data-a="shclose"><div class="sheet" data-a="nop"><h2>' + (s.id ? "Категория" : "Новая категория") + '</h2><input class="in" id="c-name" placeholder="Название" value="' + esc(s.name) + '">' + (s.kind === "exp" ? '<input class="in" id="c-lim" inputmode="decimal" placeholder="Лимит в месяц, ₽ (необязательно)" value="' + (s.lim || "") + '">' : "") + +
+    return '<div class="ov" data-a="shclose"><div class="sheet" data-a="nop"><h2>' + (s.id ? "Категория" : "Новая категория") + '</h2><input class="in" id="c-name" placeholder="Название" value="' + esc(s.name) + '">' + (s.kind === "exp" ? '<input class="in" id="c-lim" inputmode="decimal" placeholder="Лимит в месяц, ₽ (необязательно)" value="' + (s.lim || "") + '">' : "") +
       '<div class="pal">' + EMO.map(e => '<i data-a="cic" data-v="' + e + '" class="' + (s.icon === e ? "on" : "") + '" style="width:40px;height:40px;border-radius:12px;background:var(--card);font-style:normal;display:flex;align-items:center;justify-content:center;font-size:22px">' + ic(e, "var(--tx)", 28, "line") + "</i>").join("") + "</div>" +
       '<div class="pal">' + PAL.map(c => '<i data-a="ccol" data-v="' + c + '" class="' + (s.color === c ? "on" : "") + '" style="background:' + c + '"></i>').join("") + "</div>" +
       '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1" data-a="catsave">Сохранить</button>' + (s.id ? '<button class="btn g" data-a="catarch">' + (s.archived ? "Вернуть" : "Скрыть") + "</button>" : "") + "</div></div></div>";
@@ -1851,7 +1869,7 @@ function onBack() {
     else if (ui.sheet) { if (ui.sheet.step === "cat") ui.sheet.step = "kb"; else ui.sheet = null; }
     else if (ui.tab === "list" && ui.sel) ui.sel = null;
     else if (ui.tab === "more" && ui.set === "prices" && ui.pk) ui.pk = null;
-    else if (ui.tab === "more" && (ui.set === "cats" || ui.set === "prices")) ui.set = "main";
+    else if (ui.tab === "more" && (ui.set === "cats" || ui.set === "prices" || ui.set === "ext")) ui.set = "main";
     else if (ui.tab !== "home") { ui.tab = "home"; ui.q = ""; ui.set = "main"; ui.f = qDef(); ui.sel = null; }
     else if (ui.view === "list") ui.view = "ring";
     render(); return;
@@ -2042,7 +2060,7 @@ const A = {
   },
   cmp() { if (ui.rg.t === "all" || ui.rg.t === "int") { toast("Для этого периода сравнивать не с чем — выбери месяц, неделю или год"); return; } ui.sheet = { type: "cmp" }; render(); }, cmpk(a) { ui.kind = a.dataset.v; render(); },
   qtpl() { ui.sheet = { type: "tplq" }; render(); }, qbud() { ui.sheet = { type: "pulse" }; render(); },
-  qtplset() { ui.sheet = null; ui.tab = "more"; ui.set = "ext"; render(); }, qbudgo() { ui.sheet = null; ui.tab = "bud"; render(); },
+  qtplset() { ui.sheet = null; ui.tab = "more"; ui.set = "ext"; render(); }, qbudgo() { ui.sheet = null; ui.tab = "bud"; render(); }, qstatgo() { ui.sheet = null; ui.tab = "stats"; ui.set = "main"; render(); },
   rnames() { PR.rn = PR.rn === false; savePR(); render(); },
   setext() { ui.set = "ext"; render(); },
   nutg(a) { ui.ng = ui.ng === a.dataset.v ? null : a.dataset.v; render(); },
