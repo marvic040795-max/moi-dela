@@ -12,7 +12,7 @@ window.HEALTH_INIT = function (X) {
     sym: { e: "🤒", n: "Симптом", c: "#ff6b6b" }, med: { e: "💊", n: "Лекарство", c: "#14b8a6" }, ill: { e: "🦠", n: "Болезнь", c: "#8b5cf6" },
     doc: { e: "🩺", n: "Врач", c: "#3b82f6" }, test: { e: "🧪", n: "Анализ", c: "#f59e0b" }, mood: { e: "🙂", n: "Самочувствие", c: "#22c55e" }, note: { e: "📝", n: "Заметка", c: "#64748b" }, bp: { e: "🫀", n: "Давление и пульс", c: "#ef4444" }, sleep: { e: "😴", n: "Сон", c: "#6366f1" }
   };
-  const FACES = ["😖", "😕", "😐", "🙂", "😄"], FCOL = ["#ef4444", "#f97316", "#eab308", "#84cc16", "#22c55e"], SEVN = ["слабо", "терпимо", "заметно", "сильно", "очень сильно"];
+  const FACES = ["😖", "😕", "😐", "🙂", "😄"], FCOL = ["#ef4444", "#f97316", "#eab308", "#84cc16", "#22c55e"], MOODN = ["плохо", "так себе", "нормально", "хорошо", "отлично"], SEVN = ["слабо", "терпимо", "заметно", "сильно", "очень сильно"];
   const SUG = {
     sym: ["голова", "горло", "температура", "насморк", "кашель", "живот", "спина", "слабость", "тошнота", "давление"],
     ill: ["Простуда", "ОРВИ", "Грипп", "Аллергия", "Отравление"], doc: ["Терапевт", "Невролог", "Стоматолог", "ЛОР", "Окулист"],
@@ -197,7 +197,7 @@ window.HEALTH_INIT = function (X) {
   function tiles() {
     const s = stats(30), itm = s.items.filter(n => n.kind !== "mood" && n.kind !== "bp" && n.kind !== "sleep").length;
     const t = (n, l, c) => '<div class="hl-t" style="--c:' + c + '"><b>' + n + "</b><span>" + l + "</span></div>";
-    return '<div class="hl-tiles">' + t(itm, "записей за 30 дней", "#3b82f6") + t(s.symDays, plural(s.symDays, "день", "дня", "дней") + " с симптомами", "#ff6b6b") + t(s.medDays, plural(s.medDays, "день", "дня", "дней") + " с лекарствами", "#14b8a6") + "</div>";
+    return '<div class="hl-tiles">' + t(itm, plural(itm, "событие", "события", "событий") + " за 30 дней", "#3b82f6") + t(s.symDays, plural(s.symDays, "день", "дня", "дней") + " с симптомами", "#ff6b6b") + t(s.medDays, plural(s.medDays, "день", "дня", "дней") + " с лекарствами", "#14b8a6") + "</div>";
   }
   function seg() { return '<div class="hl-seg">' + [["feed", "Лента"], ["map", "Обзор"], ["doc", "Врачу"]].map(x => '<button class="' + (H.tab === x[0] ? "on" : "") + '" data-a="hltab" data-v="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>"; }
   function entry(n) {
@@ -205,7 +205,7 @@ window.HEALTH_INIT = function (X) {
     let title = esc(n.name || k.n), meta = hhmm(n.at);
     if (n.kind === "bp") { const m = /^(\d+)\/(\d+)(?:\D+(\d+))?/.exec(n.name || ""); title = "Давление " + (m ? m[1] + "/" + m[2] : esc(n.name)) + (m && m[3] ? " · пульс " + m[3] : ""); }
     if (n.kind === "sleep") title = "Сон " + esc(n.name) + " ч";
-    if (n.kind === "mood") { title = FACES[(n.sev || 3) - 1] + " Самочувствие: " + SEVN[(n.sev || 3) - 1]; }
+    if (n.kind === "mood") { title = FACES[(n.sev || 3) - 1] + " Самочувствие: " + MOODN[(n.sev || 3) - 1]; }
     if (n.kind === "ill") { const a = dayKey(n.at), b = n.until ? dayKey(n.until) : todayISO(), d = daysBetween(a, b) + 1; meta = n.until ? "прошла за " + d + " " + plural(d, "день", "дня", "дней") + " · до " + shortD(b) : "идёт " + d + "-й день"; }
     if (ep) meta += " · " + esc(ep.name);
     { const tg = tagsOf(n); if (tg.length) meta += " · " + tg.map(x => "#" + x).join(" "); }
@@ -247,16 +247,41 @@ window.HEALTH_INIT = function (X) {
     const bar = (o, c, a) => '<div class="hl-b" data-a="hlflt" data-v="' + esc(norm(o.name)) + '"><span>' + esc(o.name) + '</span><div><i style="width:' + Math.max(6, 100 * o.days.size / mx) + "%;background:" + c + '"></i></div><em>' + o.days.size + " " + plural(o.days.size, "день", "дня", "дней") + "</em></div>";
     return '<div class="hl-card"><div class="hl-ct">Частота' + per + "</div>" + (arr.length ? arr.map(o => bar(o, "linear-gradient(90deg,#ff9e9e,#ff6b6b)")).join("") : '<div class="hl-hint">Симптомов за период нет — отлично.</div>') + (med.length ? '<div class="hl-ct" style="margin-top:14px">Лекарства</div>' + med.map(o => bar(o, "linear-gradient(90deg,#99e6d8,#14b8a6)")).join("") : "") + "</div>";
   }
+  /* давление, пульс, сон: средние и график за выбранный период */
+  function vitals(per) {
+    const from = addDays(todayISO(), -per + 1), bp = [], sl = [];
+    all().forEach(n => { const d = dayKey(n.at); if (d < from) return; if (n.kind === "bp") { const m = /^(\d+)\/(\d+)(?:\D+(\d+))?/.exec(n.name || ""); if (m) bp.push({ d, s: +m[1], i: +m[2], p: m[3] ? +m[3] : null }); } else if (n.kind === "sleep") { const v = parseFloat(String(n.name).replace(",", ".")); if (v > 0) sl.push({ d, v }); } });
+    const by = (a, b) => a.d < b.d ? -1 : 1, avg = a => a.reduce((x, y) => x + y, 0) / a.length; bp.sort(by); sl.sort(by); const o = { bp, sl };
+    if (bp.length) { const pl = bp.filter(x => x.p).map(x => x.p); o.b = { s: Math.round(avg(bp.map(x => x.s))), i: Math.round(avg(bp.map(x => x.i))), p: pl.length ? Math.round(avg(pl)) : null, hi: bp.filter(x => x.s >= 135 || x.i >= 85).length, mx: bp.reduce((a, x) => x.s > a.s ? x : a) }; }
+    if (sl.length) o.z = { v: Math.round(avg(sl.map(x => x.v)) * 10) / 10, lo: sl.filter(x => x.v < 7).length, mn: sl.reduce((a, x) => x.v < a.v ? x : a) };
+    return o;
+  }
+  const num1 = v => String(v).replace(".", ",");
+  function vitCard() {
+    const V = vitals(H.per), W = innerWidth < 760 ? 340 : 640, Hh = 130, t = todayISO(); if (!V.bp.length && !V.sl.length) return "";
+    const chart = (rows, keys, lo, hi, lines, name) => {
+      const d0 = rows[0].d, span = Math.max(1, daysBetween(d0, t)), X = d => 34 + daysBetween(d0, d) / span * (W - 44), Y = v => 10 + (hi - v) / (hi - lo) * (Hh - 32), fx = v => v.toFixed(1);
+      let s = '<svg class="hl-vg" viewBox="0 0 ' + W + " " + Hh + '" role="img" aria-label="' + name + '">';
+      lines.forEach(v => { s += '<line class="' + (v[1] ? "th" : "gr") + '" x1="34" x2="' + (W - 6) + '" y1="' + fx(Y(v[0])) + '" y2="' + fx(Y(v[0])) + '"/><text x="28" y="' + fx(Y(v[0]) + 4) + '" text-anchor="end">' + v[0] + "</text>"; });
+      keys.forEach(k => { s += '<polyline points="' + rows.map(x => fx(X(x.d)) + "," + fx(Y(x[k[0]]))).join(" ") + '" style="stroke:' + k[1] + '"/>' + (rows.length <= 60 ? rows.map(x => '<circle cx="' + fx(X(x.d)) + '" cy="' + fx(Y(x[k[0]])) + '" r="3" style="fill:' + k[1] + '"><title>' + shortD(x.d) + ": " + (k[2] ? x.s + "/" + x.i : num1(x.v) + " ч") + "</title></circle>").join("") : ""); });
+      return s + '<text x="34" y="' + (Hh - 4) + '">' + shortD(d0) + '</text><text x="' + (W - 6) + '" y="' + (Hh - 4) + '" text-anchor="end">сегодня</text></svg>';
+    };
+    let h = '<div class="hl-card"><div class="hl-ct">Давление и сон</div>';
+    if (V.b) { const lo = Math.min(60, Math.floor(Math.min(...V.bp.map(x => x.i)) / 10) * 10), hi = Math.max(140, Math.ceil(Math.max(...V.bp.map(x => x.s)) / 10) * 10); h += '<div class="hl-vh"><b>' + V.b.s + "/" + V.b.i + "</b><span>среднее давление" + (V.b.p ? ", пульс " + V.b.p : "") + " · " + V.bp.length + " " + plural(V.bp.length, "замер", "замера", "замеров") + (V.b.hi ? " · 135/85 и выше: " + V.b.hi : "") + "</span></div>" + chart(V.bp, [["s", "#e5484d", 1], ["i", "#3b82f6", 1]], lo, hi, [[135, 1], [85, 1]], "Давление по дням") + '<div class="hl-fine">Красная линия — верхнее, синяя — нижнее. Пунктир 135/85: с этих цифр давление при домашних измерениях считают повышенным (рекомендации ESH). Диагноз ставит врач.</div>'; }
+    if (V.z) h += '<div class="hl-vh"><b>' + num1(V.z.v) + " ч</b><span>средний сон · " + V.sl.length + " " + plural(V.sl.length, "ночь", "ночи", "ночей") + (V.z.lo ? " · меньше 7 ч: " + V.z.lo : "") + "</span></div>" + chart(V.sl, [["v", "#7c5cff", 0]], Math.min(4, Math.floor(V.z.mn.v)), Math.max(10, Math.ceil(Math.max(...V.sl.map(x => x.v)))), [[7, 1], [9, 0]], "Сон по дням");
+    return h + "</div>";
+  }
   function overview() {
     const ins = insights();
     const cards = ins.length ? ins.map(i => '<div class="hl-in" style="--c:' + i.c + '" data-a="hlfltx" data-f=\'' + esc(JSON.stringify(i.f)) + '\'><div class="e">' + i.e + "</div><div><b>" + esc(i.t) + "</b><span>" + esc(i.x) + "</span></div></div>").join("") : '<div class="hl-in ok" style="--c:#22c55e"><div class="e">✅</div><div><b>Тревожных закономерностей нет</b><span>Продолжай записывать — по истории они становятся заметны.</span></div></div>';
-    return '<div class="hl-sec">На что обратить внимание</div>' + cards + '<div class="hl-fine">Это подсказки по частоте записей, а не диагноз.</div>' + heat() + tagTimeline() + topBars();
+    return '<div class="hl-sec">На что обратить внимание</div>' + cards + '<div class="hl-fine">Это подсказки по частоте записей, а не диагноз.</div>' + vitCard() + heat() + tagTimeline() + topBars();
   }
   function summaryData() {
     const t = todayISO(), from = addDays(t, -H.per + 1), items = all().filter(n => dayKey(n.at) >= from || (n.kind === "ill" && (!n.until || dayKey(n.until) >= from)));
     const ill = items.filter(n => n.kind === "ill").sort((a, b) => a.at.localeCompare(b.at)), s = stats(H.per);
     const L = []; const ALL = H.per >= 36500, f0 = ALL && items.length ? dayKey(items.reduce((a, n) => n.at < a ? n.at : a, items[0].at)) : from; L.push(ALL ? "Сводка о самочувствии за всё время (" + shortD(f0) + " — " + shortD(t) + ")" : "Сводка о самочувствии за " + H.per + " " + plural(H.per, "день", "дня", "дней") + " (" + shortD(from) + " — " + shortD(t) + ")");
     if (ill.length) { L.push(""); L.push("Болезни:"); ill.forEach(n => { const a = dayKey(n.at), b = n.until ? dayKey(n.until) : t, d = daysBetween(a, b) + 1; L.push("• " + n.name + ": с " + shortD(a) + (n.until ? " по " + shortD(b) : " (продолжается)") + ", " + d + " " + plural(d, "день", "дня", "дней") + (n.note ? ". " + n.note : "")); const inside = items.filter(x => x.ep === n.id && x.kind === "med"); if (inside.length) { const u = {}; inside.forEach(x => { u[x.name] = (u[x.name] || 0) + 1; }); L.push("   лечение: " + Object.keys(u).map(k => k + " ×" + u[k]).join(", ")); } }); }
+    { const V = vitals(H.per); if (V.b || V.z) { L.push(""); L.push("Замеры:"); if (V.b) L.push("• Давление: в среднем " + V.b.s + "/" + V.b.i + (V.b.p ? ", пульс " + V.b.p : "") + " (" + V.bp.length + " " + plural(V.bp.length, "замер", "замера", "замеров") + "), самое высокое " + V.b.mx.s + "/" + V.b.mx.i + " — " + shortD(V.b.mx.d) + ", 135/85 и выше: " + V.b.hi); if (V.z) L.push("• Сон: в среднем " + num1(V.z.v) + " ч (" + V.sl.length + " " + plural(V.sl.length, "ночь", "ночи", "ночей") + "), меньше 7 ч: " + V.z.lo); } }
     const sy = Object.values(s.sym).sort((a, b) => b.days.size - a.days.size); if (sy.length) { L.push(""); L.push("Симптомы (в скольких днях отмечены, макс. сила):"); sy.slice(0, 15).forEach(o => L.push("• " + o.name + ": " + o.days.size + " " + plural(o.days.size, "день", "дня", "дней") + ", макс. " + (o.max ? SEVN[o.max - 1] : "—"))); if (sy.length > 15) L.push("• …и ещё " + (sy.length - 15) + " отдельных записей (см. темы ниже)"); }
     const me = Object.values(s.med).sort((a, b) => b.days.size - a.days.size); if (me.length) { L.push(""); L.push("Лекарства (дней приёма / всего раз):"); me.forEach(o => L.push("• " + o.name + ": " + o.days.size + " / " + o.n)); }
     { const ts = tagSeries(H.per, true); if (ts.rows.length) { L.push(""); L.push("Темы (дней с записями; динамика по " + ts.unit + "):"); ts.rows.slice(0, 8).forEach(r => L.push("• #" + r.tag + ": " + r.days + " дн. — " + r.counts.map((c, i) => c ? ts.labels[i] + ": " + c : "").filter(Boolean).join(", "))); } }
@@ -361,7 +386,7 @@ window.HEALTH_INIT = function (X) {
   const css = document.createElement("style"); css.textContent = `
 .hl{--ink:var(--tx);width:100%;max-width:1000px;margin:0 auto;padding:4px 0 110px}
 .hl-sheetp{background:var(--solid);border:1px solid var(--ln);border-radius:22px;padding:6px 26px 30px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 34px rgba(0,0,0,.06);color:var(--tx)}
-.hl-title{display:flex;align-items:baseline;gap:12px;padding:20px 0 14px}.hl-title h1{margin:0;font:700 calc(30px*var(--z,1)) Charter,Georgia,serif;letter-spacing:-.3px}.hl-title span{color:var(--sub);font-size:calc(13px*var(--z,1))}
+.hl-title{display:flex;align-items:baseline;gap:12px;padding:20px 0 14px}.hl-title h1{margin:0;font:700 calc(30px*var(--z,1)) var(--ff,system-ui);letter-spacing:-.3px}.hl-title span{color:var(--sub);font-size:calc(13px*var(--z,1))}
 .hl-add{margin-left:auto;border:0;border-radius:999px;padding:9px 18px;font-weight:600;font-size:calc(14px*var(--z,1));font-family:inherit;color:#fff;background:linear-gradient(135deg,#ff7a59,#e8508a);box-shadow:0 6px 18px -6px rgba(232,80,138,.7);cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}.hl-add:active{transform:scale(.94)}
 @media(hover:hover){.hl-add:hover{transform:translateY(-1px) scale(1.03)}}
 .hl-hero{position:relative;overflow:hidden;border-radius:22px;padding:22px 22px 20px;color:#fff;background:linear-gradient(135deg,#7c5cff 0%,#e8508a 55%,#ff9a62 100%);isolation:isolate}
@@ -389,13 +414,13 @@ window.HEALTH_INIT = function (X) {
 .hl-seg{display:inline-flex;background:var(--hov);border-radius:999px;padding:4px;gap:2px;margin:6px 0 10px}
 .hl-seg button{border:0;background:none;color:var(--sub);padding:8px 18px;border-radius:999px;font-weight:600;font-size:calc(14px*var(--z,1));font-family:inherit;cursor:pointer;transition:all .22s cubic-bezier(.3,1.4,.5,1)}
 .hl-seg button.on{background:var(--solid);color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.hl-day{display:flex;align-items:baseline;gap:8px;margin:20px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--ln)}.hl-day b{font:700 calc(17px*var(--z,1)) Charter,Georgia,serif}.hl-day span{font-size:calc(12px*var(--z,1));color:var(--sub);background:var(--hov);border-radius:999px;padding:1px 8px}
+.hl-day{display:flex;align-items:baseline;gap:8px;margin:20px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--ln)}.hl-day b{font:700 calc(17px*var(--z,1)) var(--ff,system-ui)}.hl-day span{font-size:calc(12px*var(--z,1));color:var(--sub);background:var(--hov);border-radius:999px;padding:1px 8px}
 .hl-e{position:relative;margin:8px 0;border-radius:18px;background:var(--hov);border:1px solid transparent;transition:background .2s,transform .2s,border-color .2s}
 .hl-e:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--c)}
 @media(hover:hover){.hl-e:hover{border-color:var(--ln)}}
 .hl-ed{display:flex;gap:12px;padding:12px 14px 12px 16px;cursor:pointer}
 .hl-dot{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,transparent),color-mix(in srgb,var(--c) 8%,transparent))}
-.hl-eb{flex:1;min-width:0}.hl-et{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hl-et b{font-size:calc(16px*var(--z,1))}.hl-em{font-size:calc(12.5px*var(--z,1));color:var(--sub);margin-top:1px}.hl-en{margin-top:6px;font:calc(15px*var(--z,1))/1.45 Charter,Georgia,serif;color:var(--tx);opacity:.9}
+.hl-eb{flex:1;min-width:0}.hl-et{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hl-et b{font-size:calc(16px*var(--z,1))}.hl-em{font-size:calc(12.5px*var(--z,1));color:var(--sub);margin-top:1px}.hl-en{margin-top:6px;font:calc(15px*var(--z,1))/1.45 var(--ff,system-ui);color:var(--tx);opacity:.9}
 .hl-sv{display:inline-flex;gap:3px}.hl-sv i{width:7px;height:7px;border-radius:50%;background:var(--ln)}.hl-sv i.on{background:var(--c)}
 .hl-ea{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 12px 70px}.hl-ea button{border:0;border-radius:999px;padding:7px 14px;background:var(--solid);color:var(--tx);font-weight:600;font-size:calc(13px*var(--z,1));font-family:inherit;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.1)}.hl-ea .dg,.hl-ghost.dg{color:#e03131}
 .hl.an .hl-e.fresh{animation:hlin .5s cubic-bezier(.3,1.5,.5,1)}.hl.an .hl-e.open .hl-ea{animation:hlin .25s ease-out}
@@ -405,11 +430,12 @@ window.HEALTH_INIT = function (X) {
 .hl-tl{display:flex;align-items:flex-end;gap:8px;padding:5px 0;cursor:pointer}.hl-tl>span{flex:0 0 38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hl-tl .sp{flex:1;display:flex;align-items:flex-end;gap:2px;height:26px}.hl-tl .sp i{flex:1;min-width:2px;background:var(--ac,#4a7bd0);border-radius:2px 2px 0 0;opacity:.85}.hl-tl em{flex:0 0 28px;text-align:right;font-style:normal;opacity:.65;font-size:.9em}.hl-tll{display:flex;justify-content:space-between;font-size:.8em;opacity:.55;margin-top:4px}.hl-aic{margin-top:12px}
 .hl-pri{border:0;border-radius:999px;padding:11px 22px;color:#fff;font-weight:600;font-size:calc(15px*var(--z,1));font-family:inherit;background:linear-gradient(135deg,#7c5cff,#e8508a);box-shadow:0 8px 20px -8px rgba(232,80,138,.7);cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}.hl-pri:active{transform:scale(.95)}
 .hl-ghost{border:0;background:var(--hov);color:var(--tx);border-radius:999px;padding:11px 18px;font-weight:600;font-size:calc(15px*var(--z,1));font-family:inherit;cursor:pointer}
-.hl-sec{font:700 calc(19px*var(--z,1)) Charter,Georgia,serif;margin:16px 0 10px;display:flex;align-items:center;gap:12px}
+.hl-sec{font:700 calc(19px*var(--z,1)) var(--ff,system-ui);margin:16px 0 10px;display:flex;align-items:center;gap:12px}
 .hl-in{display:flex;gap:14px;align-items:flex-start;border-radius:18px;padding:14px 16px;margin:8px 0;background:color-mix(in srgb,var(--c) 10%,var(--hov));border:1px solid color-mix(in srgb,var(--c) 28%,transparent);cursor:pointer;transition:transform .2s}
 @media(hover:hover){.hl-in:hover{transform:translateX(3px)}}
 .hl-in .e{font-size:26px;line-height:1}.hl-in b{display:block;font-size:calc(15.5px*var(--z,1))}.hl-in span{display:block;color:var(--sub);font-size:calc(13.5px*var(--z,1));margin-top:2px;line-height:1.4}.hl-in.ok{cursor:default}
 .hl-fine{font-size:calc(12px*var(--z,1));color:var(--sub);margin:6px 2px 14px}
+.hl-vh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:6px}.hl-vh b{font-size:calc(22px*var(--z,1))}.hl-vh span{color:var(--sub);font-size:calc(13px*var(--z,1))}.hl-vg{width:100%;display:block;margin:6px 0}.hl-vg text{font-size:11.5px;fill:var(--sub)}.hl-vg polyline{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.hl-vg .gr{stroke:var(--ln)}.hl-vg .th{stroke:var(--sub);stroke-dasharray:5 5;opacity:.7}
 .hl-card{background:var(--hov);border-radius:20px;padding:16px 16px 14px;margin:12px 0}.hl-ct{font-weight:700;font-size:calc(15px*var(--z,1));margin-bottom:10px;display:flex;align-items:center;gap:10px}
 .hl-per{display:inline-flex;background:var(--solid);border-radius:999px;padding:3px;margin-left:auto}.hl-per button{border:0;background:none;color:var(--sub);padding:5px 12px;border-radius:999px;font-weight:600;font-size:calc(12.5px*var(--z,1));font-family:inherit;cursor:pointer}.hl-per button.on{background:var(--tx);color:var(--solid)}
 .hl-hm{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--w),1fr);grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:4px}
@@ -421,7 +447,7 @@ window.HEALTH_INIT = function (X) {
 .hl-b{display:grid;grid-template-columns:minmax(70px,26%) 1fr auto;gap:10px;align-items:center;margin:8px 0;cursor:pointer;font-size:calc(14px*var(--z,1))}.hl-b>div{height:12px;background:var(--solid);border-radius:99px;overflow:hidden}.hl-b i{display:block;height:100%;border-radius:99px}.hl-b em{font-style:normal;color:var(--sub);font-size:calc(12.5px*var(--z,1));white-space:nowrap}
 .hl.an .hl-b i{animation:hlw .8s cubic-bezier(.2,.8,.2,1) backwards}@keyframes hlw{from{width:0!important}}
 .hl-hint{color:var(--sub);font-size:calc(14px*var(--z,1))}
-.hl-paper{background:#fff;color:#222;border-radius:16px;padding:22px 24px;box-shadow:0 10px 30px -12px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.05);font:calc(15px*var(--z,1))/1.5 Charter,Georgia,serif}.hl-paper .pt{font-weight:700;font-size:calc(17px*var(--z,1));margin-bottom:8px}.hl-paper .hh{font-weight:700;margin-top:12px}.hl-paper .li{margin:2px 0 2px 14px}
+.hl-paper{background:#fff;color:#222;border-radius:16px;padding:22px 24px;box-shadow:0 10px 30px -12px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.05);font:calc(15px*var(--z,1))/1.5 var(--ff,system-ui)}.hl-paper .pt{font-weight:700;font-size:calc(17px*var(--z,1));margin-bottom:8px}.hl-paper .hh{font-weight:700;margin-top:12px}.hl-paper .li{margin:2px 0 2px 14px}
 .hl-acts{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
 .hl-fab{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));z-index:40;width:60px;height:60px;border-radius:50%;border:0;color:#fff;font-size:32px;line-height:1;background:linear-gradient(135deg,#7c5cff,#e8508a,#ff9a62);box-shadow:0 12px 28px -8px rgba(232,80,138,.8);cursor:pointer;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}.hl-fab:active{transform:scale(.9)}@media(hover:hover){.hl-fab:hover{transform:scale(1.08) rotate(90deg)}}
 .hl-ov{position:fixed;inset:0;z-index:70;background:rgba(10,14,32,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}

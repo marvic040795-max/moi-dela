@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "24.12 18:04";
+const BUILD = "24.12 20:29";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -240,13 +240,29 @@ let sync = { state: "ok", msg: "" };
 let rt = null, flushing = false, flushSeq = 0, loading = false, flushTimer = null, retryTimer = null, persistTimer = null, lastLoad = 0;
 let down = false, want = false;
 const pendCount = () => Object.keys(P.lists).length + Object.keys(P.tasks).length + Object.keys(P.time_log).length + Object.keys(P.foods).length + Object.keys(P.food_log).length + Object.keys(P.weight_log).length + Object.keys(P.user_settings).length;
-const savePending = () => jset(LSK.pending, P);
+// то, что прямо сейчас отправляется, остаётся записанным на устройстве до ответа сервера: если закрыть приложение посреди отправки, правка не пропадёт
+const FLY = { t: {}, b: {} };
+const savePending = () => { const o = Object.assign({}, P); for (const t in FLY.t) o[t] = Object.assign({}, FLY.t[t], P[t]); return jset(LSK.pending, o); };
+// Слияние правок с двух устройств: BASE — какой задача была на сервере в последний раз, PB — то же для ещё не отправленных. При отправке берём с сервера свежую строку и меняем в ней только те поля, которые правили здесь.
+const BASE = {}; let PB = jget("mytasks_pbase", {}) || {};
+const savePB = () => jset("mytasks_pbase", Object.assign({}, PB, FLY.b)), baseSet = t => { BASE[t.id] = JSON.stringify(toRow("tasks", t)); };
+const canon = v => v && typeof v === "object" ? (Array.isArray(v) ? v.map(canon) : Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {})) : v == null ? null : v;
+const sameV = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+async function mergeTasks(ids, bases) {
+  const own = ids.filter(id => bases[id] && S.tasks[id]); if (!own.length) return;
+  const r = await sb.from("tasks").select("*").in("id", own); if (r.error) throw r.error; let ch = false;
+  (r.data || []).forEach(x => {
+    const t = S.tasks[x.id]; if (!t) return; const srv = toRow("tasks", norm("tasks", x)), loc = toRow("tasks", t); let b; try { b = JSON.parse(bases[x.id]); } catch (e) { return; }
+    Object.keys(srv).forEach(k => { if (k !== "id" && sameV(loc[k], b[k]) && !sameV(srv[k], b[k])) { t[k] = srv[k]; ch = true; } });
+  });
+  if (ch) { persistSoon(); renderSoon(); }
+}
 // Кэш для мгновенного открытия — три отдельных ключа: места в localStorage ≈5 млн знаков на всё, и раньше один большой ключ с журналом за годы не помещался, поэтому не сохранялось ничего.
 const CKF = LSK.cache + "_food", CKL = LSK.cache + "_log"; let logDirty = true;
 function writeCache() {
   if (!S.user) return; const u = S.user.id, us = {};
   Object.keys(S.user_settings).forEach(k => { const r = S.user_settings[k]; try { if (JSON.stringify(r).length < 40000) us[k] = r; } catch (e) {} });   // инструкции с картинками — только из базы
-  jset(LSK.cache, { user: { id: u, email: S.user.email }, lists: S.lists, tasks: Object.fromEntries(Object.entries(S.tasks).filter(([id, t]) => !t.done || t.parent_id || (t.done_at && Date.now() - new Date(t.done_at) < 2 * 864e5))), user_settings: us });
+  jset(LSK.cache, { user: { id: u, email: S.user.email }, lists: S.lists, tasks: Object.fromEntries(Object.entries(S.tasks).filter(([id, t]) => !t.done || t.parent_id || (t.done_at && Date.now() - new Date(t.done_at) < 2 * 864e5) || (t.plan_start && Date.now() - new Date(t.plan_start) < 14 * 864e5))), user_settings: us });
   jset(CKF, { u, foods: S.foods, food_log: S.food_log, weight_log: S.weight_log });
   if (!logDirty) return; logDirty = false;
   for (const d of [180, 60, 14]) {   // журнал: последние месяцы, старое приходит из базы; оставляем место для неотправленных правок
@@ -328,7 +344,7 @@ function applyTheme() {
     "--bg": T.bg, "--tx": T.tx || "#323130", "--sub": T.sub || "#605e5c", "--rad": T.rad || "6px", "--gap": T.gap || "3px", "--rowh": T.rowh || "48px", "--cbd": T.bd || "0 solid transparent", "--tw": T.tw || "400",
     "--ln": T.ln || "rgba(0,0,0,.1)", "--card": hasBg ? "rgba(255,255,255,.9)" : (T.card || "#ffffff"),
     "--hov": d ? "rgba(255,255,255,.1)" : (T.hov || "rgba(0,0,0,.05)"), "--inp": d ? "rgba(255,255,255,.08)" : "#ffffff",
-    "--acc": acc, "--hd": (T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12), "--top": d ? shade(acc, -0.4) : ((T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12)), "--sel": T.sel && acc === T.acc ? T.sel : rgba(acc, .13), "--solid": T.solid || (d ? "#1b2236" : "#ffffff"),
+    "--acc": acc, "--hd": (T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12), "--top": d ? shade(acc, -0.4) : ((T.hd && acc === T.acc) ? T.hd : shade(acc, -0.12)), "--sel": T.sel && acc === T.acc ? T.sel : rgba(acc, .13), "--solid": T.solid || ({ midnight: "#262c50", embers: "#3b2e2a", pine: "#22382f", aurora: "#222f4a", graphite: "#383c43" })[TH.theme] || (d ? "#1b2236" : "#ffffff"),
     "--tdy": (() => { const c = hexRgb(acc); const red = c[0] > 140 && c[0] > c[1] * 1.9 && c[0] > c[2] * 1.7; return red ? (d ? "#7fb2ff" : "#1f5fd6") : acc; })(), "--od": d ? "#ff8a80" : "#a4262c", "--catl": d ? "72%" : "36%", "--shadow": T.sh || "0 1px 2px rgba(0,0,0,.12)",
     "--lp": hasBg ? (d ? "rgba(8,12,24,.62)" : "rgba(255,255,255,.66)") : T.l,
     "--mp": hasBg ? (d ? "rgba(8,12,24,.38)" : "rgba(255,255,255,.4)") : T.m,
@@ -717,8 +733,8 @@ function netPill() {
   }
   const off = navigator.onLine === false || (sync.state === "err" && /нет связи|офлайн/i.test(sync.msg || ""));
   const n = typeof pendCount === "function" && S.user ? pendCount() : 0;
-  b.className = off ? "off" : "";
-  b.textContent = (off ? "📴 офлайн" : "🟢 онлайн") + (n ? " · не отправлено " + n : "");
+  b.className = "off";
+  b.textContent = (off ? "Нет связи" : "Не отправляется") + (n ? " · ждёт отправки: " + n : ""); b.style.display = off || (n && sync.state === "err") ? "" : "none";
 }
 function updateSyncUI() {
   netPill();
@@ -729,25 +745,28 @@ function updateSyncUI() {
   else { el.textContent = n ? "⟳ не отправлено: " + n : "✓ сохранено"; el.title = "Синхронизировано"; }
 }
 function scheduleFlush() { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 600); }
-function mark(tbl, id, op) { if (tbl === "time_log") logDirty = true; P.uid = S.user.id; P[tbl][id] = op; savePending(); persistSoon(); scheduleFlush(); updateSyncUI(); }
+function mark(tbl, id, op) { if (tbl === "time_log") logDirty = true; if (tbl === "tasks" && op === "u" && !PB[id] && BASE[id]) { PB[id] = BASE[id]; savePB(); } P.uid = S.user.id; P[tbl][id] = op; savePending(); persistSoon(); scheduleFlush(); updateSyncUI(); }
 
 async function pushGroup(tbl, op) {
   const ids = Object.keys(P[tbl]).filter(id => P[tbl][id] === op);
   for (let i = 0; i < ids.length; i += 200) {
     const chunk = ids.slice(i, i + 200);
-    chunk.forEach(id => { delete P[tbl][id]; });
-    savePending();
+    const isT = tbl === "tasks", b0 = {}; if (isT) chunk.forEach(id => { if (PB[id]) b0[id] = PB[id]; if (op === "u" && S.tasks[id]) baseSet(S.tasks[id]); delete PB[id]; });
+    FLY.t[tbl] = {}; FLY.b = b0; chunk.forEach(id => { FLY.t[tbl][id] = op; delete P[tbl][id]; });
+    savePending(); if (isT) savePB();
     let err = null;
     try {
       let r;
       if (op === "u") {
-        const rows = chunk.map(id => S[tbl][id]).filter(Boolean).map(o => toRow(tbl, o));
-        if (!rows.length) continue;
+        if (isT) await mergeTasks(chunk, b0);
+        const rows = chunk.map(id => S[tbl][id]).filter(Boolean).map(o => { const w = toRow(tbl, o); if (isT) BASE[o.id] = JSON.stringify(w); return w; });
+        if (!rows.length) { delete FLY.t[tbl]; FLY.b = {}; savePending(); if (isT) savePB(); continue; }
         r = await sb.from(tbl).upsert(rows, { onConflict: "id" });
       } else r = await sb.from(tbl).delete().in("id", chunk);
       err = r && r.error;
     } catch (e) { err = e; }
-    if (err) { chunk.forEach(id => { if (!P[tbl][id]) P[tbl][id] = op; }); savePending(); throw err; }
+    delete FLY.t[tbl]; FLY.b = {}; if (!err) { savePending(); if (isT) savePB(); }
+    if (err) { chunk.forEach(id => { if (!P[tbl][id]) P[tbl][id] = op; if (b0[id]) PB[id] = b0[id]; }); savePending(); if (isT) savePB(); throw err; }
   }
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -787,6 +806,42 @@ async function flush() {
   if (pendCount() && sync.state === "ok") scheduleFlush();
 }
 const DL = new Set();   // выполненные задачи, подгруженные из архива по запросу
+// Выполненные дела плана: план прошлых недель считается по задачам, а старше 2 дней они раньше не загружались — «План ↔ факт» терял всё, что сделано
+const PDN = { from: null, want: null, busy: false, at: 0 };
+async function planDone(from, force) {   // true — всё с этого дня уже в памяти
+  if (!sb || !S.user) return true; if (!force && PDN.from && from >= PDN.from) return true;
+  if (!PDN.want || from < PDN.want) PDN.want = from; if (PDN.busy) return false; PDN.busy = true; const uid0 = S.user.id, day = PDN.want;
+  try {
+    const till = !force && PDN.from ? PDN.from : null, rows = await fetchAll("tasks", q => { q = q.eq("done", true).gte("plan_start", new Date(day + "T00:00:00").toISOString()); return till ? q.lt("plan_start", new Date(till + "T00:00:00").toISOString()) : q; });
+    if (!S.user || S.user.id !== uid0) return false; let ch = false;
+    rows.forEach(x => { DL.add(x.id); if (P.tasks[x.id]) return; const cur = S.tasks[x.id]; if (cur && cur._u === (x.updated_at || null)) return; S.tasks[x.id] = norm("tasks", x); baseSet(S.tasks[x.id]); ch = true; });
+    if (!PDN.from || day < PDN.from) PDN.from = day; PDN.at = Date.now(); if (ch || !force) renderSoon();
+  } catch (e) { PDN.err = Date.now(); if (!force) renderSoon(); return false; } finally { PDN.busy = false; }
+  if (PDN.want < PDN.from) setTimeout(() => planDone(PDN.want), 0);
+  return true;
+}
+const planReady = from => !sb || !S.user || !navigator.onLine || (PDN.from && from >= PDN.from) || (PDN.err && Date.now() - PDN.err < 60000) ? true : (setTimeout(() => planDone(from), 0), false);
+// Повторная загрузка: журнал за годы не качаем заново каждые 5 минут — только изменённое с прошлого раза; если число строк не сошлось (что-то удалили) или прошло 3 часа — полностью
+const INC = {};
+async function pull(tbl, mod, own) {
+  const c = INC[tbl];
+  if (c && c.at && Date.now() - c.full < 3 * 36e5) {
+    try {
+      const cq = sb.from(tbl).select("id", { count: "exact", head: true }), since = new Date(Date.parse(c.at) - 60000).toISOString();
+      const [cnt, rows] = await Promise.all([mod ? mod(cq) : cq, fetchAll(tbl, q => (mod ? mod(q) : q).gte("updated_at", since))]);
+      if (cnt.error || cnt.count == null) throw 0;
+      const ids = new Set(Object.keys(S[tbl]).filter(id => !own || own(S[tbl][id]))); rows.forEach(x => ids.add(x.id));
+      if (Object.keys(P[tbl]).length || ids.size === cnt.count) return { rows, delta: true };
+    } catch (e) { if (/fetch|network/i.test(String(e && e.message))) throw e; }
+  }
+  return { rows: await fetchAll(tbl, mod), delta: false };
+}
+function putPull(tbl, g) {
+  const m = g.rows.reduce((a, x) => x.updated_at && (!a || x.updated_at > a) ? x.updated_at : a, (INC[tbl] || {}).at || "");
+  INC[tbl] = { at: m, full: g.delta ? INC[tbl].full : Date.now() };
+  if (!g.delta) return applyServer(tbl, g.rows);
+  g.rows.forEach(r => { if (P[tbl][r.id]) return; const cur = S[tbl][r.id]; if (cur && cur._u && cur._u === r.updated_at) return; S[tbl][r.id] = norm(tbl, r); if (tbl === "time_log") logDirty = true; });
+}
 async function fetchAll(tbl, mod) {
   const out = [];
   for (let from = 0; ; from += 1000) {
@@ -813,7 +868,7 @@ async function nuQuick() {
 function applyServer(tbl, rows) {
   if (tbl === "time_log") logDirty = true;
   const seen = new Set();
-  rows.forEach(r => { seen.add(r.id); if (P[tbl][r.id]) return; S[tbl][r.id] = norm(tbl, r); });
+  rows.forEach(r => { seen.add(r.id); if (P[tbl][r.id]) return; S[tbl][r.id] = norm(tbl, r); if (tbl === "tasks") baseSet(S.tasks[r.id]); });
   Object.keys(S[tbl]).forEach(id => { if (!seen.has(id) && !P[tbl][id] && !(tbl === "tasks" && DL.has(id))) delete S[tbl][id]; });
 }
 function seedLists() {
@@ -832,19 +887,19 @@ async function loadAll() {
     const probe = (on, tb, col, set) => on ? null : sb.from(tb).select(col).limit(1).then(r => { if (!r.error) set(true); }, () => {});
     await Promise.all([probe(OR, "tasks", "ord", orSet), probe(RP, "tasks", "remind_place", rpSet), probe(RV, "tasks", "remind_via", rvSet)]);
     // всё качаем одновременно и показываем каждую часть сразу, как пришла: раньше «Питание» ждало в очереди за задачами и всем журналом за годы
-    const seq = flushSeq, put = o => { if (seq !== flushSeq) return; for (const t in o) applyServer(t, o[t]); persistSoon(); renderSoon(); }, full = !isLite();
+    const seq = flushSeq, put = o => { if (seq !== flushSeq) return; for (const t in o) { if (Array.isArray(o[t])) applyServer(t, o[t]); else putPull(t, o[t]); } persistSoon(); renderSoon(); }, full = !isLite();
     const pL = !full ? null : (async () => {
       const kind = sb.from("time_log").select("kind").limit(1).then(r => jxSet(!r.error), () => {}), wc = probe(JW, "time_log", "wcat", jwSet);
-      try { const lg = await fetchAll("time_log"); await kind; await wc; put({ time_log: lg }); } catch (e) {}
+      try { const lg = await pull("time_log"); await kind; await wc; put({ time_log: lg }); } catch (e) {}
     })();
-    const pN = !full ? null : (async () => {
+    const fd0 = addDays(todayISO(), -120), pN = !full ? null : (async () => {
       try {
-        const [fd, fl, wl, us] = await Promise.all([fetchAll("foods"), fetchAll("food_log", q => q.gte("day", addDays(todayISO(), -120))), fetchAll("weight_log"), fetchAll("user_settings")]);
+        const [fd, fl, wl, us] = await Promise.all([pull("foods"), pull("food_log", q => q.gte("day", fd0), x => x.day >= fd0), pull("weight_log"), pull("user_settings")]);
         nxSet(true); put({ foods: fd, food_log: fl, weight_log: wl, user_settings: us });
       } catch (e) { if (/relation|does not exist|schema cache|PGRST205|42P01/i.test((e && (e.message || e.code)) || "")) nxSet(false); }   // нет таблицы (SQL не выполнен) — остальное работает
     })();
     const [ls, ts] = await Promise.all([fetchAll("lists"), fetchAll("tasks", q => q.or("done.eq.false,parent_id.not.is.null,done_at.gte." + new Date(Date.now() - 2 * 864e5).toISOString()))]);   // выполненные старше 2 дней — только по запросу
-    put({ lists: ls, tasks: ts }); await Promise.all([pL, pN]);
+    put({ lists: ls, tasks: ts }); if (full && Date.now() - PDN.at > 30 * 60000) planDone(PDN.from || addDays(wkMon(todayISO()), -28), true); await Promise.all([pL, pN]);
     if (seq !== flushSeq) { loading = false; setTimeout(loadAll, 1500); return; }
     if (!isLite() && !TM.at && !TM.busy) setTimeout(teamLoad, 600);
     if (!ls.length && !ts.length && !Object.keys(S.lists).length && !pendCount()) seedLists();
@@ -863,7 +918,7 @@ function onRt(tbl, p) {
   } else if (p.new && p.new.id && !P[tbl][p.new.id]) {
     const cur = S[tbl][p.new.id];
     if (cur && cur._u && p.new.updated_at && p.new.updated_at < cur._u) return;
-    S[tbl][p.new.id] = norm(tbl, p.new);
+    S[tbl][p.new.id] = norm(tbl, p.new); if (tbl === "tasks") baseSet(S.tasks[p.new.id]);
   }
   persistSoon(); renderSoon();
 }
@@ -1539,7 +1594,7 @@ async function loadDone() {
     else if (view === "search") q = q.ilike("title", "%" + qParse(ui.q).q.replace(/[%,]/g, " ") + "%");
     const off = ui.dOff[k] || 0, r = await q.order("done_at", { ascending: false, nullsFirst: false }).order("id").range(off, off + 199);
     if (r.error) throw r.error;
-    const d = r.data || []; d.forEach(x => { if (!S.tasks[x.id] && !P.tasks[x.id]) { S.tasks[x.id] = norm("tasks", x); } DL.add(x.id); });
+    const d = r.data || []; d.forEach(x => { if (!S.tasks[x.id] && !P.tasks[x.id]) { S.tasks[x.id] = norm("tasks", x); baseSet(S.tasks[x.id]); } DL.add(x.id); });
     ui.dOff[k] = off + d.length; if (d.length < 200) ui.dEnd[k] = true;
     ui.doneLimit = Math.max(ui.doneLimit, ui.dOff[k]);
   } catch (e) { toast("Не удалось загрузить архив: " + errText(e)); }
@@ -3018,7 +3073,7 @@ const addCSS = `
 }
 `;
 const jrCSS = `
-.nt{--ntf:Charter,"Iowan Old Style","Source Serif 4","Noto Serif","PT Serif",Georgia,serif;width:100%;max-width:1000px;margin:0 auto;padding:4px 0 90px}
+.nt{--ntf:var(--ff,system-ui);width:100%;max-width:1000px;margin:0 auto;padding:4px 0 90px}
 .nt-sheet{background:var(--solid);border:1px solid var(--ln);border-radius:22px;padding:2px 28px 34px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 34px rgba(0,0,0,.06);color:var(--tx)}
 .nt-title{display:flex;align-items:baseline;gap:12px;padding:20px 2px 4px}
 .nt-title h1{font:600 31px/1.1 var(--ntf);letter-spacing:-.01em}
@@ -3168,7 +3223,7 @@ const jrCSS = `
 .jd-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.jd-k{background:var(--hov);border-radius:12px;padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:4px}
 .jd-kl{font-size:calc(11.5px*var(--z,1));color:var(--sub)}.jd-kv{font-size:calc(21px*var(--z,1));font-weight:700;line-height:1.1}.jd-kv small{font-size:.55em;font-weight:500;color:var(--sub)}
 .jd-kv em{font-style:normal;font-size:.5em;font-weight:600;margin-left:4px;vertical-align:middle}.jd-up{color:var(--jd-u)}.jd-dn{color:var(--jd-x)}
-.jd-sp{width:100%;height:32px;margin-top:auto}.jd-line{stroke-dasharray:1;stroke-dashoffset:1;animation:jddraw .9s .1s cubic-bezier(.2,.8,.2,1) forwards}@keyframes jddraw{to{stroke-dashoffset:0}}
+.jd-sp{width:100%;height:32px;margin-top:auto}.jd-line{animation:jddraw .5s ease both}@keyframes jddraw{from{opacity:0}}.jr-wt{margin-left:8px;font-size:12px;color:var(--sub);border:1px solid var(--ln);border-radius:7px;padding:0 6px;white-space:nowrap}
 .jd-bars{display:flex;align-items:flex-end;gap:3px;height:32px;margin-top:auto}.jd-bars i{flex:1;background:var(--acc);border-radius:3px 3px 1px 1px;transform-origin:bottom;animation:jdgrow .6s cubic-bezier(.34,1.4,.64,1) backwards}@keyframes jdgrow{from{transform:scaleY(.05)}}
 .jd-ring{display:flex;align-items:center;gap:14px;margin-top:12px}.jd-ring svg{width:116px;height:116px;flex:none}.jd-rt{font-size:19px;font-weight:700;fill:var(--tx,currentColor)}.jd-rs{font-size:8px;fill:var(--sub)}
 .jd-arc{animation:jdarc .9s cubic-bezier(.2,.8,.2,1) backwards}@keyframes jdarc{from{stroke-dasharray:0 400}}
@@ -3371,6 +3426,18 @@ const BKKEEP = 20;
 const bkCfg = () => Object.assign({ freq: 24, file: false, lastFile: 0 }, PR.bk || {});
 const bkSet = o => { PR.bk = Object.assign(bkCfg(), o); savePrefs(); };
 function bkSnap() { return { v: 1, app: "moi-dela", exported: nowISO(), lists: Object.values(S.lists), tasks: Object.values(S.tasks), time_log: Object.values(S.time_log || {}), foods: Object.values(S.foods || {}), food_log: Object.values(S.food_log || {}), weight_log: Object.values(S.weight_log || {}), user_settings: Object.values(S.user_settings || {}) }; }
+// Полная копия берётся прямо из базы: в памяти нет старых выполненных дел, заметок, здоровья и «Трат»
+const BKX = [["notes", "заметки"], ["health_log", "здоровье"], ["places", "места"], ["fin_categories", "категории трат"], ["fin_tx", "траты"], ["fin_price", "цены"]];
+async function bkAll(tbl) {
+  const out = []; for (let from = 0; ; from += 1000) { const r = await sb.from(tbl).select("*").eq("user_id", S.user.id).order("id").range(from, from + 999); if (r.error) throw r.error; const d = r.data || []; for (const x of d) out.push(x); if (d.length < 1000) return out; }
+}
+async function bkFull(file) {   // file — для файла: вместе со скриншотами инструкций; в копиях внутри базы их нет, чтобы база не распухала
+  if (!sb || !S.user) throw new Error("нет связи"); await flush(); const d = { v: 2, app: "moi-dela", exported: nowISO(), full: true, miss: [] };
+  for (const t of ["lists", "tasks", "time_log"].concat(NX ? ["foods", "food_log", "weight_log", "user_settings"] : [])) d[t] = await bkAll(t);
+  for (const [t, n] of BKX) { try { d[t] = await bkAll(t); } catch (e) { if (!/relation|does not exist|schema cache|PGRST205|42P01/i.test((e && (e.message || e.code)) || "")) throw e; d.miss.push(n); } }
+  if (!file && d.user_settings) d.user_settings = d.user_settings.filter(x => !/^howto:/.test(x.key || ""));
+  return d;
+}
 function bkDownload(name, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -3413,15 +3480,20 @@ function bkSheets(d) {
     { name: "Задачи", heads: ["Список", "Задача", "Срок", "Категория", "Важно", "Мой день", "Выполнена", "Когда выполнена", "Напоминание", "Повтор", "Оценка, мин", "Когда-нибудь", "Создана", "Заметка", "Шаги", "Подзадача от"], widths: [18, 46, 12, 14, 8, 9, 11, 17, 17, 14, 11, 12, 17, 50, 50, 30],
       rows: tasks.map(t => [L[t.list_id] || "", t.title, t.due || "", t.category || "", t.starred ? "да" : "", t.my_day ? "да" : "", t.done ? "да" : "", dt(t.done_at), dt(t.remind_at), t.repeat_rule ? repeatText(t.repeat_rule) : "", t.est_minutes || "", t.status === "someday" ? "да" : "", dt(t.created_at), t.note || "", (t.steps || []).map(s => (s.d ? "✓ " : "· ") + s.t).join("\n"), TT[t.parent_id] || ""]) },
     { name: "Списки", heads: ["Список", "Иконка", "Группа"], widths: [28, 8, 22], rows: (d.lists || []).map(l => [l.name, l.icon || "", l.group_name || ""]) },
+    ...(d.notes && d.notes.length ? [{ name: "Заметки", heads: ["Когда", "Заметка"], widths: [17, 90], rows: d.notes.map(n => [dt(n.created_at), n.text || ""]) }] : []),
+    ...(d.health_log && d.health_log.length ? [{ name: "Здоровье", heads: ["Когда", "Вид", "Запись", "Пояснение"], widths: [17, 14, 40, 60], rows: d.health_log.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).map(n => [dt(n.at), ({ sym: "симптом", med: "лекарство", ill: "болезнь", doc: "врач", test: "анализ", bp: "давление", sleep: "сон, ч", mood: "самочувствие", note: "заметка" })[n.kind] || n.kind || "", n.kind === "mood" ? String(n.sev || "") + " из 5" : n.name || "", n.note || ""]) }] : []),
+    ...(d.fin_tx && d.fin_tx.length ? [{ name: "Траты", heads: ["Когда", "Вид", "Сумма", "Категория", "Заметка"], widths: [17, 10, 12, 20, 50], rows: (() => { const C = {}; (d.fin_categories || []).forEach(c => { C[c.id] = c.name; }); return d.fin_tx.slice().sort((a, b) => String(a.ts).localeCompare(String(b.ts))).map(x => [dt(x.ts), x.kind === "inc" ? "доход" : "расход", String(x.amount), C[x.category_id] || "", x.note || ""]); })() }] : []),
     { name: "Журнал (факт)", heads: ["Начало", "Конец", "Дело", "Пояснение"], widths: [17, 17, 40, 50], rows: (d.time_log || []).slice().sort((a, b) => String(a.start_at).localeCompare(String(b.start_at))).map(g => [dt(g.start_at), dt(g.end_at), g.title || "", g.note || ""]) }
   ];
 }
 const bkName = (ext, d) => "moi-dela-backup-" + (d ? isoLocal(new Date(d)) : todayISO()) + "." + ext;
 function bkFileXlsx(d) { d = d || bkSnap(); bkDownload(bkName("xlsx", d.exported), new Blob([xlsxBook(bkSheets(d))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); }
+const bkDev = () => jget("mytasks_bkfile", null) || { every: 0, last: 0 }, bkDevSet = o => jset("mytasks_bkfile", Object.assign(bkDev(), o));   // настройка своя у каждого устройства
+async function bkFileFull() { const d = await bkFull(true); bkFileJson(d); bkDevSet({ last: Date.now() }); return d; }
 function bkFileJson(d) { d = d || bkSnap(); bkDownload(bkName("json", d.exported), new Blob([JSON.stringify(d)], { type: "application/json" })); }
 
 async function bkSave(kind) {
-  const d = bkSnap(); if (!sb || !S.user || !d.tasks.length) return false;
+  if (!sb || !S.user) return false; const d = await bkFull(false); if (!d.tasks.length) return false;
   const r = await sb.from("backups").insert({ user_id: S.user.id, kind: kind || "auto", n_tasks: d.tasks.length, data: d });
   if (r.error) { ui.bkErr = r.error.message; return false; }
   try { const old = await sb.from("backups").select("id").eq("user_id", S.user.id).order("created_at", { ascending: false }).range(BKKEEP, BKKEEP + 200); if (old.data && old.data.length) await sb.from("backups").delete().in("id", old.data.map(x => x.id)); } catch (e) {}
@@ -3442,19 +3514,24 @@ async function bkTick(force) {
     if (r.error) { ui.bkErr = r.error.message; return; }
     const last = r.data && r.data[0] ? Date.parse(r.data[0].created_at) : 0;
     if (force || Date.now() - last >= c.freq * 36e5 - 60000) { if (await bkSave(force ? "manual" : "auto") && !force) toast("💾 Резервная копия сохранена"); }
-    if (c.file && !force && Date.now() - (c.lastFile || 0) >= c.freq * 36e5 - 60000) { bkFileXlsx(); bkSet({ lastFile: Date.now() }); }
+    const fd = bkDev(); if (fd.every && !force && !isMobile() && Date.now() - (fd.last || 0) >= fd.every * 864e5) { await bkFileFull(); toast("💾 Полная копия скачана в «Загрузки»"); }
   } catch (e) { ui.bkErr = String(e.message || e); } finally { ui.bkBusy = false; }
 }
 async function bkRestore(id) {
-  const d = await bkGet(id); if (!d) { toast("Не удалось прочитать копию"); return; }
-  const n = (d.tasks || []).length;
-  if (!confirm("Восстановить из копии от " + dateLong(new Date(d.exported)) + " (" + n + " задач)?\n\nЗадачи и списки из копии вернутся (перезапишут одноимённые). Всё, что создано позже, останется. Перед этим я сохраню текущее состояние отдельной копией.")) return;
-  await bkSave("before-restore");
+  const d = await bkGet(id); if (!d) { toast("Не удалось прочитать копию"); return; } return bkApply(d);
+}
+async function bkApply(d) {
+  if (!d || d.app !== "moi-dela" || !Array.isArray(d.tasks)) { toast("Это не копия «Моих дел»"); return; }
+  const n = (d.tasks || []).length, ex = BKX.filter(x => (d[x[0]] || []).length).map(x => x[1]);
+  if (!confirm("Восстановить из копии от " + dateLong(new Date(d.exported)) + " (" + n + " задач)?\n\nИз копии вернутся: задачи, списки, журнал, питание, настройки" + (ex.length ? ", " + ex.join(", ") : "") + ". Те же записи перезапишутся версией из копии. Всё, что создано позже, останется. Перед этим я сохраню текущее состояние отдельной копией.")) return;
+  try { if (!await bkSave("before-restore")) throw new Error(ui.bkErr || "копия не сохранилась"); } catch (e) { toast("Не удалось сохранить текущее состояние, поэтому ничего не менял: " + errText(e)); return; }
+  try { for (const [t] of BKX) for (let i = 0; i < (d[t] || []).length; i += 200) { const q = await sb.from(t).upsert(d[t].slice(i, i + 200).map(x => Object.assign({}, x, { user_id: S.user.id })), { onConflict: "id" }); if (q.error) throw q.error; } } catch (e) { toast("Часть копии не восстановилась: " + errText(e)); }
   (d.lists || []).forEach(l => { S.lists[l.id] = l; mark("lists", l.id, "u"); });
-  (d.tasks || []).forEach(t => { S.tasks[t.id] = t; mark("tasks", t.id, "u"); });
+  (d.tasks || []).forEach(t => { S.tasks[t.id] = norm("tasks", t); DL.add(t.id); delete BASE[t.id]; delete PB[t.id]; mark("tasks", t.id, "u"); }); savePB();
   (d.time_log || []).forEach(g => { if (S.time_log) { S.time_log[g.id] = g; mark("time_log", g.id, "u"); } });
   if (NX) ["foods", "food_log", "weight_log", "user_settings"].forEach(t => (d[t] || []).forEach(g => { S[t][g.id] = g; mark(t, g.id, "u"); }));
-  toast("✅ Восстановлено: " + n + " задач"); render();
+  ["notes", "health"].forEach(k => { try { localStorage.removeItem("mytasks_" + k); } catch (e) {} });
+  toast("✅ Восстановлено: " + n + " задач. " + (ex.length ? "Перезапусти приложение, чтобы увидеть остальное" : "")); render();
 }
 const bkKind = k => ({ auto: "авто", manual: "вручную", "before-restore": "перед восстановлением" }[k] || k);
 /* ----- место в хранилище вложений: занято / свободно (считаем по вложениям ВСЕХ задач, включая завершённые) ----- */
@@ -3495,19 +3572,20 @@ function bkHTML() {
   const c = bkCfg(), sel = (id, cur, opts) => '<select id="' + id + '" class="inp">' + opts.map(o => '<option value="' + o[0] + '"' + (String(cur) === String(o[0]) ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>";
   const L2 = ui.bkList || [];
   return stHTML() +
-    sG("Резервные копии", sR("Как часто", "Автокопия в вашу базу, хранятся последние " + BKKEEP, sel("s-bkf", c.freq, BKF)) + sR("Файл на устройство", "Скачивать Excel в «Загрузки» при ручном сохранении", sel("s-bkfile", c.file ? 1 : 0, [[0, "Нет"], [1, "Да"]])) +
-      sR("Сохранить сейчас", "Копия в базу, из списка ниже её можно восстановить", sBT("bkn", "📸 Сохранить")) + sR("Скачать Excel", "Удобно читать", sBT("bkx", "📊 Excel")) + sR("Скачать JSON", "Нужен для полного восстановления", sBT("bkj", "🧾 JSON"))) +
+    sG("Резервные копии", sR("Как часто", "Полная копия в твою базу: дела, журнал, питание, заметки, здоровье, траты. Хранятся последние " + BKKEEP, sel("s-bkf", c.freq, BKF)) + (isMobile() ? "" : sR("Файл на этот компьютер", "На случай, если пропадёт сама база. Скачивается в «Загрузки» сам" + (bkDev().last ? ", последний раз " + isoLocal(new Date(bkDev().last)) : ", пока ни разу"), sel("s-bkfile", bkDev().every || 0, [[0, "Нет"], [7, "Раз в неделю"], [30, "Раз в месяц"]]))) +
+      sR("Сохранить сейчас", "Копия в базу, из списка ниже её можно восстановить", sBT("bkn", "📸 Сохранить")) + sR("Скачать Excel", "Удобно читать", sBT("bkx", "📊 Excel")) + sR("Полная копия файлом", "Всё, что есть в приложении, без самих вложений", sBT("bkj", "🧾 Скачать")) + sR("Вернуть из файла", "Файл полной копии (.json)", sBT("bkup", "Выбрать файл"))) +
     (ui.bkErr ? '<div class="sgn" style="color:#d13438">Ошибка копий: ' + esc(ui.bkErr) + "</div>" : "") +
     (L2.length ? sG("Сохранённые копии", L2.slice(0, ui.bkAll ? BKKEEP : 5).map(b => { const d = new Date(b.created_at); return sR(isoLocal(d) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()), b.n_tasks + " задач · " + bkKind(b.kind), '<button class="btn ghost" data-a="bkdl" data-id="' + b.id + '">Excel</button><button class="btn ghost" data-a="bkrs" data-id="' + b.id + '">Восстановить</button>'); }).join("") + (L2.length > 5 && !ui.bkAll ? '<div class="srw" data-a="bkall" style="justify-content:center;color:var(--acc);cursor:pointer">Показать все (' + L2.length + ")</div>" : "")) : "");
 }
 const bkActs = {
   stref() { ui.st = undefined; stLoad(); }, stopen(a) { const id = a.dataset.id; if (S.tasks[id]) { ui.settings = false; selId = id; render(); } },
-  bkx() { bkFileXlsx(); toast("📊 Excel скачан"); }, bkj() { bkFileJson(); toast("🧾 JSON скачан"); },
+  async bkx() { toast("Собираю…"); try { bkFileXlsx(await bkFull(true)); toast("📊 Excel скачан"); } catch (e) { toast("Не вышло: " + errText(e)); } },
+  async bkj() { toast("Собираю…"); try { await bkFileFull(); toast("🧾 Полная копия скачана"); if (ui.settings) render(); } catch (e) { toast("Не вышло: " + errText(e)); } },
+  bkup() { const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.onchange = async () => { const fl = i.files && i.files[0]; if (!fl) return; let d = null; try { d = JSON.parse(await fl.text()); } catch (e) {} await bkApply(d); }; i.click(); },
   async bkn() {
     showMsg("Сохраняю копию…", true); ui.bkErr = ""; await bkTick(true);
     if (ui.bkErr) { showMsg("Не вышло: " + ui.bkErr, false); return; }
-    const f = bkCfg().file; if (f) bkFileXlsx();
-    showMsg("Копия сохранена в базу ✓" + (f ? "\nИ файл Excel скачан на это устройство (папка «Загрузки»)" : "\nФайл на устройство не скачивался: включите «Файл на устройство: да» выше или нажмите «Скачать Excel»"), true); bkList();
+    showMsg("Копия сохранена в базу ✓", true); bkList();
   },
   async bkdl(a) { const d = await bkGet(a.dataset.id); if (d) bkFileXlsx(d); },
   bkrs(a) { bkRestore(a.dataset.id); }, bkall() { ui.bkAll = true; render(); }
@@ -3776,6 +3854,15 @@ const luxCSS = `
 .lx-gld:not(.dk) .brand,.lx-gld:not(.dk) #left .tx,.lx-gld:not(.dk) #left .sech,.lx-gld:not(.dk) .mhead h1 span{background-image:linear-gradient(180deg,#c9a24b 0%,#9a7424 46%,#6b4e12 54%,#b78d36 100%)}
 `;
 const dkCSS = `
+.d-cg{font-size:12px;color:var(--sub);white-space:nowrap}.dgrid:has(#d-catd){flex-wrap:wrap}.dgrid:has(#d-catd) #d-catd{min-width:0;text-overflow:ellipsis}@media(max-width:760px){.d-cg{flex-basis:100%;padding-left:38px;margin-top:-6px}.d-cg:empty{display:none}}
+#app.dk .mi.od{color:#ff9d94!important}#app.dk .avatar{color:#1b2236}
+#app.dk{color-scheme:dark}#app.dk .searchbox input{color-scheme:light}
+#app.dk .sheet.sset{background:var(--solid)}
+#app.dk .mcats .mi{color:hsl(var(--ch,220) 90% 84%)!important;background:hsl(var(--ch,220) 60% 60% / .24)!important}#app.dk .sset [data-a="b24del"]{color:#ff9d94!important}#app.dk .nu-bl{text-shadow:0 0 3px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.6)}
+#app.dk .pp-due.rd{color:#ff9d94}#app.dk .pp-due.am{color:#ffc46b}
+#app.dk .sset .btn.dg,#app.dk .sset [style*="#d13438"],#app.dk .sset .red{color:#ff9d94!important}
+.nu-dl{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.sset .srw input:not(.inp):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){border:1px solid var(--ln);border-radius:10px;background:var(--inp);color:var(--tx);min-height:36px;padding:0 10px;font:inherit;box-sizing:border-box}
 .mvs{width:min(680px,100%);display:flex;flex-direction:column;gap:8px}.mvs .trg-h{padding:4px 0}
 .mv-tg{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mv-tg span{color:var(--sub);font-size:calc(13px*var(--z,1))}.mv-tg button{border:1px solid var(--ln);border-radius:999px;background:var(--card);color:var(--tx);padding:7px 14px;font:inherit;cursor:pointer}.mv-tg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .mv-hint{color:var(--sub);font-size:calc(12.5px*var(--z,1))}.mv-list{overflow:auto;flex:1;min-height:120px;max-height:56vh;display:flex;flex-direction:column;gap:6px;padding-right:2px}
@@ -4109,7 +4196,7 @@ const CSS = `
 .mi{display:inline-flex;align-items:center;gap:4px}
 .mcats{margin-left:auto;display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 6px}
 .mi.od{color:#e0212a!important;font-weight:600} .mi.today{color:var(--tdy,var(--acc))}
-.mi + .mi::before{content:"•";margin-right:8px;color:var(--sub)}
+.mi:not(:last-child):has(+ .mi)::after{content:"•";margin-left:8px;color:var(--sub)}@media(max-width:760px){.mi:not(:last-child):has(+ .mi)::after{content:none}.meta{gap:2px 14px}}
 .star{color:var(--sub);padding:2px;flex-shrink:0;display:flex}
 .star.on{color:var(--acc)}
 .ic.fill{fill:currentColor}
@@ -4711,7 +4798,7 @@ function detailHTML(t) {
     row("repeat", t.repeat_rule ? esc(repeatText(t.repeat_rule)) : "Повтор", 'data-a="pop" data-p="repeat" data-id="' + id + '"', t.repeat_rule ? "act" : "", t.repeat_rule ? "clrrepeat" : "") +
     row("clock", t.plan_start ? "В плане дня: " + esc(fmtPlan(t.plan_start)) : "Запланировать по времени", 'data-a="tplan"', t.plan_start ? "act" : "", t.plan_start ? "clrplan" : "") +
     (PR.myday ? row("sun", mine ? "В «Мой день»" : "Добавить в «Мой день»", 'data-a="tmyday"', mine ? "act" : "", mine ? "tmyday" : "") : "") + "</div>" +
-    '<div class="dcard"><div class="drow dgrid">' + '<button type="button" class="ibtn" data-a="pop" data-p="cats" data-id="' + id + '" title="Выбрать из существующих категорий" style="width:auto;height:auto;background:none">' + ic("tag", 18) + '</button><input id="d-cat" placeholder="Категория" value="' + esc(t.category || "") + '">' + ic("list", 18) + lst + "</div>" + ((wkLists().has(t.list_id) || catMain(t)) ? '<div class="drow dgrid">' + ic("tag", 18) + '<input id="d-catd" list="d-catdl" placeholder="Категория работы — начни вводить" autocomplete="off" value="' + esc((catMain(t) || {}).name || "") + '"><span style="font-size:12px;opacity:.65;white-space:nowrap">' + esc((catMain(t) || {}).grp || "") + '</span><datalist id="d-catdl">' + Object.keys(catDict()).filter(g => g !== "Обед").map(g => catDict()[g].map(c => '<option value="' + esc(c) + '">' + esc(g) + "</option>").join("")).join("") + "</datalist></div>" : "") +
+    '<div class="dcard">' + ((wkLists().has(t.list_id) || catMain(t)) ? '<div class="drow">' + ic("list", 18) + lst + "</div>" : '<div class="drow dgrid">' + '<button type="button" class="ibtn" data-a="pop" data-p="cats" data-id="' + id + '" title="Выбрать из существующих категорий" style="width:auto;height:auto;background:none">' + ic("tag", 18) + '</button><input id="d-cat" placeholder="Категория" value="' + esc(t.category || "") + '">' + ic("list", 18) + lst + "</div>") + ((wkLists().has(t.list_id) || catMain(t)) ? '<div class="drow dgrid">' + ic("tag", 18) + '<input id="d-catd" list="d-catdl" placeholder="Категория работы — начни вводить" autocomplete="off" value="' + esc((catMain(t) || {}).name || "") + '"><span class="d-cg">' + esc((catMain(t) || {}).grp || "") + '</span><datalist id="d-catdl">' + Object.keys(catDict()).filter(g => g !== "Обед").map(g => catDict()[g].map(c => '<option value="' + esc(c) + '">' + esc(g) + "</option>").join("")).join("") + "</datalist></div>" : "") +
     '<div class="drow" data-a="pop" data-p="estpick" data-id="' + id + '">' + ic("hourglass", 18) + '<span class="dtx">Сколько займёт</span><span class="estval ' + (t.est_minutes ? "on" : "") + '">' + (t.est_minutes ? fmtEst(t.est_minutes) : "—") + "</span></div></div>" +
     ((t.files || []).length ? '<div class="dcard">' + (t.files || []).map((f, i) => fileRowHTML(f, i)).join("") + "</div>" : "") +
     '<div class="dcard grow rtw">' + rteBar(false) + rteEd("d-note", t) + noteLinksHTML(t.note) + '<div class="nfoot"><span>Создано ' + esc(fmtShort(t.created_at)) + '</span>' + (ytUrl(t.note) ? '<button data-a="vsum" data-id="' + t.id + '">' + (VB[t.id] ? "⏳ Запрос идёт, до 2 мин…" : /Смысл видео ━━/.test(t.note || "") ? "🔄 Пересказать заново" : "🎬 Смысл видео") + '</button>' + (/Смысл видео ━━/.test(t.note || "") ? '<button data-a="vcopy" data-id="' + t.id + '" title="Скопировать весь текст и открыть режим ИИ Google">🤖 В ИИ Google</button><button data-a="vpdf" data-id="' + t.id + '" title="Сохранить пересказ как PDF — его можно загрузить в ИИ">📄 PDF</button>' : "") : "") + '<button data-a="notefull" title="Развернуть заметку на весь экран">⤢ Развернуть</button></div></div></div>' +
@@ -4856,7 +4943,7 @@ function settingsHTML() {
       R("Задачи без движения", "Напомнить, если задача долго не менялась", sel("s-stall", PR.stall === 0 ? 0 : (PR.stall || 3), [[0, "Не напоминать"], [2, "через 2 дня"], [3, "через 3 дня"], [5, "через 5 дней"], [7, "через неделю"]]))) +
     G("Меню слева",
       R("«День по часам»", "Показывать пункт в меню", TG("s-showday", PR.showDay)) +
-      R("«Мой день»", "Список на сегодня, каждое утро с нуля: вы сами выбираете, что берёте в работу. Если хватает «Запланировано» (по датам), оставьте выключенным.", TG("s-myday", PR.myday)));
+      R("«Мой день»", "Список на сегодня, каждое утро с нуля: вы сами выбираете, что берёте в работу. Дела со сроком на сегодня попадают сюда не сами, а кнопкой «Мой день».", TG("s-myday", PR.myday)));
   else if (tab === "notif") b =
 
     G("Уведомления",
@@ -5854,16 +5941,16 @@ function setUser(u) {
   unsubRt();
   if (!u) { S.user = null; S.lists = {}; S.tasks = {}; S.time_log = {}; S.foods = {}; S.food_log = {}; S.weight_log = {}; S.user_settings = {}; selId = null; ui.settings = false; ui.pop = null; render(); return; }
   S.user = { id: u.id, email: u.email };
-  if (P.uid && P.uid !== u.id) { P = newP(); savePending(); }
+  if (P.uid && P.uid !== u.id) { P = newP(); savePending(); PB = {}; savePB(); } Object.keys(BASE).forEach(k => delete BASE[k]); Object.keys(INC).forEach(k => delete INC[k]); PDN.from = null; DL.clear();
   const c = readCache(u.id); logDirty = true;
   S.lists = {}; S.tasks = {}; S.time_log = {}; S.foods = {}; S.food_log = {}; S.weight_log = {}; S.user_settings = {};
-  if (c) { S.lists = c.lists || {}; S.tasks = c.tasks || {}; S.time_log = c.time_log || {}; S.foods = c.foods || {}; S.food_log = c.food_log || {}; S.weight_log = c.weight_log || {}; S.user_settings = c.user_settings || {}; }
+  if (c) { S.lists = c.lists || {}; S.tasks = c.tasks || {}; S.time_log = c.time_log || {}; S.foods = c.foods || {}; S.food_log = c.food_log || {}; S.weight_log = c.weight_log || {}; S.user_settings = c.user_settings || {}; Object.values(S.tasks).forEach(t => { if (!P.tasks[t.id]) baseSet(t); }); }
   ui.msg = ""; ui.mfaGate = isOwnerNow() ? { wait: 1 } : null; render(); subRt(); setTimeout(loadAll, 0); UIS.loaded = false; UIS.boot = JSON.stringify(uiPart()); setTimeout(uiPull, 800); setTimeout(() => { try { if (!B24.loaded) b24Load(); lncTz(); } catch (e) {} }, 2000); if (ui.mfaGate) mfaCheck(); NG.at = 0; NG.rule = (NG.rule && NG.rule.uid === u.id) ? NG.rule : null; setTimeout(() => ngLoad(true), 1500);
 }
 async function logout() {
   if (pendCount() && !confirm("Есть неотправленные изменения (" + pendCount() + "). Выйти и потерять их?")) return;
   try { await sb.auth.signOut(); } catch (e) {}
-  P = newP(); savePending(); dropCache();
+  P = newP(); savePending(); PB = {}; savePB(); dropCache();
   setUser(null);
 }
 async function boot() {
@@ -6339,6 +6426,7 @@ document.addEventListener("scroll", e => { const t = e.target, J = ui.jr; if (!t
   jrWFx(t);
   clearTimeout(t._rc); t._rc = setTimeout(() => { const i = Math.round(t.scrollTop / WR); if (i < 3 * n || i > (WC - 3) * n) { t.style.scrollSnapType = "none"; t.scrollTop = (Math.floor(WC / 2) * n + (i % n)) * WR; t.style.scrollSnapType = ""; jrWFx(t); } }, 160); }, true);
 const jrKind = l => l.kind === "p" ? "p" : "t";
+const jrMine = l => !l.wcat || !!(ui.jr && ui.jr.allw);   // итоги «Журнала» — про личное; рабочие записи (с категорией из справочника) разбирает «Аналитика времени»
 const jrDay = l => jrKind(l) === "p" ? l.d1 : (l.start_at ? dayOf(l.start_at) : null);
 const jrHM = (h, m) => { h = +h; m = +m; return h < 24 && m < 60 ? pad2(h) + ":" + pad2(m) : null; };
 const jrDM = (a, b) => { if (!a || !b) return 0; const x = a.split(":"), y = b.split(":"); return ((+y[0] * 60 + +y[1]) - (+x[0] * 60 + +x[1]) + 1440) % 1440; };
@@ -6380,7 +6468,7 @@ function jrItem(l) {
   const p = jrKind(l) === "p"; let when, dur = "";
   if (p) when = '<span class="jr-per">' + (l.d2 && l.d2 !== l.d1 ? jrShort(l.d1) + " – " + jrShort(l.d2) : "за день") + "</span>";
   else { when = hm(minOf(l.start_at)) + "–" + (l.end_at ? hm(minOf(l.end_at)) : "…"); if (l.end_at) dur = fmtDurM(Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000))); }
-  return '<div class="jr-it' + (JV && l.val ? " v" + l.val : "") + '" data-a="jredit" data-id="' + l.id + '"><span class="jr-w">' + when + '</span><span class="jr-t"><span class="jr-tx">' + esc(l.title) + '</span></span><span class="jr-d">' + dur + "</span></div>";
+  return '<div class="jr-it' + (JV && l.val ? " v" + l.val : "") + '" data-a="jredit" data-id="' + l.id + '"><span class="jr-w">' + when + '</span><span class="jr-t"><span class="jr-tx">' + esc(l.title) + '</span>' + (l.wcat ? '<small class="jr-wt" title="Рабочая запись: ' + esc(l.wcat) + '. В итоги журнала не входит, разбор — в «План недели» → аналитика">работа</small>' : "") + '</span><span class="jr-d">' + dur + "</span></div>";
 }
 const JV_OPTS = [["u", "🟢", "Полезное"], ["n", "⚪", "Нейтральное"], ["x", "🔴", "Бесполезное"]];
 function jrDDHTML(l) {
@@ -6406,7 +6494,7 @@ const jrHasTag = (c, t) => jrTagsOf(c).some(x => nrm(x) === nrm(t));
 const jrTagToggle = (c, t) => { const a = jrTagsOf(c), i = a.findIndex(x => nrm(x) === nrm(t)); if (i >= 0) a.splice(i, 1); else if (a.length < 3) a.push(t); else { toast("Не больше 3 тем"); } return a.join(", "); };
 const jrCanon = t => { const k = nrm(t), f = jrTagsTop().find(x => nrm(x) === k); return f || t; };
 const jrValSetup = () => '<div class="jr-box"><b>Один раз: колонка для оценки</b><div class="jr-hint">Скопируй SQL → Supabase → SQL Editor → Run, потом «Проверить». Без этого оценка 🟢⚪🔴 не сохранится.</div><pre class="jr-sql">' + esc(JV_SQL) + '</pre><div class="jr-f"><button class="btn" data-a="jrcopyv">Скопировать SQL</button><button class="btn ghost" data-a="jrcheckv">Проверить</button></div></div>';
-const jrUnval = () => Object.values(S.time_log).filter(l => !l.val && l.title && !l.deleted && jrDay(l)).sort((a, b) => (jrDay(b) + (b.start_at || "")).localeCompare(jrDay(a) + (a.start_at || "")));
+const jrUnval = () => Object.values(S.time_log).filter(l => !l.val && !l.wcat && l.title && !l.deleted && jrDay(l)).sort((a, b) => (jrDay(b) + (b.start_at || "")).localeCompare(jrDay(a) + (a.start_at || "")));
 function jrMarkHTML() {
   const J = jrState(), back = '<div class="jr-chips"><button class="jr-chip" data-a="jrmx">← К журналу</button></div>';
   if (!JV) return back + jrValSetup();
@@ -6480,9 +6568,9 @@ function journalMainHTML(vi) {
   const wheel = J.wh ? jrWheelHTML() : "";
   function jrMonthChips(all) { const m = {}; all.forEach(l => { const k = jrDay(l).slice(0, 7); m[k] = (m[k] || 0) + 1; }); const ks = Object.keys(m).sort().reverse(); let y = ""; return '<button class="jr-chip' + (!J.hm ? " on" : "") + '" data-a="jrmo" data-v="">Все</button>' + ks.map(k => { const yy = k.slice(0, 4), lab = MSH[+k.slice(5) - 1] + (yy !== new Date().getFullYear() + "" ? " " + yy.slice(2) : ""); return '<button class="jr-chip' + (J.hm === k ? " on" : "") + '" data-a="jrmo" data-v="' + k + '">' + lab + ' <small>' + m[k] + "</small></button>"; }).join(""); }
   const chips = [["r", "Недавние"], ["7", "7 дней"], ["30", "30 дней"], ["all", "Всё"]].map(o => '<button class="jr-chip' + (J.per === o[0] ? " on" : "") + '" data-a="jrper" data-v="' + o[0] + '">' + o[1] + "</button>").join("");
-  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, '<button class="ibtn" data-a="jrmenu" title="Меню журнала" style="font-size:22px;font-weight:700">⋯</button>') + '<div class="mhead mhide"><h1><span style="color:#8764b8;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span>' +
+  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, '<button class="ibtn" data-a="jrmenu" title="Меню журнала" style="font-size:22px;font-weight:700">⋯</button>') + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1><span style="color:#8764b8;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span>' +
     '<button class="tool" data-a="jrmenu" title="Разметка, итоги, аналитика, история">⋯ Меню</button><button class="tool" data-a="jrxl" title="Выгрузить весь журнал в Excel">' + ic("dl", 16) + '<span class="tl"> Excel</span></button>' + (JX ? '<button class="tool" data-a="jrimp" title="Загрузить записи из файла .json">' + ic("fplus", 16) + '<span class="tl"> Импорт</span></button><input type="file" id="jr-file" accept=".json,application/json" hidden>' : "") + "</div>" +
-    '<div class="msub mhide-m">' + esc(vi.sub) + " · записей: " + all.length + '</div><div class="scroll" id="list">' + (J.menu ? jrMenuHTML() : "") + (J.mk ? jrMarkHTML() : J.sum ? '<div class="jr-chips"><button class="jr-chip" data-a="jrsum">← К дню</button></div>' + jrSummaryHTML() : J.an ? jrAnalyticsHTML() : J.tg ? '<div class="jr-chips"><button class="jr-chip" data-a="jrtags">← К дню</button></div>' + jrTagsHTML() : J.cz && !J.cz.sum ? jrCzHTML() : J.sr ? jrTabsHTML() + (JRSM ? JRSM.html() : '<div class="jr-empty">Загружаю поиск…</div>') : (J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">📈 Аналитика</button><label class="jr-chip jr-jmp">📅 Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" : jrTabsHTML() + nav) + setup + nudge + add + (J.hist ? "" : jrAutoBar()) + body + "") + "</div>" + wheel + "</div>";
+    '<div class="scroll" id="list">' + (J.menu ? jrMenuHTML() : "") + (J.mk ? jrMarkHTML() : J.sum ? '<div class="jr-chips"><button class="jr-chip" data-a="jrsum">← К дню</button></div>' + jrSummaryHTML() : J.an ? jrAnalyticsHTML() : J.tg ? '<div class="jr-chips"><button class="jr-chip" data-a="jrtags">← К дню</button></div>' + jrTagsHTML() : J.cz && !J.cz.sum ? jrCzHTML() : J.sr ? jrTabsHTML() + (JRSM ? JRSM.html() : '<div class="jr-empty">Загружаю поиск…</div>') : (J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">📈 Аналитика</button><label class="jr-chip jr-jmp">📅 Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" : jrTabsHTML() + nav) + setup + nudge + add + (J.hist ? "" : jrAutoBar()) + body + "") + "</div>" + wheel + "</div>";
 }
 function jrWheelHTML() {
   const w = ui.jr.wh, col = (id, n) => '<div class="jr-wcw"><div class="jr-wsq"></div><div class="jr-wc" id="' + id + '"><div class="jr-wp"></div>' + Array.from({ length: WC * n }, (_, i) => "<div>" + pad2(i % n) + "</div>").join("") + '<div class="jr-wp"></div></div></div>';
@@ -6547,7 +6635,7 @@ function jrGuessCat(tx) {
 function jrWeekData(m0, end0) {
   const end = end0 || addDays(m0, 7), cat = {}, days = new Set(), val = { u: 0, n: 0, x: 0, none: 0 }, catx = {}; let tot = 0, n = 0;
   Object.values(S.time_log).forEach(l => {
-    const d = jrDay(l); if (!d || d < m0 || d >= end) return; days.add(d); n++;
+    const d = jrDay(l); if (!d || d < m0 || d >= end || !jrMine(l)) return; days.add(d); n++;
     if (jrKind(l) === "t" && l.end_at) { const m = Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000)), tg = jrTagsOf(l.cat); tot += m; const vk = l.val || "none"; val[vk] = (val[vk] || 0) + m; const sh = tg.length || 1; (tg.length ? tg : ["без категории"]).forEach(c => { cat[c] = (cat[c] || 0) + m / sh; if (l.val === "x") catx[c] = (catx[c] || 0) + m / sh; }); }
   });
   [cat, catx].forEach(o => Object.keys(o).forEach(k => { o[k] = Math.round(o[k]); }));
@@ -6744,10 +6832,12 @@ function jrRange() {
   const J = jrState();
   if (J.sp === "m") {
     const from = J.sm || todayISO().slice(0, 8) + "01", to = jrMonthShift(from, 1), pfrom = jrMonthShift(from, -1), mi = +from.slice(5, 7) - 1;
-    return { p: "m", from, to, pfrom, pto: from, n: Math.round((parseISO(to) - parseISO(from)) / 864e5), lab: MFULL[mi].charAt(0).toUpperCase() + MFULL[mi].slice(1) + " " + from.slice(0, 4) + (from === todayISO().slice(0, 8) + "01" ? " (этот месяц)" : "") };
+    const cut = from === todayISO().slice(0, 8) + "01" ? addDays(pfrom, +todayISO().slice(8)) : from, part = cut < from;
+    return { p: "m", from, to, pfrom, pto: part ? cut : from, part, n: Math.round((parseISO(to) - parseISO(from)) / 864e5), lab: MFULL[mi].charAt(0).toUpperCase() + MFULL[mi].slice(1) + " " + from.slice(0, 4) + (from === todayISO().slice(0, 8) + "01" ? " (этот месяц)" : "") };
   }
   const from = J.sw || jrMon(todayISO());
-  return { p: "w", from, to: addDays(from, 7), pfrom: addDays(from, -7), pto: from, n: 7, lab: jrShort(from) + " – " + jrShort(addDays(from, 6)) + (from === jrMon(todayISO()) ? " (эта неделя)" : "") };
+  const wd = (parseISO(todayISO()).getDay() + 6) % 7, part = from === jrMon(todayISO()) && wd < 6;
+  return { p: "w", from, to: addDays(from, 7), pfrom: addDays(from, -7), pto: part ? addDays(from, wd - 6) : from, part, n: 7, lab: jrShort(from) + " – " + jrShort(addDays(from, 6)) + (from === jrMon(todayISO()) ? " (эта неделя)" : "") };
 }
 const jrUS = (key, data) => { const id = huid((S.user ? S.user.id : "") + ":jr:" + key), r = S.user_settings[id]; if (data === undefined) return r && r.data || null; S.user_settings[id] = { id, key: "jr:" + key, data, created_at: (r && r.created_at) || nowISO() }; mark("user_settings", id, "u"); return data; };
 const jrGoals = () => { const d = jrUS("goals"); return d && d.goals || []; };
@@ -6760,13 +6850,13 @@ function jrDash(R, cur, prev) {
   const days = []; for (let d = R.from; d < R.to; d = addDays(d, 1)) days.push(d);
   const dm = {}, hh = {}; days.forEach(d => { dm[d] = 0; hh[d] = new Array(24).fill(0); });
   Object.values(S.time_log).forEach(l => {
-    const d = jrDay(l); if (!(d in dm)) return; const m = jrMinOf(l); if (!m) return; dm[d] += m;
+    const d = jrDay(l); if (!(d in dm) || !jrMine(l)) return; const m = jrMinOf(l); if (!m) return; dm[d] += m;
     let t = new Date(l.start_at).getTime(); const e = new Date(l.end_at).getTime();
     while (t < e) { const dt = new Date(t), h = dt.getHours(), nx = Math.min(e, new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), h + 1).getTime()); hh[d][h] += (nx - t) / 60000; t = nx; }
   });
   const vals = days.map(d => dm[d]), mx = Math.max.apply(null, vals.concat([1])), W = 100, H = 30, st = W / Math.max(1, vals.length - 1);
   const pts = vals.map((v, i) => [vals.length === 1 ? W / 2 : i * st, H - 3 - v / mx * (H - 8)]), ln = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
-  const spark = '<svg class="jd-sp" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><defs><linearGradient id="jdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs><path d="' + ln + " L" + pts[pts.length - 1][0].toFixed(1) + " " + H + " L" + pts[0][0].toFixed(1) + " " + H + ' Z" fill="url(#jdg)"/><path class="jd-line" pathLength="1" d="' + ln + '" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+  const spark = '<svg class="jd-sp" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><defs><linearGradient id="jdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs><path d="' + ln + " L" + pts[pts.length - 1][0].toFixed(1) + " " + H + " L" + pts[0][0].toFixed(1) + " " + H + ' Z" fill="url(#jdg)"/><path class="jd-line" d="' + ln + '" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
   const dl = (a, b) => b ? '<em class="' + (a >= b ? "jd-up" : "jd-dn") + '">' + (a >= b ? "▲ " : "▼ ") + Math.abs(Math.round((a - b) / b * 100)) + "%</em>" : "";
   const v = cur.val, rated = v.u + v.n + v.x, pv = prev.val, prated = pv.u + pv.n + pv.x, Pu = rated ? Math.round(v.u / rated * 100) : 0, Pp = prated ? Math.round(pv.u / prated * 100) : 0;
   const kpi = '<div class="jd-k"><div class="jd-kl">Записано</div><div class="jd-kv">' + fmtDurM(cur.tot) + " " + dl(cur.tot, prev.tot) + "</div>" + spark + "</div>" +
@@ -6822,7 +6912,7 @@ function jrSummaryHTML() {
   const el = Math.min(R.n, Math.max(1, Math.round((parseISO(todayISO()) - parseISO(R.from)) / 864e5) + 1)), ins = [];
   if (cur.tot) {
     const top = cats[0], sh = Math.round((cur.cat[top] || 0) / cur.tot * 100); ins.push("Больше всего времени — «" + top + "»: " + sh + "% (" + fmtDurM(cur.cat[top]) + ").");
-    if (prev.tot) ins.push("Записано всего " + fmtDurM(cur.tot) + (cur.tot >= prev.tot ? ", на " + fmtDurM(cur.tot - prev.tot) + " больше" : ", на " + fmtDurM(prev.tot - cur.tot) + " меньше") + (R.p === "m" ? ", чем в прошлом месяце." : ", чем на прошлой неделе."));
+    if (prev.tot) ins.push("Записано всего " + fmtDurM(cur.tot) + (cur.tot >= prev.tot ? ", на " + fmtDurM(cur.tot - prev.tot) + " больше" : ", на " + fmtDurM(prev.tot - cur.tot) + " меньше") + (R.part ? ", чем за те же дни " + (R.p === "m" ? "прошлого месяца." : "прошлой недели.") : R.p === "m" ? ", чем в прошлом месяце." : ", чем на прошлой неделе."));
     let up = null, dn = null; cats.forEach(c => { const d = (cur.cat[c] || 0) - (prev.cat[c] || 0); if (prev.tot && d > 30 && (!up || d > up[1])) up = [c, d]; if (prev.tot && d < -30 && (!dn || d < dn[1])) dn = [c, d]; });
     if (up) ins.push("Выросло: «" + up[0] + "» (+" + fmtDurM(up[1]) + ")."); if (dn) ins.push("Просело: «" + dn[0] + "» (−" + fmtDurM(-dn[1]) + ").");
     const avg = cur.tot / Math.max(1, cur.days); ins.push("Записи есть в " + cur.days + " из " + el + " дней, в среднем " + fmtDurM(Math.round(avg)) + " в день" + (avg < 600 ? " — значит, часть дня не записана." : "."));
@@ -6834,16 +6924,16 @@ function jrSummaryHTML() {
     }
     const nc = cur.cat["без категории"] || 0; if (nc / cur.tot > 0.3) ins.push("Без категории " + Math.round(nc / cur.tot * 100) + "% времени — выводы будут точнее, если проставить категории.");
   } else ins.push(R.p === "m" ? "За этот месяц записей со временем пока нет." : "За эту неделю записей со временем пока нет.");
-  return '<div class="jr-chips jr-sp"><button class="jr-chip' + (R.p === "w" ? " on" : "") + '" data-a="jrsp" data-v="w">Неделя</button><button class="jr-chip' + (R.p === "m" ? " on" : "") + '" data-a="jrsp" data-v="m">Месяц</button></div>' +
+  return '<div class="jr-chips jr-sp"><button class="jr-chip' + (R.p === "w" ? " on" : "") + '" data-a="jrsp" data-v="w">Неделя</button><button class="jr-chip' + (R.p === "m" ? " on" : "") + '" data-a="jrsp" data-v="m">Месяц</button><span style="flex:1"></span><button class="jr-chip' + (J.allw ? "" : " on") + '" data-a="jrallw" data-v="">Личное</button><button class="jr-chip' + (J.allw ? " on" : "") + '" data-a="jrallw" data-v="1" title="Вместе с рабочими записями">Всё</button></div>' +
     '<div class="jr-nav"><button class="ibtn" data-a="jrswp">' + ic("arrowl", 22) + '</button><div class="jr-nl" style="cursor:default">' + lab + '</div><button class="ibtn jr-nr" data-a="jrswn">' + ic("arrowl", 22) + "</button></div>" +
-    jrReview3(R, cur, prev) + jrDash(R, cur, prev) + jrGlance(cur, R) + '<div class="jr-sbox"><div class="jr-st">Итого записано: <b>' + fmtDurM(cur.tot) + '</b></div>' + jrValBar(cur) + (rows || '<div class="jr-empty">Нет записей со временем</div>') + '<div class="jr-leg"><i></i> ' + (R.p === "m" ? "этот месяц" : "эта неделя") + ' <u></u> ' + (R.p === "m" ? "прошлый" : "прошлая") + '</div></div>' + jrReviewHTML(R) +
+    jrReview3(R, cur, prev) + jrDash(R, cur, prev) + jrGlance(cur, R) + '<div class="jr-sbox"><div class="jr-st">Итого записано: <b>' + fmtDurM(cur.tot) + '</b></div>' + jrValBar(cur) + (rows || '<div class="jr-empty">Нет записей со временем</div>') + '<div class="jr-leg"><i></i> ' + (R.p === "m" ? "этот месяц" : "эта неделя") + ' <u></u> ' + (R.part ? "те же дни " + (R.p === "m" ? "прошлого месяца" : "прошлой недели") : R.p === "m" ? "прошлый" : "прошлая") + '</div></div>' + jrReviewHTML(R) +
     '<div class="jr-sbox"><div class="jr-st">Что видно по цифрам</div><ul class="jr-ul">' + ins.map(x => "<li>" + x + "</li>").join("") + "</ul></div>" +
     jrPeriodList(R) +
     '<button class="btn jr-go" data-a="jrmk">🏷 Разметка записей</button>' + (R.p === "w" ? '<button class="btn jr-go" data-a="jrai">🤖 ИИ-разбор недели</button>' : "") + aiBox(J.ai) + jrCzHTML();
 }
 function jrPeriodList(R) {   // сами записи за выбранную неделю/месяц: пробежаться глазами, отфильтровать по оценке и теме
   const J = jrState(), f = J.sf || (J.sf = { val: "", tag: "" });
-  const all = Object.values(S.time_log).filter(l => { const d = jrDay(l); return !l.deleted && l.title && d && d >= R.from && d < R.to; });
+  const all = Object.values(S.time_log).filter(l => { const d = jrDay(l); return !l.deleted && l.title && d && d >= R.from && d < R.to && jrMine(l); });
   const tm = {}; all.forEach(l => { const m = jrMinOf(l); jrTagsOf(l.cat).forEach(t => { tm[t] = (tm[t] || 0) + m; }); });
   const tags = Object.keys(tm).sort((a, b) => tm[b] - tm[a]).slice(0, 12);
   if (f.tag && tags.indexOf(f.tag) < 0) f.tag = "";
@@ -6858,8 +6948,8 @@ function jrPeriodList(R) {   // сами записи за выбранную н
     (tags.length ? '<div class="jr-chips">' + chip("jrsft", "", f.tag, "Все темы") + tags.map(t => chip("jrsft", t, f.tag, esc(t))).join("") + "</div>" : "") +
     (body || '<div class="jr-empty">Нет записей по этому фильтру</div>') + "</div>";
 }
-const jrNoCat = () => Object.values(S.time_log).filter(l => !l.cat && l.title && !l.deleted).sort((a, b) => String(b.start_at || b.d1 || "").localeCompare(String(a.start_at || a.d1 || "")));
-const jrToMark = () => Object.values(S.time_log).filter(l => l.title && !l.deleted && jrDay(l) && (!l.cat || (JV && !l.val))).sort((a, b) => (jrDay(b) + (b.start_at || "")).localeCompare(jrDay(a) + (a.start_at || "")));
+const jrNoCat = () => Object.values(S.time_log).filter(l => !l.cat && !l.wcat && l.title && !l.deleted).sort((a, b) => String(b.start_at || b.d1 || "").localeCompare(String(a.start_at || a.d1 || "")));
+const jrToMark = () => Object.values(S.time_log).filter(l => !l.wcat && l.title && !l.deleted && jrDay(l) && (!l.cat || (JV && !l.val))).sort((a, b) => (jrDay(b) + (b.start_at || "")).localeCompare(jrDay(a) + (a.start_at || "")));
 function jrAutoBar() {
   const n = jrToMark().length; if (!n) return "";
   return '<div class="jr-auto"><span>Без разметки: <b>' + n + '</b></span><button class="btn" data-a="jrcz">🤖 Разметить автоматически</button></div>';
@@ -6977,6 +7067,7 @@ Object.assign(acts, {
   jrsum() { const J = jrState(); J.sum = !J.sum; J.ai = null; render(); },
   jrswp() { const J = jrState(); if (J.sp === "m") J.sm = jrMonthShift(J.sm, -1); else J.sw = addDays(J.sw || jrMon(todayISO()), -7); J.ai = null; render(); },
   jrswn() { const J = jrState(); if (J.sp === "m") J.sm = jrMonthShift(J.sm, 1); else J.sw = addDays(J.sw || jrMon(todayISO()), 7); J.ai = null; render(); },
+  jrallw(a) { const J = jrState(); J.allw = !!a.dataset.v; J.ai = null; render(); },
   jrsp(a) { const J = jrState(); J.sp = a.dataset.v === "m" ? "m" : "w"; J.ai = null; render(); },
   jrai() {
     const J = jrState(), m0 = J.sw || jrMon(todayISO()), weeks = [];
@@ -6987,7 +7078,7 @@ Object.assign(acts, {
   jrcz() {
     const J = jrState(), batch = jrToMark().slice(0, 50); if (!batch.length) { J.cz = null; toast("Всё уже размечено 🎉"); render(); return; }
     const cc = jrCatCount(), tags = Object.keys(cc).sort((a, b) => cc[b] - cc[a]).slice(0, 40);
-    const examples = Object.values(S.time_log).filter(l => l.cat && l.title && !l.deleted && (!JV || l.val)).sort((a, b) => (jrDay(b) + (b.start_at || "")).localeCompare(jrDay(a) + (a.start_at || ""))).slice(0, 30).map(l => ({ t: String(l.title).slice(0, 120), c: l.cat, v: l.val || undefined }));
+    const examples = Object.values(S.time_log).filter(l => l.cat && !l.wcat && l.title && !l.deleted && (!JV || l.val)).sort((a, b) => (jrDay(b) + (b.start_at || "")).localeCompare(jrDay(a) + (a.start_at || ""))).slice(0, 30).map(l => ({ t: String(l.title).slice(0, 120), c: l.cat, v: l.val || undefined }));
     const sum = !!J.sum; J.cz = { busy: true, sum }; render();
     const items = batch.map((l, i) => { const dm = l.end_at && l.start_at ? Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000) : null; return { i, t: String(l.title).slice(0, 140), m: dm }; });
     aiCall("markup", { tags, examples, items }).then(t => {
@@ -7155,7 +7246,7 @@ function nuSetupHTML() {
 }
 function nutriMainHTML(vi) {
   const N = NUN(); nuLoadBase();
-  const head = '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, isMobile() ? '<button class="ibtn" data-a="nustats" title="Графики">' + ic("sort", 20) + '</button><button class="ibtn" data-a="nugoals" title="Цели">' + ic("gear", 20) + "</button>" : "") + '<div class="mhead mhide"><h1><span style="color:#e3680c;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span><button class="tool nu-big" data-a="nustats" title="Графики и итоги">' + ic("sort", 20) + '<span class="tm"> Графики</span></button><button class="tool nu-big" data-a="nuallm" title="Свернуть / развернуть все приёмы">' + ic("list", 20) + '<span class="tm"> ' + (N.allc ? "Развернуть" : "Свернуть") + '</span></button><button class="tool nu-big" data-a="nugoals">' + ic("gear", 20) + '<span class="tl"> Цели</span></button></div>';
+  const head = '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, isMobile() ? '<button class="ibtn" data-a="nustats" title="Графики">' + ic("sort", 20) + '</button><button class="ibtn" data-a="nugoals" title="Цели">' + ic("gear", 20) + "</button>" : "") + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1><span style="color:#e3680c;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span><button class="tool nu-big" data-a="nustats" title="Графики и итоги">' + ic("sort", 20) + '<span class="tm"> Графики</span></button><button class="tool nu-big" data-a="nuallm" title="Свернуть / развернуть все приёмы">' + ic("list", 20) + '<span class="tm"> ' + (N.allc ? "Развернуть" : "Свернуть") + '</span></button><button class="tool nu-big" data-a="nugoals">' + ic("gear", 20) + '<span class="tl"> Цели</span></button></div>';
   if (!NX) return head + '<div class="msub">' + esc(vi.sub) + '</div><div class="scroll" id="list">' + nuSetupHTML() + "</div></div>";
   const day = N.day, ent = nuEntries(day), T = nuSum(ent), tg = nuTargets(day), P0 = nuProf(), wr = nuWeightAt(day), wat = nuWater(day).reduce((s, x) => s + (+x.grams || 0), 0);
   const dnav = '<div class="nu-date"><button class="ibtn" data-a="nuprev" title="Предыдущий день">' + ic("arrowl", 20) + '</button><label class="nu-dl">' + esc(nuDayLabel(day)) + '<input type="date" id="nu-day" value="' + day + '"></label><button class="ibtn" data-a="nunext" title="Следующий день"><span style="display:flex;transform:rotate(180deg)">' + ic("arrowl", 20) + "</span></button>" + (day !== todayISO() ? '<button class="tool" data-a="nutoday">Сегодня</button>' : "") + "</div>";
@@ -7520,7 +7611,7 @@ const changes = {
   "s-lux"(v) { TH.lux = v; saveTheme(); render(); },
   "s-dens"(v) { TH.dens = v; saveTheme(); render(); },
   "s-bkf"(v) { bkSet({ freq: +v }); toast(+v ? "Автокопии: " + (BKF.filter(x => x[0] === +v)[0] || [0, ""])[1].toLowerCase() : "Автокопии выключены"); },
-  "s-bkfile"(v) { bkSet({ file: v === "1" }); },
+  "s-bkfile"(v) { bkDevSet({ every: +v }); render(); toast(+v ? "Полная копия будет скачиваться на этот компьютер" : "Файл на компьютер выключен"); },
   "d-est"(v) { const x = parseEst(v); if (x !== null && isNaN(x)) { toast("Не понял. Примеры: 3ч, 90м, 1.5ч"); return; } if (selId) { upd(selId, { est_minutes: x || null }); renderSoon(); } },
   "s-stall"(v) { PR.stall = +v; savePrefs(); render(); },
   "s-stlim"(v) { PR.stGB = +v; savePrefs(); render(); },
@@ -7789,7 +7880,7 @@ function loadHealth() {
   if (hlLoading || HLM) return; hlLoading = true;
   const ok = () => { try { HLM = window.HEALTH_INIT({ S, ic, esc, $, render, toast, mtopHTML, uid, todayISO, addDays, parseISO, pad2, WDS, acts, mdOk, ai: aiCall, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Здоровье»"); } hlLoading = false; render(); };
   if (window.HEALTH_INIT) return ok();
-  const sc = document.createElement("script"); sc.src = "health.js"; sc.onload = ok; sc.onerror = () => { hlLoading = false; toast("Нет связи: «Здоровье» не загрузилось"); }; document.head.appendChild(sc);
+  const sc = document.createElement("script"); sc.src = "health.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { hlLoading = false; toast("Нет связи: «Здоровье» не загрузилось"); }; document.head.appendChild(sc);
 }
 let JRSM = null, jrsLoading = false;   // «Поиск по журналу» — лениво, отдельный файл jrsearch.js
 function loadJrs() {
@@ -7806,7 +7897,7 @@ Object.assign(acts, {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }
