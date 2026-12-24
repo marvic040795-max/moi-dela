@@ -30,7 +30,7 @@ window.PERS_INIT = function (X) {
   async function pull(d) {
     const m = wkMon(d); if (pulled[m]) return; const c = sbg(); if (!c || !S.user) return; pulled[m] = 1;
     try { const r = await c.from("user_settings").select("data").eq("user_id", S.user.id).eq("key", DK(m)).maybeSingle(); if (r.error) { pulled[m] = 0; return; } const rd = r.data && r.data.data, loc = wkOf(d);
-      if (rd && rd.d && (rd.at || 0) > (loc.at || 0)) { P.cache[m] = rd; js(KEY(m), rd); if (viewg() === "pers") rr(); } else if ((loc.at || 0) && (!rd || (rd.at || 0) < loc.at)) push(m); } catch (e) { pulled[m] = 0; }
+      if (rd && rd.d && (rd.at || 0) > (loc.at || 0)) { P.cache[m] = rd; js(KEY(m), rd); if (viewg() === "pers") rr(); else if (viewg() === "today") render(); } else if ((loc.at || 0) && (!rd || (rd.at || 0) < loc.at)) push(m); } catch (e) { pulled[m] = 0; }
   }
 
   /* ---------- окна ---------- */
@@ -118,7 +118,7 @@ window.PERS_INIT = function (X) {
   const rr = () => { const r = $("pp-root"); if (!r) return; const a = document.activeElement, id = a && a.id, st = r.closest(".scroll") ? r.closest(".scroll").scrollTop : 0; r.innerHTML = body(); const sc = r.closest(".scroll"); if (sc) sc.scrollTop = st; if (id) { const e = $(id); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) {} } } };
   function html(vi) {
     pull(P.d); styles();
-    return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, "") + '<div class="scroll" id="list"><div class="pp"><div class="pp-sheet"><div class="pp-title"><h1>Личный план</h1><span>окна, дела на день и запас: влезает ли план</span></div><div id="pp-root">' + body() + "</div></div></div></div></div>";
+    return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, "") + '<div class="scroll" id="list"><div class="pp"><div class="pp-sheet"><div class="pp-title"><button class="pp-b" data-a="view" data-v="today">← Сегодня</button><h1>Личный план</h1><span>окна, дела на день и запас: влезает ли план</span></div><div id="pp-root">' + body() + "</div></div></div></div></div>";
   }
 
   /* ---------- действия ---------- */
@@ -207,5 +207,24 @@ window.PERS_INIT = function (X) {
       + "@media(prefers-reduced-motion:reduce){.pp-bar i,.pp-dy u,.pp-b,.pp-dy{transition:none}}";
     document.head.appendChild(s);
   }
-  return { html };
+  /* ---------- блок для экрана «Сегодня» ---------- */
+  const tw = { a: "", b: "" };
+  function day(d) { pull(d); const fl = flow(d); return { ids: new Set(qOf(d).map(t => t.id)), win: dget(d).w, rows: fl.rows.map(r => ({ id: r.t.id, n: r.t.title, s: r.s, e: r.e })) }; }
+  const loose = () => { const t0 = todayISO(), q = queuedAnywhere(); return Object.values(S.tasks).filter(t => !t.done && !t.parent_id && t.status !== "someday" && !q.has(t.id) && !t.plan_start && isPers(t) && (t.due === t0 || t.my_day_date === t0)); };
+  function todayCard() {
+    styles(); const t0 = todayISO(), D = dget(t0), fl = flow(t0), L = loose(), prev = dget(addDays(t0, -1)), out = fl.rows.filter(r => r.s == null).length, dl = n => n + " " + (n % 10 === 1 && n % 100 !== 11 ? "дело" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "дела" : "дел");
+    const txt = !D.w.length ? "Впиши, когда сегодня свободен, и разложу личные дела по часам." : out ? "Не влезает: " + dl(out) + ". Добавь время или сними лишнее." : fl.cap > 0 ? "Свободно ещё " + fh(fl.free) + " из " + fh(fl.cap) + "." : "Свободное время на сегодня прошло.";
+    return '<div class="td-pc"><h4>Свободное время<button class="ln" data-a="view" data-v="pers" title="Окна и личные дела на все дни недели">Вся неделя</button></h4><p class="' + (out ? "wr" : "") + '">' + txt + '</p><div class="td-ch">' + D.w.map((x, i) => '<span class="c">' + hh(x[0]) + "–" + (x[1] === 1440 ? "24:00" : hh(x[1])) + '<button data-a="tdwdel" data-i="' + i + '" title="Убрать" aria-label="Убрать время">' + ic("x", 14) + "</button></span>").join("") +
+      '<input id="td-wa" placeholder="19:00" inputmode="numeric" autocomplete="off" aria-label="Свободен с" value="' + esc(tw.a) + '">–<input id="td-wb" placeholder="22:00" inputmode="numeric" autocomplete="off" aria-label="Свободен до" value="' + esc(tw.b) + '"><button class="tool" data-a="tdwadd">Добавить</button>' + (prev.w.length && !D.w.length ? '<button class="tool" data-a="tdwprev">Как вчера</button>' : "") + "</div>" +
+      (D.w.length && fl.cap > 0 && L.length ? '<button class="btn" data-a="tdput">Разложить ' + dl(L.length) + "</button>" : "") + "</div>";
+  }
+  Object.assign(acts, {
+    tdwadd() { const s = pTime(tw.a), e = pTime(tw.b); if (s == null || e == null || e - s < 5) { toast("Впиши время, например 19:00 и 22:00"); return; } const t0 = todayISO(), D = dedit(t0); D.w = normW(D.w.concat([[s, e]])); save(t0); tw.a = tw.b = ""; ["td-wa", "td-wb"].forEach(i => { const x = $(i); if (x) x.value = ""; }); render(); },
+    tdwdel(a) { const t0 = todayISO(), D = dedit(t0); D.w.splice(+a.dataset.i, 1); save(t0); render(); },
+    tdwprev() { const t0 = todayISO(), D = dedit(t0); D.w = dget(addDays(t0, -1)).w.map(x => x.slice()); save(t0); render(); },
+    tdput() { const t0 = todayISO(), L = loose(), D = dedit(t0), ids = L.map(t => t.id); D.q = D.q.concat(ids); save(t0); render(); toast("Разложено по свободному времени: " + ids.length, { buttons: [["Вернуть", () => { const E = dedit(t0); E.q = E.q.filter(x => !ids.includes(x)); save(t0); render(); }]] }); }
+  });
+  document.addEventListener("input", e => { const i = e.target && e.target.id; if (i === "td-wa") tw.a = e.target.value; else if (i === "td-wb") tw.b = e.target.value; });
+  document.addEventListener("keydown", e => { const i = e.target && e.target.id; if (e.key !== "Enter" || (i !== "td-wa" && i !== "td-wb")) return; e.preventDefault(); e.stopPropagation(); if (i === "td-wa") { const b = $("td-wb"); if (b) b.focus(); } else acts.tdwadd(); }, true);
+  return { html, day, todayCard };
 };

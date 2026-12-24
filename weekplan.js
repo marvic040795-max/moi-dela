@@ -2161,7 +2161,7 @@ window.WKP_INIT = function (X) {
   function b24View(mon) {
     const c = B24V[mon]; if (c && Date.now() - c.t < 120000) return c; if (c && c.busy) return c;
     if (!S.user || !sb()) return c || null; const n = B24V[mon] = { t: c ? c.t : 0, busy: true, j: c ? c.j : null };
-    b24Get(addDays(mon, 0), addDays(mon, 4)).then(j => { B24V[mon] = { t: Date.now(), busy: false, j: j && j.ok ? j : null }; if (viewOn() && W.mon === mon && !W.an) render(); }).catch(() => { B24V[mon] = { t: Date.now(), busy: false, j: null }; });
+    b24Get(addDays(mon, 0), addDays(mon, 4)).then(j => { B24V[mon] = { t: Date.now(), busy: false, j: j && j.ok ? j : null }; if ((viewOn() && W.mon === mon && !W.an) || X.view() === "today") render(); }).catch(() => { B24V[mon] = { t: Date.now(), busy: false, j: null }; });
     return n;
   }
   function b24GhostHTML(d, pl, lo) {
@@ -2233,7 +2233,7 @@ window.WKP_INIT = function (X) {
   function roomFor(t) {
     try {
       if (!t || !t.plan_start) return ""; const d = dayOf(t.plan_start), mon = addDays(d, -((parseISO(d).getDay() + 6) % 7)), c = b24View(mon);
-      if (!RM.ok && !RM.busyLoad && !RM.tried) { RM.tried = 1; rmLoad().then(() => { if (viewOn() && !W.an) render(); }); }
+      if (!RM.ok && !RM.busyLoad && !RM.tried) { RM.tried = 1; rmLoad().then(() => { if ((viewOn() && !W.an) || X.view() === "today") render(); }); }
       if (!c || !c.j || !RM.ok) return ""; const s0 = minOf(t.plan_start), nm = wnrm(t.title || "");
       const cs = (c.j.events || []).filter(x => !x.allDay && String(x.at).slice(0, 10) === d && b24Mm(x.at) === s0 && x.loc);
       const e = cs.find(x => wnrm(x.name || "") === nm) || cs.find(x => { const q = wnrm(x.name || ""); return q && nm && (q.includes(nm) || nm.includes(q)); }) || (cs.length === 1 && /совещ|встреч|отсутств/i.test((t.category || "") + " " + (t.title || "")) ? cs[0] : null);
@@ -2775,7 +2775,18 @@ window.WKP_INIT = function (X) {
   window.addEventListener("keydown", ev => { if (!WZ.open || !(ev.ctrlKey || ev.metaKey) || ev.altKey) return; const k = ev.code; if (k !== "KeyZ" && k !== "KeyY") return; if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return; ev.preventDefault(); ev.stopImmediatePropagation(); wzUndo(k === "KeyZ" && !ev.shiftKey ? true : false); }, true);
   document.addEventListener("contextmenu", ev => { if (!WZ.open) return; if (!ev.target.closest || !ev.target.closest("#wz-ov")) return; const s = ev.target.closest(".wz-sl2"); if (!s || s.classList.contains("lk")) { if (WZ.cm) { WZ.cm = null; wzDraw(); } return; } ev.preventDefault(); WZ.cm = { x: ev.clientX, y: ev.clientY, k: s.dataset.k, d: s.dataset.d, ri: s.dataset.ri }; wzDraw(); });
   acts.wzopen = async () => { document.querySelectorAll("[data-a=wzopen]").forEach(b => b.classList.add("bsy")); try { await Promise.race([revPull(W.mon), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} document.querySelectorAll("[data-a=wzopen].bsy").forEach(b => b.classList.remove("bsy")); wzOpen(); };
-  try { const dr = JSON.parse(localStorage.getItem(WZDK) || "null"); if (dr && dr.open && dr.cats) { W.mon = dr.mon || W.mon; setTimeout(() => { if (!WZ.open) { wzOpen(); setTimeout(() => { if (WZ.open) wzDraw(); }, 3500); } }, 1200); } } catch (e) {}
+  try { const dr = JSON.parse(localStorage.getItem(WZDK) || "null"); if (dr && dr.open && dr.cats) { W.mon = dr.mon || W.mon; setTimeout(() => { if (!WZ.open && X.view() !== "today") { wzOpen(); setTimeout(() => { if (WZ.open) wzDraw(); }, 3500); } }, 1200); } } catch (e) {}
   if (window.APP_CONFIG && APP_CONFIG.TEST && window.__wkp) window.__wkp.wz = { sbRef: sb, b24Auto, b24Get, fit: wzFit, resolve: wzResolve, cd: () => catDict(), WZ, open: wzOpen, build: wzBuild, layout: wzLayout, accept: wzAccept, b24Moved, revGet, wzFrom, commit: wzCommit, debt: wzDebt };
-  return { html };
+  /* блоки дня для экрана «Сегодня»: плитки плана + встречи календаря, которых в плане ещё нет */
+  function day(d) {
+    if (!W.mon) W.mon = startMon();
+    const pl = planOf(d), r = pl.map(x => ({ id: x.t.id, s: x.s, e: x.e, n: tName(x.t), c: colorOf(x.t), done: !!x.t.done, room: roomFor(x.t) })), mon = addDays(d, -((parseISO(d).getDay() + 6) % 7)), c = parseISO(d).getDay() % 6 ? b24View(mon) : null, dis = b24Dis();
+    if (c && c.j) (c.j.events || []).forEach(e => {
+      if (e.allDay || String(e.at).slice(0, 10) !== d || dis[e.id + "|" + d]) return; const sp = b24Span(e); if (!sp) return;
+      if (pl.some(x => x.s < sp.a + sp.d && x.e > sp.a && (x.t.title || "").trim().toLowerCase() === String(e.name || "").trim().toLowerCase())) return;
+      r.push({ s: sp.a, e: sp.a + sp.d, n: e.name || "Встреча", c: catCol(b24Cat(e.name)) || "#7b8794", cal: 1, room: e.loc && RM.ok && rmId(e.loc) ? rmShort(rmId(e.loc)).replace(/^\d\s*этаж\s*/i, "") : "" });
+    });
+    return r;
+  }
+  return { html, day };
 };
