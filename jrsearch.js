@@ -188,11 +188,11 @@
       const r = run(), s = r.s;
       if (!r.hasQ) {
         allDocs(); const tw = topWords();
-        return '<div class="jrs-empty"><div class="jrs-ei">🔎</div>Набери слово или пару слов — найду, когда это было.<div class="jrs-hint">Ищу по словоформам и с опечатками: «согласование» найдёт «согласовывал». <code>"точная фраза"</code> — в кавычках, <code>-слово</code> — исключить.</div>' +
+        return '<div class="jrs-empty">Набери слово или пару слов — найду, когда это было.<div class="jrs-hint">Ищу по словоформам и с опечатками: «согласование» найдёт «согласовывал». <code>"точная фраза"</code> — в кавычках, <code>-слово</code> — исключить.</div>' +
           (tw.length ? '<div class="jrs-hint" style="margin-top:12px">Часто встречается в журнале:</div><div class="jrs-tw">' + tw.map(w => '<button class="jr-chip" data-a="jrsw" data-w="' + esc(w) + '">' + esc(w) + "</button>").join("") + "</div>" : "") + "</div>";
       }
-      if (r.pending && !r.items.length) return '<div class="jrs-empty"><div class="jrs-ei">🧠</div>' + (SEM && SEM.ready() ? "Думаю…" : "Смысловой поиск пока не готов") + "</div>";
-      if (!r.items.length) return '<div class="jrs-empty"><div class="jrs-ei">🤷</div>Ничего не нашёл' + (s.per !== "all" ? ' за выбранный период<div style="margin-top:10px"><button class="btn ghost" data-a="jrsper" data-v="all">Искать за всё время</button></div>' : "") + '<div class="jrs-hint">Попробуй другое слово или короче (одну основу), либо ' + (s.mode === "s" ? "переформулируй своими словами." : "включи поиск по смыслу 🧠.") + "</div></div>";
+      if (r.pending && !r.items.length) return '<div class="jrs-empty">' + (SEM && SEM.ready() ? "Думаю…" : "Смысловой поиск пока не готов") + "</div>";
+      if (!r.items.length) return '<div class="jrs-empty"><div class="jrs-ei">🤷</div>Ничего не нашёл' + (s.per !== "all" ? ' за выбранный период<div style="margin-top:10px"><button class="btn ghost" data-a="jrsper" data-v="all">Искать за всё время</button></div>' : "") + '<div class="jrs-hint">Попробуй другое слово или короче (одну основу), либо ' + (s.mode === "s" ? "переформулируй своими словами." : "включи поиск по смыслу.") + "</div></div>";
       const lim = s.lim, shown = r.items.slice(0, lim); let body = "", lastMo = "";
       shown.forEach(it => { if (s.sort === "date") { const mo = jrDay(it.l).slice(0, 7); if (mo !== lastMo) { lastMo = mo; body += '<div class="jrs-mo">' + MFULL[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "</div>"; } } body += itemHTML(it, r.P, r.sem); });
       return sumHTML(r) + (r.partial ? '<div class="jrs-note">Ни в одной записи нет всех слов сразу — показываю, где совпала часть.</div>' : "") + '<div class="jrs-list">' + body + "</div>" +
@@ -201,8 +201,8 @@
     function html() {
       const s = st(), chip = (v, t) => '<button class="jr-chip' + (s.per === v ? " on" : "") + '" data-a="jrsper" data-v="' + v + '">' + t + "</button>";
       return '<div class="jrs-box"><div class="jrs-qw"><input id="jrs-q" class="inp jrs-q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="' + (s.mode === "s" ? "Опиши смысл: когда я разбирался с…" : "Что искал? Слово или несколько слов") + '" value="' + esc(s.q) + '">' + (s.q ? '<button class="ibtn jrs-x" data-a="jrsclr" title="Очистить">✕</button>' : "") + "</div>" +
-        '<div class="jr-chips jrs-ch">' + '<button class="jr-chip' + (s.mode === "w" ? " on" : "") + '" data-a="jrsmode" data-v="w">🔤 Слова</button><button class="jr-chip' + (s.mode === "s" ? " on" : "") + '" data-a="jrsmode" data-v="s">🧠 Смысл</button><span class="jrs-sp"></span>' +
-        chip("all", "Всё") + chip("y", "Год") + chip("q", "90 дн") + chip("m", "30 дн") + chip("w", "7 дн") + chip("c", "📅 Свой") + '<span class="jrs-sp"></span><button class="jr-chip" data-a="jrsort">' + (s.sort === "date" ? "↓ по дате" : "★ по релевантности") + "</button></div>" +
+        '<div class="jr-chips jrs-ch">' + '<button class="jr-chip' + (s.mode === "w" ? " on" : "") + '" data-a="jrsmode" data-v="w">Слова</button><button class="jr-chip' + (s.mode === "s" ? " on" : "") + '" data-a="jrsmode" data-v="s">Смысл</button><span class="jrs-sp"></span>' +
+        chip("all", "Всё") + chip("y", "Год") + chip("q", "90 дн") + chip("m", "30 дн") + chip("w", "7 дн") + chip("c", "Свой") + '<span class="jrs-sp"></span><button class="jr-chip" data-a="jrsort">' + (s.sort === "date" ? "↓ по дате" : "по релевантности") + "</button></div>" +
         (s.per === "c" ? '<div class="jr-f jrs-rg"><input type="date" id="jrs-from" class="inp" value="' + esc(s.from) + '"><span>–</span><input type="date" id="jrs-to" class="inp" value="' + esc(s.to) + '"></div>' : "") + '<div id="jrs-semst">' + semStatus() + "</div></div>" +
         '<div id="jrs-out">' + outHTML() + "</div>";
     }

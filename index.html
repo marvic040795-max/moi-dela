@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "24.12 20:29";
+const BUILD = "24.12 21:30";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -595,6 +595,7 @@ const IC = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   check: '<path d="M20 6L9 17l-5-5"/>', x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  minus: '<path d="M5 12h14"/>', undo2: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.500 8v8M16 8v8"/>',
   fplus: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/>',
   panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
@@ -3275,7 +3276,6 @@ const jrCSS = `
 #main .jr-sbox .jr-it:not(.jr-ed).vu{background:rgba(58,167,109,.17);box-shadow:inset 5px 0 #3aa76d}
 #main .jr-sbox .jr-it:not(.jr-ed).vn{background:rgba(154,160,166,.17);box-shadow:inset 5px 0 #9aa0a6}
 #main .jr-sbox .jr-it:not(.jr-ed).vx{background:rgba(217,83,79,.18);box-shadow:inset 5px 0 #d9534f}
-.jrb{font-style:normal;margin-right:6px}
 .jr-tx.vu{background:#cfeedd}.jr-tx.vn{background:#e3e5e9}.jr-tx.vx{background:#f9d6d2}.jr-tx:hover{outline:1px solid rgba(0,0,0,.18)}
 .jr-pen{border:0;background:transparent;color:var(--sub);cursor:pointer;font-size:1.05em;padding:0;opacity:.45;align-self:start}.jr-pen:hover{opacity:1;color:#8764b8}
 .jr-tg{display:flex;flex-wrap:nowrap;gap:4px;align-items:center;min-height:20px;min-width:0}.jr-tg .jr-c{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3335,88 +3335,71 @@ const jrCSS = `
 @media(max-width:760px){.jr-sr{font-size:calc(15px*var(--z,1));grid-template-columns:96px 1fr auto}.jr-ul,.jr-ai{font-size:calc(16px*var(--z,1))}.jr-st{font-size:calc(16px*var(--z,1))}.jr-it{font-size:calc(18px*var(--z,1));padding:12px 6px;grid-template-columns:auto auto minmax(0,1fr) 22px}.jr-it .jr-t{grid-column:1/-1;grid-row:2}.jr-it .jr-tg{grid-column:1/4;grid-row:3}.jr-it .jr-pen{grid-column:4;grid-row:1}.jr-w{font-size:calc(18px*var(--z,1))}.jr-d,.jr-c{font-size:calc(15.5px*var(--z,1))}.jr-tot{font-size:calc(16px*var(--z,1))}.jr-hint,.jr-prev{font-size:calc(15px*var(--z,1))}.linkbtn{font-size:calc(16px*var(--z,1));padding:10px 4px}.jr-box .btn,.jr-nudge .btn{height:44px;font-size:calc(16px*var(--z,1))}.jr-big{font-size:19px!important}.jr-chip{font-size:calc(16px*var(--z,1))}.jr-tb{font-size:calc(26px*var(--z,1))}.jr-nl{font-size:calc(17px*var(--z,1))}.jr-day{font-size:calc(17px*var(--z,1))}.jr-wc{font-size:30px}.jr-empty{font-size:calc(16px*var(--z,1))}#jr-tx{flex:1 1 100%!important}.jr-it{grid-template-columns:auto auto minmax(0,1fr) 22px}.jr-it .jr-t{grid-column:1/-1;grid-row:2}.jr-it .jr-tg{grid-column:1/4;grid-row:3}.jr-it .jr-pen{grid-column:4;grid-row:1}.jr-d{grid-column:1;grid-row:2}.jr-t{grid-column:2;grid-row:1/3}.jr-f .inp[type=date]{flex:1}}
 `;
 const nuCSS = `
-.nu-wrap{max-width:760px;margin:0 auto;padding:0 2px}
-.nu-date{display:flex;align-items:center;gap:6px;padding:4px 8px;background:#9bc45f;color:#fff;border-radius:12px;margin:2px 0 8px}
-.nu-date .ibtn,.nu-date .tool{color:#fff}
-.nu-dl{position:relative;flex:1;text-align:center;font-weight:600;font-size:calc(14px*var(--z,1));padding:8px;border-radius:8px;cursor:pointer;color:#fff}
-.nu-dl:hover{background:var(--hov)}
-.nu-dl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.nu-w{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 8px;height:44px;border:0;border-radius:12px;cursor:pointer;color:#fff;font-size:calc(13px*var(--z,1));background:#6fb0f2 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 400 64%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 40 Q50 22 100 38 T200 36 T300 38 T400 34 V64 H0Z%27 fill=%27%23ffffff%27 fill-opacity=%27.18%27/%3E%3Cpath d=%27M0 50 Q60 36 120 48 T240 46 T400 48 V64 H0Z%27 fill=%27%23ffffff%27 fill-opacity=%27.18%27/%3E%3C/svg%3E") center/cover no-repeat}
-.nu-w:hover{filter:brightness(1.05)} .nu-w i{font-style:normal;opacity:.85;font-size:.85em} .nu-w b{font-size:1.15em}
-.nu-sticky{position:sticky;top:0;z-index:4;background:var(--bg);padding:4px 0 2px;margin:0 0 6px}
-.nu-sticky .nu-bars{margin:0}
-.nu-big{font-size:calc(16px*var(--z,1))!important;padding:8px 12px!important}
-.nu-mchev{display:inline-flex;margin-right:6px;vertical-align:middle}
-.nu-head{cursor:pointer}
-.nu-bars{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0 0 12px}
-.nu-bar{position:relative;height:calc(34px*var(--z,1));border-radius:9px;border:1.5px solid var(--bc);overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:calc(12.2px*var(--z,1));font-weight:600;background:var(--bt)}
-.nu-fill{position:absolute;left:0;top:0;bottom:0;background:var(--bf);transition:width .3s}
-.nu-bl,.nu-bv{position:relative;z-index:1}
-.bp{--bc:#3d9bc4;--bf:#4fb0d6;--bt:#eaf6fb}.bf{--bc:#e6b800;--bf:#fbe95a;--bt:#fffbe0}.bc{--bc:#d9736a;--bf:#f6c0b6;--bt:#fdf1ee}.bk{--bc:#35a58f;--bf:#66cdb6;--bt:#e7f8f4}.bw{--bc:#3f86cc;--bf:#8cc3f4;--bt:#eaf3fd}
-.nu-bs{font-size:calc(11px*var(--z,1));color:var(--sub);padding:3px 2px 0}
+.rg{width:100%;display:block;overflow:visible}.rg-p{fill:var(--solid);stroke:var(--ln)}.rg-in{fill:color-mix(in srgb,var(--sub) 6%,var(--solid))}.rg-t{fill:none;stroke:color-mix(in srgb,var(--sub) 15%,transparent);stroke-width:13}.rg-a{fill:none;stroke-width:13}.rg-n{font-size:34px;font-weight:700;text-anchor:middle;fill:var(--tx);letter-spacing:-.02em}.rg-s{font-size:12.5px;text-anchor:middle;fill:var(--sub)}
+.an .rg-a{stroke-dasharray:1 1;animation:rga .9s ease-out}@keyframes rga{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.dn2{display:flex;align-items:center;gap:2px;margin:0 0 6px}.dn2 .ibtn{width:40px;height:40px;flex:none}.dn2 .ibtn.r svg{transform:scaleX(-1)}.dn2 label{position:relative;font-weight:600;font-size:calc(15px*var(--z,1));padding:7px 10px;border-radius:9px;cursor:pointer;text-align:center;min-width:110px}.dn2 label:hover{background:var(--hov)}.dn2 label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.dn2t{border:0;background:none;color:var(--acc);font:inherit;font-weight:600;font-size:calc(13.5px*var(--z,1));cursor:pointer;padding:8px 10px}
+.sg2{display:inline-flex;background:color-mix(in srgb,var(--sub) 13%,transparent);border-radius:10px;padding:3px}.sg2 button{border:0;background:none;color:var(--sub);font:inherit;font-weight:600;font-size:calc(13.5px*var(--z,1));padding:7px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}.sg2 .on{background:var(--solid);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.16)}
+.nu-wrap{max-width:900px;margin:0 auto;padding:0 2px 96px;font-size:calc(14px*var(--z,1))}
+.nu-c{background:var(--solid);border:1px solid var(--ln);border-radius:14px;padding:14px 18px;color:var(--tx)}
+.nu-hint{display:flex;align-items:center;gap:10px;width:100%;border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);background:color-mix(in srgb,var(--acc) 7%,var(--solid));color:var(--tx);border-radius:12px;padding:10px 16px;margin:0 0 10px;font:inherit;cursor:pointer;text-align:left}.nu-hint span{flex:1}.nu-hint b{color:var(--acc)}
+.nu-top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:stretch}.nu-side{display:grid;gap:10px;align-content:center}
+.nu-sum{display:grid;grid-template-columns:190px minmax(0,1fr);gap:26px;align-items:center;padding:4px 6px 10px}
+.nu-mb{display:grid;grid-template-columns:1fr auto;margin:11px 0}.nu-mb b{font-weight:600}.nu-mb span{font-weight:600;font-variant-numeric:tabular-nums}.nu-mb small{font-weight:400;color:var(--sub);font-size:.92em}.nu-mb i{grid-column:1/3;height:7px;border-radius:4px;background:color-mix(in srgb,var(--sub) 15%,transparent);margin-top:5px;overflow:hidden}.nu-mb u{display:block;height:100%;border-radius:4px}.nu-mb em{grid-column:1/3;font-style:normal;font-size:calc(12px*var(--z,1));color:#c2410c;margin-top:3px}.an .nu-mb u{animation:nugr .8s ease-out}@keyframes nugr{from{width:0}}
+#app.dk .nu-mb em{color:#ffab7a}
+.nu-water{display:flex;gap:16px;align-items:center}.nu-water p{margin:0;display:flex;align-items:center;gap:6px;min-height:34px;white-space:nowrap}.nu-water p b{font-size:calc(19px*var(--z,1))}.nu-water small,.nu-w small,.nu-w span{color:var(--sub);font-size:calc(13px*var(--z,1))}.nu-water .ibtn{width:32px;height:32px;color:var(--sub)}
+.nu-gl{width:46px;flex:none}.nu-gs{fill:none;stroke:#8fa3b5;stroke-width:2.2;stroke-linejoin:round}.nu-wv{fill:#5aa9e6;animation:nuwv 6s linear infinite}@keyframes nuwv{to{transform:translateX(54px)}}.nu-lv{animation:nulv .6s ease-out}@keyframes nulv{from{transform:translateY(var(--f))}}
+.nu-wbs{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}.nu-wbs button{height:36px;padding:0 11px;border-radius:9px;border:1px solid color-mix(in srgb,#3b8ac4 45%,transparent);background:none;color:#1e6aa3;font:inherit;font-weight:600;cursor:pointer;transition:background .15s}.nu-wbs button:hover{background:color-mix(in srgb,#3b8ac4 12%,transparent)}#app.dk .nu-wbs button{color:#9fd0f5}
+.nu-w{display:flex;align-items:baseline;gap:10px;width:100%;font:inherit;cursor:pointer;text-align:left;padding:11px 18px}.nu-w b{font-size:calc(16px*var(--z,1))}.nu-w small{margin-left:auto}.nu-w svg{align-self:center;color:var(--sub)}.nu-w:hover{border-color:var(--acc)}
+.nu-ms{margin-top:12px;padding:6px 18px 14px}.nu-meal+.nu-meal{margin-top:12px}
+.nu-head,.nu-it{display:flex;align-items:baseline;gap:8px;width:100%;border:0;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer}.nu-head{padding:10px 0 7px;border-bottom:1px solid var(--ln);font-size:calc(15px*var(--z,1))}.nu-head svg{align-self:center;color:var(--sub);margin-left:-3px}.nu-head>span:last-child{font-weight:600;font-variant-numeric:tabular-nums;min-width:80px;text-align:right}.nu-head small,.nu-it small,.nu-head .mc{color:var(--sub);font-size:calc(13px*var(--z,1));white-space:nowrap}.nu-head .mc{margin-left:auto;white-space:pre;font-variant-numeric:tabular-nums}
+.nu-head .nu-mh{display:flex;flex:1;justify-content:space-between;align-items:center}.nu-head .nu-mt{font-weight:600}
+.nu-it{padding:8px 0 8px 20px;border-radius:7px;font-size:calc(14.5px*var(--z,1))}.nu-it b{font-weight:400;overflow-wrap:anywhere}.nu-it span{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--sub);padding-left:8px}.nu-it:hover{background:var(--hov)}
+.nu-empty{display:grid;justify-items:center;gap:12px;padding:30px 10px 24px;color:var(--sub);text-align:center}.nu-empty b{font-weight:600}.nu-empty .btn{display:inline-flex;align-items:center;gap:6px}
+.nu-fab{position:fixed;right:24px;bottom:24px;width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 45%,transparent);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:40;transition:transform .15s}.nu-fab:active{transform:scale(.93)}
+.nu-sheet{position:fixed;inset:0;z-index:66;background:rgba(10,14,32,.45);display:flex;justify-content:center;align-items:flex-start;overflow:auto}
+.nu-card{background:var(--solid,#fff);color:var(--tx);width:100%;max-width:560px;margin:40px 12px;border-radius:16px;box-shadow:0 20px 60px -12px rgba(0,0,0,.45);font-size:calc(14px*var(--z,1))}
+.nu-sh{display:flex;align-items:center;padding:14px 12px 4px 20px;gap:8px}.nu-sh:has(>.ibtn:first-child){padding-left:10px}.nu-st{font-size:calc(17px*var(--z,1));overflow-wrap:anywhere;flex:1;line-height:1.25}.nu-sb{padding:8px 20px 20px}
+.nu-qw{position:relative}.nu-qw svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--sub)}.nu-sheet .nu-qw .inp{width:100%;box-sizing:border-box;padding:11px 12px 11px 38px;font-size:16px;border-radius:10px}
+.nu-tb{display:flex;align-items:center;gap:6px;margin:10px 0 4px;flex-wrap:wrap}.nu-tb .sg2{margin-right:auto}.nu-sheet .tool{display:inline-flex;align-items:center;gap:5px;font-size:calc(13.5px*var(--z,1))}
+.nu-gr{font-size:calc(12.5px*var(--z,1));font-weight:600;color:var(--sub);margin:14px 0 2px}
+.nu-res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;width:100%;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--tx);font:inherit;text-align:left;padding:9px 4px;cursor:pointer}.nu-res b{font-weight:500;font-size:calc(15px*var(--z,1));overflow-wrap:anywhere}.nu-res b i{font-style:normal;font-weight:400;font-size:.8em;color:var(--sub);border:1px solid var(--ln);border-radius:6px;padding:0 5px;margin-left:4px}.nu-res>span{font-weight:600;font-variant-numeric:tabular-nums}.nu-res small{color:var(--sub);font-weight:400;font-size:calc(12.5px*var(--z,1));white-space:pre-wrap}.nu-res em{font-style:normal;color:var(--acc)}.nu-res:hover{background:var(--hov)}
+.nu-net{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 0 4px;color:var(--sub)}
+.nu-gw{display:flex;align-items:center;justify-content:center;gap:16px;margin:10px 0 6px}.nu-gw .ibtn{width:48px;height:48px;border:1px solid var(--ln);border-radius:50%;color:var(--acc)}.nu-gw label{display:flex;align-items:baseline;gap:6px;color:var(--sub);font-size:calc(18px*var(--z,1))}.nu-sheet .nu-gw .inp{width:112px;border:0;border-bottom:2px solid var(--acc);border-radius:0;background:none;font-size:calc(38px*var(--z,1));font-weight:700;text-align:center;padding:0;height:auto;min-height:0;font-variant-numeric:tabular-nums;box-shadow:none}
+.nu-por{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 0}.nu-por button{border:1px solid var(--ln);background:none;color:var(--tx);font:inherit;border-radius:9px;padding:7px 11px;cursor:pointer}.nu-por button:hover{border-color:var(--acc)}.nu-por small{color:var(--sub)}
+.nu-mfs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0 0}.nu-mf{display:grid;gap:3px;text-align:center;font-size:calc(12.5px*var(--z,1));color:var(--sub);min-width:0}.nu-sheet .nu-mf .inp{width:100%;box-sizing:border-box;text-align:center;font-weight:600;font-size:16px;padding:7px 2px;border-radius:9px;min-width:0}
+.nu-tr{display:flex;align-items:center;gap:10px;margin:16px 0 0;color:var(--sub)}.nu-tr .inp{width:auto;font-size:16px}.nu-sheet .nu-go{width:100%;height:46px;margin-top:18px;font-size:calc(15px*var(--z,1));justify-content:center}
 .over{color:#d13438;font-weight:600}
-.nu-meal{margin:0 0 12px}
-.nu-head{background:#e4f0fc;border:1px solid #c9def5;border-radius:12px;padding-bottom:4px}
-.nu-mh{display:flex;justify-content:space-between;padding:10px 14px 0;color:var(--sub);font-size:calc(12.2px*var(--z,1))}
-.nu-tm{color:var(--tx);font-weight:600}
-.nu-mm,.nu-im{display:flex;gap:12px;align-items:baseline;font-size:calc(12.2px*var(--z,1))}
-.nu-mm{padding:2px 14px 6px}
-.nu-sp{flex:1}
-.cp b,.cp{color:#2a8fbd}.cf b,.cf{color:#d29a00}.cc b,.cc{color:#d4604a}.ck{color:#2a9d85;font-weight:600}.cg{color:var(--sub)}
-.nu-it{padding:10px 14px;cursor:pointer;margin-top:8px;border:1px solid #dcdfe4;border-radius:12px;background:var(--solid,#fff)}
-.nu-res{padding:10px 14px;cursor:pointer;border-top:1px solid var(--ln)}
-.nu-it:active{background:var(--hov)}
-.nu-it:hover,.nu-res:hover{background:var(--hov)}
-.nu-in{font-size:calc(13px*var(--z,1));overflow-wrap:anywhere}
-.nu-res .nu-in{color:#3d4fcf}
-.nu-im{margin-top:3px;font-size:calc(11px*var(--z,1))}
-.nu-water{margin:4px 0 12px}
-.nu-wb{border:1.5px solid #4fb3c6;background:#e2f4f8;color:#2a7f94;border-radius:20px;padding:8px 16px;font-size:calc(12.2px*var(--z,1));cursor:pointer;min-width:52px}
-.nu-wb:hover{background:#cdecf3}
-.nu-tot{margin:6px 0 0;padding:10px 4px;font-size:calc(12.2px*var(--z,1));line-height:1.7}.nu-tot span{margin-right:14px}
-.nu-fab{position:fixed;right:22px;bottom:24px;width:58px;height:58px;border-radius:50%;border:0;background:#ee4f84;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:40}
-.nu-sheet{position:fixed;inset:0;z-index:66;background:rgba(0,0,0,.4);display:flex;justify-content:center;align-items:flex-start;overflow:auto}
-.nu-card{background:var(--solid,#fff);color:var(--tx);width:100%;max-width:560px;margin:32px 12px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
-.nu-sh{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#5da0ea;color:#fff;border-radius:14px 14px 0 0;gap:8px}
-.nu-sh .ibtn{color:#fff}
-.nu-st{font-size:calc(13px*var(--z,1));overflow-wrap:anywhere}
-.nu-sb{padding:12px 14px 16px}
-.nu-l{display:flex;flex-direction:column;gap:4px;font-size:calc(11px*var(--z,1));color:var(--sub);margin:8px 0 0;min-width:0}
-.nu-l .inp{font-size:calc(12.2px*var(--z,1))}
-.nu-g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.nu-g4 .nu-l{margin-top:8px}
-.nu-pv{margin:12px 0 0;font-size:calc(12.2px*var(--z,1))}
-.nu-per,.nu-wh{font-size:calc(11px*var(--z,1));color:var(--sub);margin-top:4px}
-.nu-wh{margin:10px 0 2px}
-.nu-chk{display:flex;gap:8px;align-items:center;margin:12px 0 0;font-size:calc(12.2px*var(--z,1))}
-.nu-video{width:100%;max-height:260px;background:#000;border-radius:10px;object-fit:cover}
-@media(max-width:760px){.nu-in{font-size:calc(14.5px*var(--z,1))}.nu-im,.nu-bs{font-size:calc(12.5px*var(--z,1))}.nu-bar{font-size:calc(14px*var(--z,1))}.nu-mm,.nu-mh,.nu-tot{font-size:calc(13.5px*var(--z,1))}.nu-sheet .inp,.nu-l .inp{font-size:16px}.nu-sheet .tool{font-size:calc(13px*var(--z,1))}.nu-sheet .jr-hint,.nu-wh,.nu-per{font-size:calc(12.5px*var(--z,1))}.nu-sheet .jr-chip{font-size:calc(12px*var(--z,1))}.nu-st{font-size:calc(15px*var(--z,1))}.nu-sheet{background:var(--solid,#fff)}.nu-card{margin:0;max-width:none;border-radius:0;box-shadow:none;min-height:100%}.nu-bars{gap:10px}.nu-fab{bottom:20px;right:16px}.nu-g4{grid-template-columns:repeat(2,1fr)}}
+.nu-l{display:flex;flex-direction:column;gap:4px;font-size:calc(12.5px*var(--z,1));color:var(--sub);margin:8px 0 0;min-width:0}.nu-sheet .inp{font-size:15px}
+.nu-g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.nu-pv{margin:12px 0 0}.nu-per,.nu-wh{font-size:calc(12.5px*var(--z,1));color:var(--sub);margin-top:8px}.nu-wh{margin:12px 0 2px}
+.nu-chk{display:flex;gap:8px;align-items:center;margin:12px 0 0}.nu-video{width:100%;max-height:260px;background:#000;border-radius:10px;object-fit:cover}
+@media(max-width:900px){.nu-top{grid-template-columns:1fr;gap:4px}}
+@media(max-width:760px){.dn2{justify-content:space-between}.dn2 label{flex:1;font-size:calc(16px*var(--z,1))}.dn2 .ibtn{width:46px;height:42px}.nu-wrap{display:flex;flex-direction:column;font-size:calc(15px*var(--z,1))}.nu-top{display:contents}.nu-sum{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:2px 2px 8px}.nu-mb{margin:9px 0}.nu-ms{order:2;margin-top:6px;padding:4px 14px 12px}.nu-side{order:3;margin-top:10px}.nu-c{padding-left:14px;padding-right:14px}.nu-ms.nu-c{padding-top:4px}.nu-head .mc{display:none}.nu-head>span:last-child{margin-left:auto}.nu-it{padding:10px 0;font-size:calc(15.5px*var(--z,1))}.nu-water{gap:12px}.nu-water>div{flex:1;min-width:0}.nu-wbs{flex-wrap:nowrap}.nu-wbs button{height:42px;padding:0 4px;flex:1 1 auto}.nu-fab{bottom:20px;right:16px}.nu-sheet{background:var(--solid,#fff)}.nu-card{margin:0;max-width:none;border-radius:0;box-shadow:none;min-height:100%}.nu-sh{padding-top:10px}.nu-sb{padding:8px 14px 20px}.nu-g4{grid-template-columns:repeat(2,1fr)}.nu-sheet .inp{font-size:17px}.nu-tb .sg2{flex:1 1 100%;margin:0}.nu-tb .sg2 button{flex:1;padding:10px 6px}.nu-res{padding:11px 2px}.nu-res b{font-size:calc(16px*var(--z,1))}.nu-res small{font-size:calc(13.5px*var(--z,1))}}
+@media(max-width:350px){.nu-sum{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.rg-a,.nu-wv,.nu-lv,.nu-mb u{animation:none!important}}
 
-.nu-sheet .jr-chip{background:#8dbbf0;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600;text-transform:uppercase;font-size:calc(11px*var(--z,1))}
-.nu-sheet .jr-chip.on{background:#2f74d4}
-.nu-fr{display:grid;grid-template-columns:86px 1fr;gap:8px;align-items:center;margin:0 0 10px}
-.nu-fr>span:first-child{color:var(--sub);font-size:calc(12.2px*var(--z,1))}
-.nu-fr>span.nu-red{color:#e53e5a}
-.nu-fc{display:flex;gap:8px;align-items:center;min-width:0}
-.nu-fc .inp{flex:1;min-width:0}
-.nu-pn{cursor:pointer;text-overflow:ellipsis}
-.nu-ib{width:44px;height:38px;border:0;border-radius:10px;background:#5da0ea;color:#fff;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 3px rgba(0,0,0,.25)}
-.nu-mf{position:relative;flex:1}.nu-mf .inp{width:100%;padding-right:78px;box-sizing:border-box}
-.nu-mht{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:calc(11px*var(--z,1));color:var(--sub);pointer-events:none}
-.nu-hr{border:0;border-top:1px solid var(--ln);margin:12px 0}
-.nu-pink{color:#ee4f84;font-size:calc(12.2px*var(--z,1));margin:12px 0 56px}
-.nu-fab2{position:sticky;float:right;bottom:16px;width:56px;height:56px;border-radius:50%;border:0;background:#ee4f84;color:#fff;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
-@media(max-width:760px){.nu-sheet .nu-fr>span:first-child,.nu-l{font-size:calc(14px*var(--z,1))}.nu-sheet .inp,.nu-l .inp,.nu-sheet select.inp{font-size:19px;min-height:46px}.nu-mht{font-size:calc(12.5px*var(--z,1))}.nu-sheet .nu-per,.nu-sheet .jr-hint,.nu-pink,.nu-wh,.nu-sheet .nu-pv{font-size:calc(14px*var(--z,1))}.nu-st{font-size:calc(17px*var(--z,1))}.nu-sheet .nu-in{font-size:calc(16px*var(--z,1))}.nu-sheet .nu-im{font-size:calc(14px*var(--z,1))}.nu-sheet .jr-chip{font-size:calc(13px*var(--z,1));padding:10px 18px}.nu-sheet .tool,.nu-sheet .btn{font-size:calc(14px*var(--z,1))}.nu-ib{width:52px;height:46px}.nu-fr{grid-template-columns:96px 1fr;margin-bottom:12px}.nu-chk{font-size:calc(14px*var(--z,1))}}
-.nu-meal{margin:0 0 16px}
-.nu-head{background:color-mix(in srgb,var(--mc,#3d8fe0) 16%,var(--solid,#fff));border:1px solid color-mix(in srgb,var(--mc,#3d8fe0) 45%,transparent);border-left:6px solid var(--mc,#3d8fe0);border-radius:12px 12px 4px 4px;padding-bottom:6px}
-.nu-head .nu-mt{font-weight:700;color:var(--mc,#3d8fe0);font-size:calc(13px*var(--z,1))}
-.nu-head .nu-mm{font-weight:600}
-.nu-meal .nu-it{margin:6px 0 0 18px;border:1px solid var(--ln);border-left:4px solid color-mix(in srgb,var(--mc,#3d8fe0) 55%,transparent);border-radius:4px 10px 10px 4px;padding:8px 12px;background:var(--solid,#fff)}
-.nu-meal .nu-in{font-weight:500}
-.nu-itm{color:var(--sub);font-size:.85em;margin-left:6px}
-.nu-card .btn:not(.ghost){background:#ee4f84;border-color:#ee4f84}
-.nu-pv b{color:#2a9d85}
-.nu-water{background:#f1f9fb;border:1px solid #d3ecf1;border-radius:12px;padding:10px}
+/* ---------- «Журнал»: спокойный вид ---------- */
+[class^=jr-u3]{display:inline-block;width:10px;height:10px;border-radius:50%;background:#2f9e6b;vertical-align:0}.jr-u3n{background:#8a96a3}.jr-u3x{background:#d9534f}
+#main .jr-mo{background:var(--bg);color:var(--tx);border-radius:0;padding:8px 2px 5px;border-bottom:2px solid var(--acc)}#main .jr-mo span{color:var(--sub);opacity:1}#main .jr-wk{border:0;padding:4px 2px;color:var(--sub);opacity:1}
+.jr-pg{max-width:900px;margin:0 auto;padding:0 2px 60px}
+.jr-tabs{display:flex;align-items:center;gap:8px;margin:0 0 6px}.jr-tabs .ibtn{margin-left:auto;width:40px;height:40px}.jr-tabs .ibtn.on{color:var(--acc)}
+.jr-dt{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:#4f86d9}.jr-dt.u{background:#2f9e6b}.jr-dt.n{background:#8a96a3}.jr-dt.x{background:#d9534f}.jr-dt.w{background:#b3bfcc}
+.jr-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:26px;align-items:center;margin:0 0 14px}
+.jr-dial{display:grid;grid-template-columns:184px minmax(0,1fr);gap:22px;align-items:center;padding:8px 6px}.jr-dial .rg-a{cursor:pointer;transition:stroke-width .15s}.jr-dial .rg-a:hover{stroke-width:17}.jr-dial .rg-n{font-size:28px}.rg-h{font-size:11px;text-anchor:middle;fill:var(--sub)}.rg-now{stroke:var(--tx);stroke-width:2;stroke-linecap:round;fill:none}
+.jr-lg p{display:flex;align-items:center;gap:9px;margin:0;padding:5px 0;font-size:calc(14px*var(--z,1))}.jr-lg b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}.jr-lg .wk{border-top:1px solid var(--ln);margin-top:5px;padding-top:9px;color:var(--sub)}
+#main .jr-cmp{border-radius:14px;padding:12px 16px 14px;margin:0;border-color:color-mix(in srgb,var(--acc) 30%,var(--ln))}
+.jr-tl2{display:flex;align-items:center;gap:4px;font-size:calc(16px*var(--z,1))}.jr-tl2>span{color:var(--sub)}.jr-tm{border:0;background:none;color:var(--tx);font:inherit;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 7px;border-radius:8px;cursor:pointer;margin-left:-4px}.jr-tl2 .jr-tm:nth-of-type(2){margin-left:0}.jr-tm:hover{background:var(--hov)}.jr-tm.ph{color:var(--acc)}.jr-tl2 small{color:var(--sub);font-size:calc(13.5px*var(--z,1));margin-left:6px;min-width:0}.jr-tl2 small.wr{color:#c2410c}#app.dk .jr-tl2 small.wr{color:#ffab7a}.jr-tl2 .ibtn{margin-left:auto;color:var(--sub);flex:none}
+#main .jr-cmp .jr-big{width:100%;box-sizing:border-box;border:0;border-bottom:1.5px solid var(--ln);border-radius:0;background:none;padding:8px 2px;height:44px;box-shadow:none;outline:0;font-size:calc(16px*var(--z,1))!important}#main .jr-cmp .jr-big:focus{border-bottom-color:var(--acc)}
+.jr-t3{grid-template-columns:repeat(var(--n,1),minmax(0,1fr));margin:0}#main .jr-act{margin-top:12px;gap:10px}.jr-act .jr-t3{flex:1 1 90px;min-width:0}#main .jr-act .jr-t3 .inp{height:40px;box-sizing:border-box;font-size:calc(14.5px*var(--z,1))}#main .jr-act .jr-go{flex:0 0 auto;width:auto;height:40px!important;padding:0 18px;font-size:calc(14.5px*var(--z,1))!important}
+#main .jr-vrow.mini{gap:0}#main .jr-vrow.mini .jr-vb{width:38px;height:40px;padding:0;border:0;background:none;display:grid;place-items:center}.jr-vrow.mini .jr-dt{width:20px;height:20px;transition:transform .15s,box-shadow .15s;opacity:.85}.jr-vrow.mini .on .jr-dt{opacity:1;transform:scale(1.1);box-shadow:0 0 0 2px var(--solid),0 0 0 4px currentColor}
+.jr-vb{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#main .jr-list{background:var(--solid);border:1px solid var(--ln);border-radius:14px;padding:4px 16px}
+#main .jr-it:not(.jr-ed){grid-template-columns:10px auto minmax(0,1fr) auto;gap:0 11px;padding:9px 0;border:0;border-bottom:1px solid var(--ln);border-radius:0;box-shadow:none;background:none;align-items:center}#main .jr-list>:last-child{border-bottom:0}#main .jr-it:not(.jr-ed) .jr-w{font-weight:400}#main .jr-it:not(.jr-ed) .jr-tx{font-weight:500}.jr-it .jr-t small{color:var(--sub);font-size:calc(13px*var(--z,1));margin-left:9px;white-space:nowrap}#main .jr-it:not(.jr-ed):hover .jr-tx{color:var(--acc)}#main .jr-it:not(.jr-ed) .jr-d{color:var(--tx);font-variant-numeric:tabular-nums}
+.jr-fold{display:flex;align-items:center;gap:7px;width:100%;border:0;background:none;color:var(--sub);font:inherit;font-weight:600;font-size:calc(14px*var(--z,1));padding:11px 0;cursor:pointer;text-align:left}.jr-fold span{margin-left:auto;font-weight:400}.jr-fold:hover{color:var(--tx)}.jr-list .jr-ed{border-radius:10px;margin:8px 0}
+.jr-mbk{position:fixed;inset:0;z-index:58}.jr-mn{position:absolute;right:14px;top:54px;z-index:59;width:300px;max-width:calc(100vw - 20px);background:var(--solid);border:1px solid var(--ln);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.2);padding:5px}.jr-mn button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:var(--tx);font:inherit;text-align:left;padding:9px 11px;border-radius:8px;cursor:pointer}.jr-mn button:hover{background:var(--hov)}.jr-mn svg{color:var(--sub);flex:none}.jr-mn b{display:block;font-weight:600;font-size:calc(14px*var(--z,1))}.jr-mn small{color:var(--sub);font-size:calc(12.5px*var(--z,1))}#main{position:relative}
+.jr-auto{border:1px solid var(--ln);background:none;padding:8px 14px;margin:0 0 12px;border-radius:12px;font-size:calc(14px*var(--z,1))}.jr-auto .btn{background:none;color:var(--acc);border:0;padding:0 4px;height:32px;min-height:0}
+.jr-sph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}.jr-sph .dn2{margin:0}
+@media(max-width:1180px){.jr-top{grid-template-columns:1fr;gap:12px}}
+@media(max-width:760px){.jr-tabs .sg2{flex:1}.jr-tabs .sg2 button{flex:1;padding:9px 6px}.jr-tabs .ibtn{width:44px}.jr-top{gap:10px;margin-bottom:10px}.jr-dial{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;padding:8px 6px 6px 10px}#main .jr-list{padding:2px 14px}#main .jr-it:not(.jr-ed){padding:12px 0;font-size:calc(15.5px*var(--z,1))}.jr-fold{padding:14px 0}.jr-sph .dn2{flex:1 1 100%}.jr-sph .sg2{flex:1}.jr-sph .sg2 button{flex:1;padding:9px}#main .jr-act{gap:6px}#main .jr-act .jr-go{padding:0 14px}.jr-mn{top:56px;right:8px}#main .jr-act .jr-t3 .inp{font-size:16px}}
 `;
 const uxCSS = uxCSS0 + mCSS + hkCSS + tdCSS + addCSS + jrCSS + nuCSS;
 
@@ -3858,10 +3841,9 @@ const dkCSS = `
 #app.dk .mi.od{color:#ff9d94!important}#app.dk .avatar{color:#1b2236}
 #app.dk{color-scheme:dark}#app.dk .searchbox input{color-scheme:light}
 #app.dk .sheet.sset{background:var(--solid)}
-#app.dk .mcats .mi{color:hsl(var(--ch,220) 90% 84%)!important;background:hsl(var(--ch,220) 60% 60% / .24)!important}#app.dk .sset [data-a="b24del"]{color:#ff9d94!important}#app.dk .nu-bl{text-shadow:0 0 3px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.6)}
+#app.dk .mcats .mi{color:hsl(var(--ch,220) 90% 84%)!important;background:hsl(var(--ch,220) 60% 60% / .24)!important}#app.dk .sset [data-a="b24del"]{color:#ff9d94!important}
 #app.dk .pp-due.rd{color:#ff9d94}#app.dk .pp-due.am{color:#ffc46b}
 #app.dk .sset .btn.dg,#app.dk .sset [style*="#d13438"],#app.dk .sset .red{color:#ff9d94!important}
-.nu-dl{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 .sset .srw input:not(.inp):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){border:1px solid var(--ln);border-radius:10px;background:var(--inp);color:var(--tx);min-height:36px;padding:0 10px;font:inherit;box-sizing:border-box}
 .mvs{width:min(680px,100%);display:flex;flex-direction:column;gap:8px}.mvs .trg-h{padding:4px 0}
 .mv-tg{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mv-tg span{color:var(--sub);font-size:calc(13px*var(--z,1))}.mv-tg button{border:1px solid var(--ln);border-radius:999px;background:var(--card);color:var(--tx);padding:7px 14px;font:inherit;cursor:pointer}.mv-tg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -3878,8 +3860,6 @@ const dkCSS = `
 .mo-b{width:36px;height:34px;border:1px solid var(--ln);border-radius:8px;background:var(--card);color:var(--tx);font-size:17px;cursor:pointer}
 .mo-b:disabled{opacity:.25;cursor:default}
 #app.dk .bp{--bt:rgba(61,155,196,.18)}#app.dk .bf{--bt:rgba(230,184,0,.16)}#app.dk .bc{--bt:rgba(217,115,106,.18)}#app.dk .bk{--bt:rgba(53,165,143,.18)}#app.dk .bw{--bt:rgba(63,134,204,.18)}
-#app.dk .nu-water{background:rgba(79,179,198,.10);border-color:rgba(79,179,198,.35)}
-#app.dk .nu-wb{background:rgba(79,179,198,.16);color:#8fdcec;border-color:rgba(79,179,198,.6)}#app.dk .nu-wb:hover{background:rgba(79,179,198,.30)}
 #app.dk .jr-tx.vu{background:rgba(58,167,109,.28)}#app.dk .jr-tx.vn{background:rgba(160,166,176,.22)}#app.dk .jr-tx.vx{background:rgba(217,83,79,.30)}
 #app.dk .jr-tx:hover{outline-color:rgba(255,255,255,.3)}
 #app.dk .jr-qi,#app.dk .jr-dd{background:var(--solid,var(--card));color:var(--tx)}
@@ -5992,15 +5972,17 @@ const layerDepth = () => !isMobile() || !S.user ? 0 : (ui.trg ? 1 : 0) + (ui.mv 
 function innerLayers() { return innerLayers0() + (ui.settings && !ui.smenu ? 1 : 0); }   // подраздел настроек — свой слой «Назад»
 function innerLayers0() {
   if (view === "goals" && GLM && !ui.left) return GLM.layers();
+  if (view === "health" && HLM && !ui.left) return HLM.layers();
   if (view === "food" && ui.nu && ui.nu.sheet) return ["grams", "custom", "scan", "quick"].indexOf(ui.nu.sheet) >= 0 ? 2 : 1;
-  if (view === "journal" && ui.jr) return (ui.jr.wh ? 1 : 0) + (ui.jr.hist ? 1 : 0) + (ui.jr.sum ? 1 : 0) + (ui.jr.an ? 1 : 0) + (ui.jr.edit ? 1 : 0) + (ui.jr.mode === "p" ? 1 : 0);
+  if (view === "journal" && ui.jr) return (ui.jr.wh ? 1 : 0) + (ui.jr.menu ? 1 : 0) + (ui.jr.sr ? 1 : 0) + (ui.jr.mk ? 1 : 0) + (ui.jr.tg ? 1 : 0) + (ui.jr.hist ? 1 : 0) + (ui.jr.sum ? 1 : 0) + (ui.jr.an ? 1 : 0) + (ui.jr.edit ? 1 : 0) + (ui.jr.mode === "p" ? 1 : 0);
   return 0;
 }
 function innerBack() {
   if (ui.settings && !ui.smenu) { ui.smenu = true; ui.msg = ""; return true; }
   if (view === "goals" && GLM && !ui.left && !ui.settings && !ui.pop && !selId && GLM.back()) return true;
+  if (view === "health" && HLM && !ui.left && !ui.settings && !ui.pop && !selId && HLM.back()) return true;
   if (view === "food" && ui.nu && ui.nu.sheet) { const N = ui.nu; if (["grams", "custom", "scan", "quick"].indexOf(N.sheet) >= 0) { nuScanStop(); N.sheet = "pick"; N.f = {}; } else nuClose(); return true; }
-  if (view === "journal" && ui.jr) { const J = ui.jr; if (J.wh) J.wh = null; else if (J.sum) J.sum = false; else if (J.an) J.an = false; else if (J.edit) J.edit = null; else if (J.mode === "p") J.mode = "t"; else if (J.hist) J.hist = false; else return false; return true; }
+  if (view === "journal" && ui.jr) { const J = ui.jr; if (J.wh) J.wh = null; else if (J.menu) J.menu = false; else if (J.sr) J.sr = false; else if (J.mk) J.mk = false; else if (J.tg) J.tg = false; else if (J.sum) J.sum = false; else if (J.an) J.an = false; else if (J.edit) J.edit = null; else if (J.mode === "p") J.mode = "t"; else if (J.hist) J.hist = false; else return false; return true; }
   return false;
 }
 function syncHistory() {
@@ -6451,11 +6433,10 @@ function jrPlan() {
 }
 function jrPrevText() {
   const J = jrState(); if (J.mode === "p") return "";
-  const q = jrPlan(); if (!q.st && !q.en) return "Начало — из конца прошлой записи, конец — сейчас. Тапни по времени, чтобы поменять.";
-  const dl = q.day !== todayISO() ? "за " + WDS[parseISO(q.day).getDay()] + " " + parseISO(q.day).getDate() + "." + pad2(parseISO(q.day).getMonth() + 1) + " · " : "";
-  if (!q.en) return dl + q.st + " – сейчас" + (q.day === todayISO() ? " · " + fmtDurM(jrDM(q.st, nowHM())) : "");
-  if (!q.st) return "Укажи начало";
-  const dm = jrDM(q.st, q.en); return dm ? (q.en < q.st && dm > 720 ? "⚠ Конец раньше начала: " + q.st + "–" + q.en : dl + q.st + "–" + q.en + " · " + fmtDurM(dm)) : "Начало и конец совпадают";
+  const q = jrPlan(), td = q.day === todayISO(); if (!q.st) return "укажи начало"; if (!q.en && !td) return "укажи конец";
+  const en = q.en || nowHM(), dm = jrDM(q.st, en); if (!dm) return q.en ? "начало и конец совпадают" : "";
+  if (en < q.st && dm > 720) return q.en ? "конец раньше начала" : "начало ещё не наступило";
+  return (/^\s*(с\s+|до\s+|по\s+)?\d{1,2}[:.]\d\d/i.test(J.tx || "") ? q.st + "–" + (q.en || "сейчас") + ", " : "") + fmtDurM(dm);
 }
 function jrList() {
   const J = jrState(), all = Object.values(S.time_log).filter(l => jrDay(l));
@@ -6468,9 +6449,26 @@ function jrItem(l) {
   const p = jrKind(l) === "p"; let when, dur = "";
   if (p) when = '<span class="jr-per">' + (l.d2 && l.d2 !== l.d1 ? jrShort(l.d1) + " – " + jrShort(l.d2) : "за день") + "</span>";
   else { when = hm(minOf(l.start_at)) + "–" + (l.end_at ? hm(minOf(l.end_at)) : "…"); if (l.end_at) dur = fmtDurM(Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000))); }
-  return '<div class="jr-it' + (JV && l.val ? " v" + l.val : "") + '" data-a="jredit" data-id="' + l.id + '"><span class="jr-w">' + when + '</span><span class="jr-t"><span class="jr-tx">' + esc(l.title) + '</span>' + (l.wcat ? '<small class="jr-wt" title="Рабочая запись: ' + esc(l.wcat) + '. В итоги журнала не входит, разбор — в «План недели» → аналитика">работа</small>' : "") + '</span><span class="jr-d">' + dur + "</span></div>";
+  const vn = l.wcat ? "работа" : { u: "полезно", n: "нейтрально", x: "зря" }[l.val] || "без оценки";
+  return '<div class="jr-it" data-a="jredit" data-id="' + l.id + '"><i class="jr-dt ' + (l.wcat ? "w" : JV && l.val || "o") + '" title="' + vn + '"></i><span class="jr-w">' + when + '</span><span class="jr-t"><span class="jr-tx">' + esc(l.title) + "</span>" + (l.wcat ? (J.hist ? '<small title="Рабочая запись: ' + esc(l.wcat) + '. В итоги журнала не входит, разбор — в «План недели» → аналитика">работа</small>' : "") : l.cat ? "<small>" + esc(jrTagsOf(l.cat).join(", ")) + "</small>" : "") + '</span><span class="jr-d">' + dur + "</span></div>";
 }
-const JV_OPTS = [["u", "🟢", "Полезное"], ["n", "⚪", "Нейтральное"], ["x", "🔴", "Бесполезное"]];
+/* сутки кругом: полночь сверху, цвет — оценка, работа серым; нажал на отрезок — правишь запись */
+const JCOL = { u: "#2f9e6b", n: "#8a96a3", x: "#d9534f", o: "#4f86d9", w: "#b3bfcc" };
+function jrDial(arr, day) {
+  const at = (iso, end) => { const d = dayOf(iso); return d < day ? 0 : d > day ? 1440 : minOf(iso) || (end ? 0 : 0); }, sum = { u: 0, n: 0, x: 0, o: 0, w: 0 }; let segs = "";
+  arr.filter(l => jrKind(l) === "t" && l.start_at && l.end_at).sort((a, b) => (a.start_at < b.start_at ? -1 : 1)).forEach(l => {
+    const k = l.wcat ? "w" : JV && l.val || "o", m = Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000)); sum[k] += m;
+    const a = at(l.start_at), b = at(l.end_at, 1); if (b - a < 1) return;
+    segs += ringArc(a / 1440, Math.max(b - 2, a + 3) / 1440, JCOL[k], 'data-a="jredit" data-id="' + l.id + '"').replace("/>", "><title>" + esc(l.title) + ", " + hm(minOf(l.start_at)) + "–" + hm(minOf(l.end_at)) + "</title></path>");
+  });
+  const me = sum.u + sum.n + sum.x + sum.o, dur = m => Math.floor(m / 60) + ":" + pad2(m % 60);
+  const hrs = [0, 6, 12, 18].map(h => '<text x="' + (100 + 95 * Math.sin(h / 12 * Math.PI)).toFixed(0) + '" y="' + (104 - 95 * Math.cos(h / 12 * Math.PI)).toFixed(0) + '" class="rg-h">' + h + "</text>").join("");
+  const now = day === todayISO() ? (() => { const d = new Date(), t = (d.getHours() * 60 + d.getMinutes()) / 1440 * 2 * Math.PI, P = r => (100 + r * Math.sin(t)).toFixed(1) + " " + (100 - r * Math.cos(t)).toFixed(1); return '<path class="rg-now" d="M' + P(66) + "L" + P(86) + '"><title>Сейчас</title></path>'; })() : "";
+  const big = me >= 60 ? Math.floor(me / 60) + " ч" + (me % 60 ? " " + pad2(me % 60) : "") : me + " мин";
+  const row = (k, t) => '<p><i class="jr-dt ' + k + '"></i>' + t + "<b>" + dur(sum[k]) + "</b></p>";
+  return '<section class="jr-dial"><svg class="rg" viewBox="0 0 200 200" role="img" aria-label="Сутки по кругу"><defs><linearGradient id="jrsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28365f"/><stop offset=".5" stop-color="#f0c9a0"/><stop offset="1" stop-color="#bfe0f5"/></linearGradient></defs><circle cx="100" cy="100" r="61" fill="url(#jrsky)" opacity=".28"/><circle class="rg-t" cx="100" cy="100" r="76"/>' + segs + now + hrs + '<text x="100" y="101" class="rg-n">' + big + '</text><text x="100" y="121" class="rg-s">личного времени</text></svg><div class="jr-lg">' + (JV ? row("u", "Полезно") + row("n", "Нейтрально") + row("x", "Зря") : "") + (sum.o ? row("o", JV ? "Без оценки" : "Записано") : "") + (sum.w ? row("w", "Работа").replace("<p>", '<p class="wk">') : "") + "</div></section>";
+}
+const JV_OPTS = [["u", "", "Полезно"], ["n", "", "Нейтрально"], ["x", "", "Зря"]];
 function jrDDHTML(l) {
   const J = jrState(), q = nrm(J.qi || ""), have = jrTagsOf(l.cat), all = jrTagsTop().filter(t => !have.some(h => nrm(h) === nrm(t)) && (!q || nrm(t).indexOf(q) >= 0)).slice(0, 9);
   const nw = (J.qi || "").trim() && !jrTagsTop().some(t => nrm(t) === q) ? '<button class="jr-ddi new" data-a="jrqok" data-id="' + l.id + '">＋ создать «' + esc(J.qi.trim()) + "»</button>" : "";
@@ -6482,11 +6480,11 @@ function jrTagCell(l) {
   if (a.length < 3) h += ed ? '<span class="jr-qe"><input id="jr-qi" class="jr-qi" list="" autocomplete="off" placeholder="тема" value="' + esc(J.qi || "") + '"><div class="jr-dd" id="jr-dd">' + jrDDHTML(l) + "</div></span>" : '<button class="jr-c jr-cadd' + (a.length ? "" : " none") + '" data-a="jrqt" data-id="' + l.id + '" title="Добавить тему">＋' + (a.length ? "" : " тема") + "</button>";
   return '<span class="jr-tg">' + h + "</span>";
 }
-const jrValBtns = (cur, act, big) => '<div class="jr-vrow">' + JV_OPTS.map(o => '<button class="jr-vb jr-v' + o[0] + (cur === o[0] ? " on" : "") + (big === "mini" ? " mini" : big ? " big" : "") + '" title="' + o[2] + '" data-a="' + act + '" data-v="' + o[0] + '">' + (big === "mini" ? o[1] : o[1] + " " + o[2]) + "</button>").join("") + "</div>";
+const jrValBtns = (cur, act, big) => '<div class="jr-vrow' + (big === "mini" ? " mini" : "") + '">' + JV_OPTS.map(o => '<button class="jr-vb jr-v' + o[0] + (cur === o[0] ? " on" : "") + (big && big !== "mini" ? " big" : "") + '" title="' + o[2] + '" aria-label="' + o[2] + '" aria-pressed="' + (cur === o[0]) + '" data-a="' + act + '" data-v="' + o[0] + '"><i class="jr-dt ' + o[0] + '"></i>' + (big === "mini" ? "" : o[2]) + "</button>").join("") + "</div>";
 const jrTagsTop = () => { const c = jrCatCount(); return Object.keys(c).sort((a, b) => c[b] - c[a]); };
 const jrTagBox = (id, val, ctx) => '<div class="jr-tagb"><input id="' + id + '" class="inp" list="jr-tl" style="flex:1;min-width:0" placeholder="Темы через запятую, до 3: работа, зал…" autocomplete="off" value="' + esc(val || "") + '"></div>' +
   '<div class="jr-tchips">' + jrTagsTop().slice(0, 8).map(t => '<button class="jr-chip' + (jrHasTag(val, t) ? " on" : "") + '" data-a="jrtag" data-ctx="' + ctx + '" data-t="' + esc(t) + '">' + esc(t) + "</button>").join("") + "</div>";
-const jrTag3 = (pre, val) => { const a = jrTagsOf(val); return '<div class="jr-t3">' + [0, 1, 2].map(i => '<input id="jr-' + pre + "ct" + i + '" class="inp" list="jr-tl" autocomplete="off" placeholder="' + (i ? "тема " + (i + 1) : "тема") + '" value="' + esc(a[i] || "") + '">').join("") + "</div>"; };
+const jrTag3 = (pre, val) => { const a = jrTagsOf(val), n = Math.max(1, a.length); return '<div class="jr-t3" style="--n:' + n + '">' + Array.from({ length: n }, (_, i) => '<input id="jr-' + pre + "ct" + i + '" class="inp" list="jr-tl" autocomplete="off" placeholder="Тег" aria-label="Тег" value="' + esc(a[i] || "") + '">').join("") + "</div>"; };
 const jrTagList = () => '<datalist id="jr-tl">' + jrTagsTop().map(x => '<option value="' + esc(x) + '">').join("") + "</datalist>";
 const jrTagsOf = c => { const o = [], seen = {}; String(c || "").split(",").forEach(x => { x = x.trim().replace(/^#/, "").slice(0, 40); const k = nrm(x); if (x && !seen[k]) { seen[k] = 1; o.push(x); } }); return o.slice(0, 3); };
 const jrCleanTag = v => jrTagsOf(v).join(", ");
@@ -6500,7 +6498,7 @@ function jrMarkHTML() {
   if (!JV) return back + jrValSetup();
   if (J.cz && !J.cz.sum) return back + jrCzHTML();
   const list = jrUnval().filter(l => !(J.mskip || {})[l.id]), fr = J.mfront && S.time_log[J.mfront] && !S.time_log[J.mfront].val ? S.time_log[J.mfront] : null, l = fr || list[0], total = jrUnval().length;
-  if (!l) return back + '<div class="jr-sbox"><div class="jr-st">Всё размечено 🎉</div><div style="opacity:.8;font-size:13px">' + (total ? "Пропущено записей: " + total + '. <button class="linkbtn" data-a="jrmreset">Вернуть пропущенные</button>' : "Теперь в итогах недели есть настоящая картина.") + "</div></div>";
+  if (!l) return back + '<div class="jr-sbox"><div class="jr-st">Всё размечено</div><div style="opacity:.8;font-size:13px">' + (total ? "Пропущено записей: " + total + '. <button class="linkbtn" data-a="jrmreset">Вернуть пропущенные</button>' : "Теперь в итогах недели есть настоящая картина.") + "</div></div>";
   if (J.mcur !== l.id) { J.mcur = l.id; J.mcat = l.cat || ""; }
   const d = jrDay(l), when = jrKind(l) === "p" ? "за день / период" : hm(minOf(l.start_at)) + "–" + (l.end_at ? hm(minOf(l.end_at)) : "…") + (l.end_at ? " · " + fmtDurM(Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000))) : "");
   return back + jrAutoBar() + '<div class="jr-sbox"><div class="jr-st">Разметка · осталось <b>' + total + '</b></div><div class="jr-mkw">' + esc(jrShort(d)) + " · " + when + '</div><div class="jr-mkt">' + esc(l.title) + "</div>" +
@@ -6534,15 +6532,14 @@ function journalMainHTML(vi) {
   if (JX) {
     const df = J.date || today0;
     if (J.mode === "p") add = '<div class="jr-box"><div class="jr-f"><input type="date" id="jr-d1" class="inp" value="' + (J.d1 || yest) + '"><span>–</span><input type="date" id="jr-d2" class="inp" value="' + esc(J.d2 || "") + '" title="Конец периода (необязательно)"></div>' +
-      '<div class="jr-f" style="margin-top:8px"><input id="jr-tx" class="inp" style="flex:1;min-width:0" placeholder="Коротко за день или период" autocomplete="off" enterkeyhint="send" value="' + esc(J.tx) + '"><button class="btn" data-a="jradd">Добавить</button></div>' + jrTag3("", J.cat) + '<div class="jr-sug" id="jr-sug">' + jrSugHTML() + "</div>" + jrTagList() + (JV ? jrValBtns(J.val, "jrv") : "") +
-      '<div class="jr-f" style="margin-top:6px"><button class="linkbtn" data-a="jrmode" data-v="t">← Обычная запись со временем</button></div></div>';
+      '<div class="jr-f" style="margin-top:8px"><input id="jr-tx" class="inp" style="flex:1;min-width:0" placeholder="Коротко за день или период" autocomplete="off" enterkeyhint="send" value="' + esc(J.tx) + '"><button class="btn" data-a="jradd">Добавить</button></div>' + '<div style="height:8px"></div>' + jrTag3("", J.cat) + '<div class="jr-sug" id="jr-sug">' + jrSugHTML() + "</div>" + jrTagList() + (JV ? jrValBtns(J.val, "jrv") : "") +
+      '<div class="jr-f" style="margin-top:6px"><button class="linkbtn" data-a="jrmode" data-v="t">← Запись со временем</button></div></div>';
     else {
       const q = jrPlan();
-      add = '<div class="jr-box jr-cmp"><div class="jr-tr"><button class="jr-tb' + (q.st ? "" : " ph") + '" data-a="jrwheel" data-k="st"><i>Начало</i>' + (q.st || "—:—") + '</button><span>→</span><button class="jr-tb' + (q.en ? "" : " now") + '" data-a="jrwheel" data-k="en"><i>Конец</i>' + (q.en || "сейчас") + '</button></div>' +
-        (df !== today0 ? '<div class="jr-hint">Дата записи: ' + jrShort(df) + ' <button class="linkbtn" data-a="jrtoday">на сегодня</button></div>' : "") +
-        '<div class="jr-f" style="margin-top:8px"><input id="jr-tx" class="inp jr-big" style="flex:1 1 100%;min-width:0" placeholder="Что делал?" autocomplete="off" enterkeyhint="send" value="' + esc(J.tx) + '"></div>' +
-        jrTag3("", J.cat) + '<div class="jr-sug" id="jr-sug">' + jrSugHTML() + "</div>" + jrTagList() + '<div class="jr-act">' + (JV ? jrValBtns(J.val, "jrv", "mini") : "") + '<button class="btn jr-go" data-a="jradd">Записать</button></div>' + (JV ? "" : jrValSetup()) +
-        '<div class="jr-prev" id="jr-prev">' + esc(jrPrevText()) + '</div><div class="jr-f"><button class="linkbtn" data-a="jrmode" data-v="p">За день / период без времени</button></div></div>';
+      const dm0 = q.st ? jrDM(q.st, q.en || nowHM()) : 0, warn = q.st && (q.en || df === today0) && dm0 > 720;
+      add = '<div class="jr-box jr-cmp"><div class="jr-tl2"><button class="jr-tm' + (q.st ? "" : " ph") + '" data-a="jrwheel" data-k="st" title="Поменять начало">' + (q.st || "начало") + '</button><span>–</span><button class="jr-tm" data-a="jrwheel" data-k="en" title="Поменять конец">' + (q.en || (df === today0 ? "сейчас" : "конец")) + '</button><small id="jr-prev" class="' + (warn ? "wr" : "") + '">' + esc(jrPrevText()) + '</small><button class="ibtn" data-a="jrmode" data-v="p" title="Записать за целый день или период, без времени" aria-label="Запись за день или период">' + ic("cal", 18) + "</button></div>" +
+        (df !== today0 ? '<div class="jr-hint">Запись за ' + jrShort(df) + ' <button class="linkbtn" data-a="jrtoday">на сегодня</button></div>' : "") +
+        '<input id="jr-tx" class="inp jr-big" placeholder="Что делал?" autocomplete="off" enterkeyhint="send" value="' + esc(J.tx) + '"><div class="jr-act">' + jrTag3("", J.cat) + (JV ? jrValBtns(J.val, "jrv", "mini") : "") + '<button class="btn jr-go" data-a="jradd">Записать</button></div><div class="jr-sug" id="jr-sug">' + jrSugHTML() + "</div>" + jrTagList() + (JV ? "" : jrValSetup()) + "</div>";
     }
   }
   let nudge = "";
@@ -6554,32 +6551,39 @@ function journalMainHTML(vi) {
     const arr = (byDay[d] || []).sort((a, b) => ((b.start_at || "") + b.id).localeCompare((a.start_at || "") + a.id));   // свежие записи — сверху
     const sum = arr.reduce((s, l) => s + (jrKind(l) === "t" && l.end_at ? Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000)) : 0), 0);
     const dd = parseISO(d), rel = d === today0 ? "Сегодня, " : d === yest ? "Вчера, " : "";
-    if (!J.hist) { body += '<div class="jr-tot">' + (arr.length ? "Записей: " + arr.length + (sum ? " · записано " + fmtDurM(sum) : "") : "") + "</div>" + arr.map(jrItem).join(""); return; }
+    if (!J.hist) {
+      const my = arr.filter(l => !l.wcat), wk = arr.filter(l => l.wcat), wo = J.wo || wk.some(l => l.id === J.edit);
+      body += '<section class="jr-list">' + my.map(jrItem).join("") + (wk.length ? '<button class="jr-fold" data-a="jrwo" aria-expanded="' + !!wo + '" title="Рабочие записи не входят в итоги журнала">' + ic(wo ? "chevd" : "chevr", 16) + "Работа, " + wk.length + " " + (wk.length % 10 === 1 && wk.length % 100 !== 11 ? "запись" : wk.length % 10 >= 2 && wk.length % 10 <= 4 && (wk.length % 100 < 12 || wk.length % 100 > 14) ? "записи" : "записей") + "<span>" + fmtDurM(wk.reduce((s, l) => s + jrMinOf(l), 0)) + "</span></button>" + (wo ? wk.map(jrItem).join("") : "") : "") + "</section>"; return;
+    }
     const mo = d.slice(0, 7), wkS = jrMon(d);
     if (mo !== lastMo) { lastMo = mo; lastWk = ""; const ma = mAgg[mo] || { n: 0, t: 0 }; body += '<div class="jr-mo">' + MFULL[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "<span>" + ma.n + " зап." + (ma.t ? " · " + fmtDurM(ma.t) : "") + "</span></div>"; }
-    if (wkS !== lastWk) { lastWk = wkS; const wd = jrWeekData(wkS), vt = wd.val.u + wd.val.n + wd.val.x; body += '<div class="jr-wk">Неделя ' + jrShort(wkS) + "–" + jrShort(addDays(wkS, 6)) + "<span>" + (wd.tot ? fmtDurM(wd.tot) : "") + (JV && vt ? " · 🟢 " + pc(wd.val.u, wd.tot) + "% · 🔴 " + pc(wd.val.x, wd.tot) + "%" : "") + "</span></div>"; }
+    if (wkS !== lastWk) { lastWk = wkS; const wd = jrWeekData(wkS), vt = wd.val.u + wd.val.n + wd.val.x; body += '<div class="jr-wk">Неделя ' + jrShort(wkS) + "–" + jrShort(addDays(wkS, 6)) + "<span>" + (wd.tot ? fmtDurM(wd.tot) : "") + (JV && vt ? " · полезно " + pc(wd.val.u, wd.tot) + "%, зря " + pc(wd.val.x, wd.tot) + "%" : "") + "</span></div>"; }
     body += '<div class="jr-day"><span>' + rel + WDS[dd.getDay()] + ", " + dd.getDate() + " " + MONS[dd.getMonth()] + (dd.getFullYear() !== new Date().getFullYear() ? " " + dd.getFullYear() : "") + '</span><span class="jr-sum">' + (sum ? "записано " + fmtDurM(sum) : "") + (JX ? ' <button class="linkbtn" data-a="jrday" data-d="' + d + '" title="Дописать в этот день">＋ дописать</button>' : "") + "</span></div>" + arr.map(jrItem).join("");
   });
   if (days.length > shown.length) body += '<div style="text-align:center;padding:10px"><button class="btn ghost" data-a="jrmore">Показать ещё (' + (days.length - shown.length) + " дн.)</button></div>";
-  if (!J.hist && !byDay[J.vd]) body = '<div class="jr-empty"><div class="jr-ei">📝</div>За этот день записей нет<div class="jr-hint">Запишите, что делали последний час</div></div>';
+  if (!J.hist && !byDay[J.vd]) body = '<div class="jr-empty">За этот день записей нет</div>';
   else if (!shown.length) body = '<div style="text-align:center;padding:30px 10px;color:var(--sub)">За выбранный период записей нет' + (all.length ? '<div style="margin-top:6px;font-size:calc(11.3px*var(--z,1))">последняя запись: ' + jrShort(all.map(jrDay).sort().pop()) + '</div><div style="margin-top:10px"><button class="btn ghost" data-a="jrper" data-v="all">Показать все записи</button></div>' : "") + "</div>";
   const vdd = parseISO(J.vd), vrel = J.vd === today0 ? "Сегодня" : J.vd === yest ? "Вчера" : J.vd === addDays(today0, 1) ? "Завтра" : WDS[vdd.getDay()];
-  const nav = '<div class="jr-nav"><button class="ibtn" data-a="jrdprev" title="Раньше">' + ic("arrowl", 22) + '</button><label class="jr-nl">' + (vrel === WDS[vdd.getDay()] ? vrel : vrel + ", " + WDS[vdd.getDay()]) + " " + vdd.getDate() + " " + MONS[vdd.getMonth()] + '<input type="date" id="jr-vd" value="' + J.vd + '"></label><button class="ibtn jr-nr" data-a="jrdnext" title="Позже">' + ic("arrowl", 22) + '</button>' + (J.vd && J.vd !== todayISO() ? '<button class="jr-ntd" data-a="jrvtoday">Сегодня</button>' : "") + '</div>';
+  const nav = '<div class="dn2"><button class="ibtn" data-a="jrdprev" title="День раньше">' + ic("arrowl", 20) + "</button><label>" + (vrel === WDS[vdd.getDay()] ? vrel + ", " + vdd.getDate() + " " + MONS[vdd.getMonth()] : vrel) + '<input type="date" id="jr-vd" value="' + J.vd + '"></label><button class="ibtn r" data-a="jrdnext" title="День позже">' + ic("arrowl", 20) + "</button>" + (J.vd !== today0 ? '<button class="dn2t" data-a="jrvtoday">Сегодня</button>' : "") + "</div>";
   const wheel = J.wh ? jrWheelHTML() : "";
   function jrMonthChips(all) { const m = {}; all.forEach(l => { const k = jrDay(l).slice(0, 7); m[k] = (m[k] || 0) + 1; }); const ks = Object.keys(m).sort().reverse(); let y = ""; return '<button class="jr-chip' + (!J.hm ? " on" : "") + '" data-a="jrmo" data-v="">Все</button>' + ks.map(k => { const yy = k.slice(0, 4), lab = MSH[+k.slice(5) - 1] + (yy !== new Date().getFullYear() + "" ? " " + yy.slice(2) : ""); return '<button class="jr-chip' + (J.hm === k ? " on" : "") + '" data-a="jrmo" data-v="' + k + '">' + lab + ' <small>' + m[k] + "</small></button>"; }).join(""); }
   const chips = [["r", "Недавние"], ["7", "7 дней"], ["30", "30 дней"], ["all", "Всё"]].map(o => '<button class="jr-chip' + (J.per === o[0] ? " on" : "") + '" data-a="jrper" data-v="' + o[0] + '">' + o[1] + "</button>").join("");
-  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, '<button class="ibtn" data-a="jrmenu" title="Меню журнала" style="font-size:22px;font-weight:700">⋯</button>') + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1><span style="color:#8764b8;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span>' +
-    '<button class="tool" data-a="jrmenu" title="Разметка, итоги, аналитика, история">⋯ Меню</button><button class="tool" data-a="jrxl" title="Выгрузить весь журнал в Excel">' + ic("dl", 16) + '<span class="tl"> Excel</span></button>' + (JX ? '<button class="tool" data-a="jrimp" title="Загрузить записи из файла .json">' + ic("fplus", 16) + '<span class="tl"> Импорт</span></button><input type="file" id="jr-file" accept=".json,application/json" hidden>' : "") + "</div>" +
-    '<div class="scroll" id="list">' + (J.menu ? jrMenuHTML() : "") + (J.mk ? jrMarkHTML() : J.sum ? '<div class="jr-chips"><button class="jr-chip" data-a="jrsum">← К дню</button></div>' + jrSummaryHTML() : J.an ? jrAnalyticsHTML() : J.tg ? '<div class="jr-chips"><button class="jr-chip" data-a="jrtags">← К дню</button></div>' + jrTagsHTML() : J.cz && !J.cz.sum ? jrCzHTML() : J.sr ? jrTabsHTML() + (JRSM ? JRSM.html() : '<div class="jr-empty">Загружаю поиск…</div>') : (J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">📈 Аналитика</button><label class="jr-chip jr-jmp">📅 Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" : jrTabsHTML() + nav) + setup + nudge + add + (J.hist ? "" : jrAutoBar()) + body + "") + "</div>" + wheel + "</div>";
+  const isDay = !(J.mk || J.sum || J.an || J.tg || (J.cz && !J.cz.sum) || J.sr || J.hist);
+  const inner = J.mk ? jrMarkHTML() : J.sum ? jrSummaryHTML() : J.an ? jrAnalyticsHTML() : J.tg ? '<div class="jr-chips"><button class="jr-chip" data-a="jrtags">← К дню</button></div>' + jrTagsHTML() : J.cz && !J.cz.sum ? jrCzHTML() : J.sr ? (JRSM ? JRSM.html() : '<div class="jr-empty">Загружаю поиск…</div>') :
+    J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">Аналитика</button><label class="jr-chip jr-jmp">Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" + setup + add + body :
+    nav + setup + nudge + '<div class="jr-top">' + jrDial(byDay[J.vd] || [], J.vd) + add + "</div>" + jrAutoBar() + body;
+  const an = isDay && J.seen !== J.vd; if (isDay) J.seen = J.vd;
+  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, '<button class="ibtn" data-a="jrmenu" title="Меню журнала" aria-label="Меню журнала">' + ic("dots", 22) + "</button>") + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1><span style="color:#8764b8;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span><button class="tool" data-a="jrmenu" title="Разметка, темы, аналитика, история, Excel">' + ic("dots", 18) + " Ещё</button></div>" + (JX ? '<input type="file" id="jr-file" accept=".json,application/json" hidden>' : "") +
+    (J.menu ? jrMenuHTML() : "") + '<div class="scroll" id="list"><div class="jr-pg' + (an ? " an" : "") + '">' + (isDay || J.sum || J.sr ? jrTabsHTML() : "") + inner + "</div></div>" + wheel + "</div>";
 }
 function jrWheelHTML() {
   const w = ui.jr.wh, col = (id, n) => '<div class="jr-wcw"><div class="jr-wsq"></div><div class="jr-wc" id="' + id + '"><div class="jr-wp"></div>' + Array.from({ length: WC * n }, (_, i) => "<div>" + pad2(i % n) + "</div>").join("") + '<div class="jr-wp"></div></div></div>';
   setTimeout(() => { const h = $("jr-wh-h"), m = $("jr-wh-m"); const mid = Math.floor(WC / 2); if (h) { h.scrollTop = (mid * 24 + w.h) * WR; jrWFx(h); } if (m) { m.scrollTop = (mid * 60 + w.m) * WR; jrWFx(m); } jrWCol(w.col || "h"); }, 0);
   return '<div class="jr-wov" data-a="jrwcancel"><div class="jr-wbox" data-a="jrnop"><div class="jr-wt">' + (w.k === "st" || w.k === "est" ? "Начало" : "Конец") + '</div><div class="jr-wl"><span id="jr-wl-h">часы</span><span id="jr-wl-m">минуты</span></div><div class="jr-wr">' + col("jr-wh-h", 24) + '<b>:</b>' + col("jr-wh-m", 60) + '</div><div class="jr-wb"><button class="btn ghost" data-a="jrwnow">Сейчас</button><span style="flex:1"></span><button class="btn ghost" data-a="jrwcancel">Отмена</button><button class="btn" data-a="jrwok">Готово</button></div></div></div>';
 }
-function jrTabsHTML() {   // заметные вкладки: день / итоги недели / итоги месяца (раньше были спрятаны в «⋯»)
-  const sr = !!jrState().sr;
-  return '<div class="jr-chips jr-tabs"><button class="jr-chip' + (sr ? "" : " on") + '"' + (sr ? ' data-a="jrsr0"' : "") + '>📅 День</button><button class="jr-chip" data-a="jrtab" data-v="w">📊 Неделя</button><button class="jr-chip" data-a="jrtab" data-v="m">🗓 Месяц</button><button class="jr-chip' + (sr ? " on" : "") + '" data-a="jrsr">🔎 Поиск</button></div>';
+function jrTabsHTML() {
+  const J = jrState(), k = J.sr ? "s" : J.sum ? (J.sp === "m" ? "m" : "w") : "d", b = (v, t, a) => '<button class="' + (k === v ? "on" : "") + '" ' + a + ">" + t + "</button>";
+  return '<div class="jr-tabs"><div class="sg2">' + b("d", "День", 'data-a="jrgod"') + b("w", "Неделя", 'data-a="jrtab" data-v="w"') + b("m", "Месяц", 'data-a="jrtab" data-v="m"') + '</div><button class="ibtn' + (k === "s" ? " on" : "") + '" data-a="' + (k === "s" ? "jrsr0" : "jrsr") + '" title="' + (k === "s" ? "Закрыть поиск" : "Поиск по журналу") + '" aria-label="Поиск по журналу">' + ic(k === "s" ? "x" : "search", 20) + "</button></div>";
 }
 function jrTagRename(from, to) {   // переименовать тему во всех записях; если новая уже есть — темы сольются
   to = jrCleanTag(to).split(",")[0].trim(); let n = 0;
@@ -6590,15 +6594,15 @@ function jrTagsHTML() {
   const cm = {}, mm = {}; Object.values(S.time_log).forEach(l => { const m = jrMinOf(l); jrTagsOf(l.cat).forEach(t => { cm[t] = (cm[t] || 0) + 1; mm[t] = (mm[t] || 0) + m; }); });
   const ks = Object.keys(cm).sort((a, b) => cm[b] - cm[a]), stem = t => nrm(t).replace(/[^а-яa-z0-9]/g, "").slice(0, 5), sim = [];
   for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { const a = nrm(ks[i]), b = nrm(ks[j]); if ((stem(ks[i]).length >= 4 && stem(ks[i]) === stem(ks[j])) || (a.length >= 4 && b.length >= 4 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0))) sim.push([ks[i], ks[j]]); }
-  const rows = ks.map(t => '<div class="jr-tgr' + (cm[t] <= 2 ? " rare" : "") + '"><b>' + esc(t) + '</b><span>' + cm[t] + " зап." + (mm[t] ? " · " + fmtDurM(mm[t]) : "") + '</span><button class="jr-chip" data-a="jrtagren" data-t="' + esc(t) + '">✏️ Переименовать / слить</button></div>').join("");
-  return '<div class="jr-sbox"><div class="jr-st">🏷 Темы: ' + ks.length + '</div>' +
+  const rows = ks.map(t => '<div class="jr-tgr' + (cm[t] <= 2 ? " rare" : "") + '"><b>' + esc(t) + '</b><span>' + cm[t] + " зап." + (mm[t] ? " · " + fmtDurM(mm[t]) : "") + '</span><button class="jr-chip" data-a="jrtagren" data-t="' + esc(t) + '">Переименовать</button></div>').join("");
+  return '<div class="jr-sbox"><div class="jr-st">Темы: ' + ks.length + '</div>' +
     '<div class="jr-hint">' + (ks.length > 8 ? "Тем много — выводы размываются. Хороший ориентир: 6–8 основных. Сливай похожие и редкие (бледные строки)." : "Количество тем в порядке. Следи, чтобы они не пересекались.") + "</div>" +
     (sim.length ? '<div class="jr-sbox" style="margin:8px 0"><div class="jr-st">Похоже на одно и то же</div>' + sim.slice(0, 8).map(p => '<div class="jr-tgr"><span><b>' + esc(p[0]) + "</b> ≈ <b>" + esc(p[1]) + '</b></span><button class="jr-chip" data-a="jrtagmerge" data-a1="' + esc(p[1]) + '" data-b="' + esc(p[0]) + '">Слить в «' + esc(p[0]) + "»</button></div>").join("") + "</div>" : "") +
     (rows || '<div class="jr-empty">Тем пока нет</div>') + "</div>";
 }
 function jrMenuHTML() {
-  const n = JV ? jrUnval().length : 0;
-  return '<div class="jr-menu"><button class="jr-chip" data-a="jrmk">🏷 Разметка' + (n ? " (" + n + ")" : "") + '</button><button class="jr-chip" data-a="jrsum">📊 Итоги</button><button class="jr-chip" data-a="jran">📈 Аналитика</button><button class="jr-chip" data-a="jrtags">🏷 Темы</button><button class="jr-chip" data-a="jrhist">🗂 История</button><button class="jr-chip" data-a="jrxl">⬇ Excel</button>' + (JX ? '<button class="jr-chip" data-a="jrimp">⬆ Импорт</button>' : "") + "</div>";
+  const n = JV ? jrUnval().length : 0, it = (a, i, t, x) => '<button data-a="' + a + '">' + ic(i, 18) + "<span><b>" + t + "</b><small>" + x + "</small></span></button>";
+  return '<div class="jr-mbk" data-a="jrmenu"></div><div class="jr-mn">' + it("jrmk", "ccheck", "Разметка" + (n ? " (" + n + ")" : ""), "Поставить тег и оценку старым записям") + it("jrhist", "list", "История", "Все записи подряд, по месяцам") + it("jran", "sort", "Аналитика", "Графики за любой период") + it("jrtags", "tag", "Темы", "Переименовать и объединить") + it("jrxl", "dl", "Выгрузить в Excel", "Весь журнал одним файлом") + (JX ? it("jrimp", "fplus", "Импорт", "Загрузить записи из файла .json") : "") + "</div>";
 }
 function jrInput(el) {
   const J = jrState();
@@ -6623,7 +6627,7 @@ function jrSuggest(tx) {
 }
 function jrSugHTML() {
   const J = jrState(), a = jrSuggest(J.tx).filter(t => !jrHasTag(J.cat, t)); if (!a.length || J.mode === "x") return "";
-  return '<span class="jr-sg">💡 Похоже на:</span>' + a.map(t => '<button class="jr-chip" data-a="jrsug" data-t="' + esc(t) + '">' + esc(t) + "</button>").join("");
+  return '<span class="jr-sg">Похоже на</span>' + a.map(t => '<button class="jr-chip" data-a="jrsug" data-t="' + esc(t) + '">' + esc(t) + "</button>").join("");
 }
 function jrGuessCat(tx) {
   const toks = String(tx || "").toLowerCase().split(/[^а-яa-z0-9ё]+/).filter(w => w.length >= 4).map(w => w.slice(0, 5)); if (!toks.length) return null;
@@ -6749,7 +6753,7 @@ const aiBox = a => !a ? "" : a.busy ? '<div class="jr-ai">Думаю над тв
 function jrValBar(w) {
   if (!JV) return ""; if (!w.tot) return "";
   const v = w.val, seg = (k, c) => v[k] ? '<i style="width:' + (v[k] / w.tot * 100) + '%;background:' + c + '" title="' + fmtDurM(v[k]) + '"></i>' : "";
-  return '<div class="jr-vbar">' + seg("u", "#3aa76d") + seg("n", "#9aa0a6") + seg("x", "#d9534f") + seg("none", "#e4e6ea") + '</div><div class="jr-vleg">🟢 ' + fmtDurM(v.u) + " · ⚪ " + fmtDurM(v.n) + " · 🔴 " + fmtDurM(v.x) + " · не оценено " + fmtDurM(v.none) + "</div>";
+  return '<div class="jr-vbar">' + seg("u", "#3aa76d") + seg("n", "#9aa0a6") + seg("x", "#d9534f") + seg("none", "#e4e6ea") + '</div><div class="jr-vleg"><i class=jr-u3u></i> ' + fmtDurM(v.u) + " · <i class=jr-u3n></i> " + fmtDurM(v.n) + " · <i class=jr-u3x></i> " + fmtDurM(v.x) + " · не оценено " + fmtDurM(v.none) + "</div>";
 }
 
 const MFULL = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"], MSH = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
@@ -6785,26 +6789,26 @@ function jrAnalyticsHTML() {
   const wsh = wks.map(k => { const w = A.wk[k], t = w.u + w.n + w.x + w.none; return { k, t, u: w.u, x: w.x, su: t >= 120 ? w.u / t * 100 : null, sx: t >= 120 ? w.x / t * 100 : null }; });
   const wrows = wsh.map(w => { const a = A.wk[w.k], seg = (q, c) => a[q] ? '<i style="width:' + (a[q] / wmax * 100) + '%;background:' + c + '"></i>' : ""; return '<div class="jr-ar"><span class="jr-al">' + jrShort(w.k) + '</span><div class="jr-abar">' + seg("u", "#3aa76d") + seg("n", "#9aa0a6") + seg("x", "#d9534f") + seg("none", "#e4e6ea") + '</div><span class="jr-av">' + fmtDurM(w.t) + "</span></div>"; }).join("");
   const su = wsh.filter(w => w.su !== null).map(w => w.su), sx = wsh.filter(w => w.sx !== null).map(w => w.sx), slu = jrSlope(su), slx = jrSlope(sx);
-  if (slu !== null && rated) ins.push("Доля 🟢 по неделям " + (Math.abs(slu) < 0.5 ? "почти не меняется" : slu > 0 ? "растёт: +" + slu.toFixed(1) + " п.п. в неделю" : "падает: " + slu.toFixed(1) + " п.п. в неделю") + " (по " + su.length + " нед.).");
-  if (slx !== null && Math.abs(slx) >= 0.5) ins.push("Доля 🔴 " + (slx > 0 ? "растёт на +" : "снижается на ") + Math.abs(slx).toFixed(1) + " п.п. в неделю.");
+  if (slu !== null && rated) ins.push("Доля полезного по неделям " + (Math.abs(slu) < 0.5 ? "почти не меняется" : slu > 0 ? "растёт: +" + slu.toFixed(1) + " п.п. в неделю" : "падает: " + slu.toFixed(1) + " п.п. в неделю") + " (по " + su.length + " нед.).");
+  if (slx !== null && Math.abs(slx) >= 0.5) ins.push("Доля потраченного зря " + (slx > 0 ? "растёт на +" : "снижается на ") + Math.abs(slx).toFixed(1) + " п.п. в неделю.");
   // темы
   const cats = Object.keys(A.cat).sort((a, b) => A.cat[b] - A.cat[a]), cmx = A.cat[cats[0]] || 1;
   const crows = cats.slice(0, 10).map(c => { const t = A.cat[c], u = A.catu[c] || 0, x = A.catx[c] || 0, o = Math.max(0, t - u - x); return '<div class="jr-ar"><span class="jr-al wide">' + esc(c) + '</span><div class="jr-abar">' + (u ? '<i style="width:' + (u / cmx * 100) + '%;background:#3aa76d"></i>' : "") + (o ? '<i style="width:' + (o / cmx * 100) + '%;background:#9aa0a6"></i>' : "") + (x ? '<i style="width:' + (x / cmx * 100) + '%;background:#d9534f"></i>' : "") + '</div><span class="jr-av">' + fmtDurM(Math.round(t)) + " · " + pc(t, A.tot) + "%</span></div>"; }).join("");
   const leak = Object.keys(A.catx).sort((a, b) => A.catx[b] - A.catx[a])[0], best = Object.keys(A.catu).sort((a, b) => A.catu[b] - A.catu[a])[0];
-  if (leak) ins.push("Главная утечка — «" + leak + "»: " + fmtDurM(Math.round(A.catx[leak])) + " 🔴 (" + pc(A.catx[leak], v.x) + "% всего 🔴-времени).");
-  if (best) ins.push("Больше всего пользы даёт «" + best + "»: " + fmtDurM(Math.round(A.catu[best])) + " 🟢.");
+  if (leak) ins.push("Главная утечка — «" + leak + "»: " + fmtDurM(Math.round(A.catx[leak])) + " зря (" + pc(A.catx[leak], v.x) + "% всего потраченного зря).");
+  if (best) ins.push("Больше всего пользы даёт «" + best + "»: " + fmtDurM(Math.round(A.catu[best])) + " .");
   let acc = 0, k80 = 0; for (const c of cats) { acc += A.cat[c]; k80++; if (acc >= A.tot * 0.8) break; } ins.push("80% времени укладывается в " + k80 + " " + (k80 === 1 ? "тему" : k80 < 5 ? "темы" : "тем") + " из " + cats.length + ".");
   // часы суток
   const hmx = Math.max.apply(null, A.ht.concat([1]));
   const hcols = A.ht.map((t, h) => { const u = A.hu[h], x = A.hx[h], o = Math.max(0, t - u - x), hp = z => (z / hmx * 100) + "%"; return '<div class="jr-hc" title="' + pad2(h) + ':00 — ' + fmtDurM(Math.round(t)) + '"><div class="jr-hcs"><i style="height:' + hp(x) + ';background:#d9534f"></i><i style="height:' + hp(o) + ';background:#9aa0a6"></i><i style="height:' + hp(u) + ';background:#3aa76d"></i></div><span>' + (h % 3 === 0 ? h : "") + "</span></div>"; }).join("");
   const bu = jrWin(A.hu, 3), bx = jrWin(A.hx, 3);
-  if (bu) ins.push("Золотое окно для полезного: " + pad2(bu[0]) + ":00–" + pad2(bu[1]) + ":00 (" + fmtDurM(bu[2]) + " 🟢 за период). Самое важное лучше ставить сюда.");
-  if (bx && bx[2] >= 60) ins.push("Красная зона: " + pad2(bx[0]) + ":00–" + pad2(bx[1]) + ":00 — там копится 🔴 (" + fmtDurM(bx[2]) + ").");
+  if (bu) ins.push("Золотое окно для полезного: " + pad2(bu[0]) + ":00–" + pad2(bu[1]) + ":00 (" + fmtDurM(bu[2]) + " за период). Самое важное лучше ставить сюда.");
+  if (bx && bx[2] >= 60) ins.push("Красная зона: " + pad2(bx[0]) + ":00–" + pad2(bx[1]) + ":00 — тут больше всего уходит зря (" + fmtDurM(bx[2]) + ").");
   // дни недели
   const wdn = Array(7).fill(0).map(() => 0); dk.forEach(d => { wdn[parseISO(d).getDay()]++; });
   const order = [1, 2, 3, 4, 5, 6, 0], wavg = order.map(i => wdn[i] ? A.wu[i] / wdn[i] : 0), wavgT = order.map(i => wdn[i] ? A.wt[i] / wdn[i] : 0), wm = Math.max.apply(null, wavgT.concat([1]));
-  const wdrows = order.map((i, j) => '<div class="jr-ar"><span class="jr-al">' + WDS[i] + '</span><div class="jr-abar"><i style="width:' + (wavg[j] / wm * 100) + '%;background:#3aa76d"></i><i style="width:' + (Math.max(0, wavgT[j] - wavg[j]) / wm * 100) + '%;background:#d5d8dd"></i></div><span class="jr-av">' + fmtDurM(Math.round(wavg[j])) + " 🟢 / " + fmtDurM(Math.round(wavgT[j])) + "</span></div>").join("");
-  const okd = order.map((i, j) => [i, wavg[j]]).filter(x => wdn[x[0]] >= 2); if (okd.length >= 3) { okd.sort((a, b) => b[1] - a[1]); ins.push("Самый продуктивный день недели — " + WDS[okd[0][0]] + " (в среднем " + fmtDurM(Math.round(okd[0][1])) + " 🟢), самый слабый — " + WDS[okd[okd.length - 1][0]] + " (" + fmtDurM(Math.round(okd[okd.length - 1][1])) + ").");}
+  const wdrows = order.map((i, j) => '<div class="jr-ar"><span class="jr-al">' + WDS[i] + '</span><div class="jr-abar"><i style="width:' + (wavg[j] / wm * 100) + '%;background:#3aa76d"></i><i style="width:' + (Math.max(0, wavgT[j] - wavg[j]) / wm * 100) + '%;background:#d5d8dd"></i></div><span class="jr-av">' + fmtDurM(Math.round(wavg[j])) + " <i class=jr-u3u></i> / " + fmtDurM(Math.round(wavgT[j])) + "</span></div>").join("");
+  const okd = order.map((i, j) => [i, wavg[j]]).filter(x => wdn[x[0]] >= 2); if (okd.length >= 3) { okd.sort((a, b) => b[1] - a[1]); ins.push("Самый продуктивный день недели — " + WDS[okd[0][0]] + " (в среднем " + fmtDurM(Math.round(okd[0][1])) + " ), самый слабый — " + WDS[okd[okd.length - 1][0]] + " (" + fmtDurM(Math.round(okd[okd.length - 1][1])) + ").");}
   // дробность, серии, рекорды
   const srt = A.lens.slice().sort((a, b) => a - b), med = srt[Math.floor(srt.length / 2)] || 0, perDay = A.nt / Math.max(1, dN);
   if (pc(A.short, A.nt) >= 25) ins.push("Каждая 4-я запись короче 15 минут (" + pc(A.short, A.nt) + "%) — день сильно дроблёный, много переключений.");
@@ -6813,18 +6817,18 @@ function jrAnalyticsHTML() {
   const bd = Object.keys(A.dayU).sort((a, b) => A.dayU[b] - A.dayU[a])[0];
   if (cur >= 3) ins.push("Серия записей: " + cur + " дн. подряд (рекорд периода — " + mxs + ").");
   if (pc(dN, pd) < 70) ins.push("Охват " + pc(dN, pd) + "%: записи есть в " + dN + " из " + pd + " дней — часть периода пустая, цифры занижены.");
-  if (rated && pc(rated, A.tot) < 85) ins.push("Не оценено " + pc(A.tot - rated, A.tot) + "% времени — оцени записи в «🏷 Разметке», и выводы станут точнее.");
+  if (rated && pc(rated, A.tot) < 85) ins.push("Не оценено " + pc(A.tot - rated, A.tot) + "% времени — оцени записи в «Разметке», и выводы станут точнее.");
   const kp = (a, b, c) => '<div class="jr-kp"><b>' + a + "</b><span>" + b + "</span>" + (c ? "<em>" + c + "</em>" : "") + "</div>";
-  const kpis = '<div class="jr-kps">' + kp(fmtDurM(A.tot), "записано", "в среднем " + fmtDurM(Math.round(A.tot / Math.max(1, dN))) + " в день") + kp(pc(dN, pd) + "%", "охват дней", dN + " из " + pd) + kp(pc(v.u, A.tot) + "%", "🟢 полезное", "🔴 " + pc(v.x, A.tot) + "% · ⚪ " + pc(v.n, A.tot) + "%") + kp(idx === null ? "—" : (idx > 0 ? "+" : "") + idx, "индекс пользы", "(🟢−🔴)/оценённое, от −100 до +100") + "</div>";
-  const lg = '<div class="jr-vleg">🟢 полезно · ⚪ нейтрально · 🔴 вредно · серое — не оценено</div>';
+  const kpis = '<div class="jr-kps">' + kp(fmtDurM(A.tot), "записано", "в среднем " + fmtDurM(Math.round(A.tot / Math.max(1, dN))) + " в день") + kp(pc(dN, pd) + "%", "охват дней", dN + " из " + pd) + kp(pc(v.u, A.tot) + "%", "<i class=jr-u3u></i> полезное", "<i class=jr-u3x></i> " + pc(v.x, A.tot) + "% · <i class=jr-u3n></i> " + pc(v.n, A.tot) + "%") + kp(idx === null ? "—" : (idx > 0 ? "+" : "") + idx, "индекс пользы", "(<i class=jr-u3u></i>−<i class=jr-u3x></i>)/оценённое, от −100 до +100") + "</div>";
+  const lg = '<div class="jr-vleg"><i class=jr-u3u></i> полезно · <i class=jr-u3n></i> нейтрально · <i class=jr-u3x></i> вредно · серое — не оценено</div>';
   const box = (t, h, n) => '<div class="jr-sbox"><div class="jr-ah">' + t + "</div>" + (n ? '<div class="jr-hint">' + n + "</div>" : "") + h + "</div>";
   return head + kpis + (ins.length ? box("Что видно из цифр", '<ul class="jr-ul">' + ins.map(x => "<li>" + x + "</li>").join("") + "</ul>") : "") +
     box("Структура времени", jrValBar({ val: v, tot: A.tot })) +
     box("Динамика по неделям", lg + wrows, "последние " + wks.length + " нед.; длина полосы — сколько всего записано") +
     box("Темы: куда уходит время", crows, "зелёное — полезная часть, красное — вредная; время записи делится поровну между её темами") +
-    box("Часы суток", '<div class="jr-hcw">' + hcols + "</div>" + lg, "когда ты делаешь полезное, а когда уходишь в 🔴") +
+    box("Часы суток", '<div class="jr-hcw">' + hcols + "</div>" + lg, "когда ты делаешь полезное, а когда уходишь в <i class=jr-u3x></i>") +
     box("Дни недели", wdrows, "среднее за день, в который были записи") +
-    box("Дробность и рекорды", '<div class="jr-ul" style="list-style:none;padding:0">Записей в день: <b>' + perDay.toFixed(1) + "</b> · медианная длина: <b>" + fmtDurM(med) + "</b> · короче 15 мин: <b>" + pc(A.short, A.nt) + "%</b><br>Самая длинная серия дней подряд: <b>" + mxs + "</b>" + (bd ? "<br>Самый полезный день: <b>" + jrShort(bd) + "</b> — " + fmtDurM(A.dayU[bd]) + " 🟢" : "") + "</div>");
+    box("Дробность и рекорды", '<div class="jr-ul" style="list-style:none;padding:0">Записей в день: <b>' + perDay.toFixed(1) + "</b> · медианная длина: <b>" + fmtDurM(med) + "</b> · короче 15 мин: <b>" + pc(A.short, A.nt) + "%</b><br>Самая длинная серия дней подряд: <b>" + mxs + "</b>" + (bd ? "<br>Самый полезный день: <b>" + jrShort(bd) + "</b> — " + fmtDurM(A.dayU[bd]) + " <i class=jr-u3u></i>" : "") + "</div>");
 }
 /* ===== итоги: период (неделя/месяц), цели, выводы и корректировки ===== */
 const jrMonthShift = (iso, d) => { const b = iso || todayISO().slice(0, 8) + "01", dt = new Date(+b.slice(0, 4), +b.slice(5, 7) - 1 + d, 1); return isoLocal(dt); };
@@ -6880,23 +6884,23 @@ function jrDash(R, cur, prev) {
 function jrGlance(cur, R) {
   if (!JV || !cur.tot) return "";
   const v = cur.val, rated = v.u + v.n + v.x, P = k => rated ? Math.round(v[k] / rated * 100) : 0;
-  if (!rated) return '<div class="jr-sbox jr-gl"><div class="jr-st">Одним взглядом</div><div class="jr-hint">Оцените записи 🟢⚪🔴 в «🏷 Разметке» — здесь появится доля полезного.</div></div>';
-  return '<div class="jr-sbox jr-gl"><div class="jr-st">Одним взглядом</div><div class="jr-gn"><div class="u"><b>' + P("u") + '%</b><span>🟢 полезное<br>' + fmtDurM(v.u) + '</span></div><div class="n"><b>' + P("n") + '%</b><span>⚪ нейтральное<br>' + fmtDurM(v.n) + '</span></div><div class="x"><b>' + P("x") + '%</b><span>🔴 бесполезное<br>' + fmtDurM(v.x) + '</span></div></div>' +
+  if (!rated) return '<div class="jr-sbox jr-gl"><div class="jr-st">Одним взглядом</div><div class="jr-hint">Оцените записи <i class=jr-u3u></i><i class=jr-u3n></i><i class=jr-u3x></i> в «Разметке» — здесь появится доля полезного.</div></div>';
+  return '<div class="jr-sbox jr-gl"><div class="jr-st">Одним взглядом</div><div class="jr-gn"><div class="u"><b>' + P("u") + '%</b><span><i class=jr-u3u></i> полезное<br>' + fmtDurM(v.u) + '</span></div><div class="n"><b>' + P("n") + '%</b><span><i class=jr-u3n></i> нейтральное<br>' + fmtDurM(v.n) + '</span></div><div class="x"><b>' + P("x") + '%</b><span><i class=jr-u3x></i> бесполезное<br>' + fmtDurM(v.x) + '</span></div></div>' +
     (rated < cur.tot * 0.8 ? '<div class="jr-hint">Оценено только ' + Math.round(rated / cur.tot * 100) + "% записанного времени — доли считаются по оценённому.</div>" : "") + '</div>';
 }
 function jrReview3(R, cur, prev) {   // обзор за 10 минут: цифра → пожиратель → одно изменение
   if (!cur.tot || R.p !== "w") return "";
   const v = cur.val, rated = v.u + v.n + v.x, ch = jrRevGet(R.p, R.from).change;
-  const s1 = JV && rated ? "Доля полезного: <b>" + Math.round(v.u / rated * 100) + "%</b>." : "Записано: <b>" + fmtDurM(cur.tot) + "</b>. Оцени записи 🟢⚪🔴 в «🏷 Разметке», и здесь появится доля полезного.";
+  const s1 = JV && rated ? "Доля полезного: <b>" + Math.round(v.u / rated * 100) + "%</b>." : "Записано: <b>" + fmtDurM(cur.tot) + "</b>. Оцени записи <i class=jr-u3u></i><i class=jr-u3n></i><i class=jr-u3x></i> в «Разметке», и здесь появится доля полезного.";
   const ex = Object.keys(cur.catx).sort((a, b) => cur.catx[b] - cur.catx[a])[0], hasX = ex && cur.catx[ex] >= 15, tp = hasX ? ex : Object.keys(cur.cat).sort((a, b) => cur.cat[b] - cur.cat[a])[0];
-  const s2 = tp ? "«" + esc(tp) + "» — <b>" + fmtDurM(hasX ? cur.catx[tp] : cur.cat[tp]) + "</b>" + (hasX ? " бесполезного времени (больше всего за неделю)" : " — больше всего времени (оценок «🔴» пока нет)") + ' <button class="jr-chip" data-a="jreater" data-t="' + esc(tp) + '" data-x="' + (hasX ? 1 : 0) + '">Смотреть записи</button>' : "Пока нечего показать.";
-  return '<div class="jr-sbox jr3"><div class="jr-st">⏱ Обзор недели за 10 минут</div><ol class="jr3-l"><li><b>Главная цифра</b><div>' + s1 + '</div></li><li><b>Главный «пожиратель»</b><div>' + s2 + '</div></li><li><b>Одно изменение на следующую неделю</b><div>' + (ch ? "Записано: " + esc(ch).replace(/\n/g, "<br>") : "Что одно конкретное поменяю?") + ' <button class="jr-chip" data-a="jrgoch">' + (ch ? "Изменить" : "Записать") + "</button></div></li></ol></div>";
+  const s2 = tp ? "«" + esc(tp) + "» — <b>" + fmtDurM(hasX ? cur.catx[tp] : cur.cat[tp]) + "</b>" + (hasX ? " бесполезного времени (больше всего за неделю)" : " — больше всего времени (оценок «<i class=jr-u3x></i>» пока нет)") + ' <button class="jr-chip" data-a="jreater" data-t="' + esc(tp) + '" data-x="' + (hasX ? 1 : 0) + '">Смотреть записи</button>' : "Пока нечего показать.";
+  return '<div class="jr-sbox jr3"><div class="jr-st">Обзор недели за 10 минут</div><ol class="jr3-l"><li><b>Главная цифра</b><div>' + s1 + '</div></li><li><b>Главный «пожиратель»</b><div>' + s2 + '</div></li><li><b>Одно изменение на следующую неделю</b><div>' + (ch ? "Записано: " + esc(ch).replace(/\n/g, "<br>") : "Что одно конкретное поменяю?") + ' <button class="jr-chip" data-a="jrgoch">' + (ch ? "Изменить" : "Записать") + "</button></div></li></ol></div>";
 }
 function jrReviewHTML(R) {
   const cur = jrRevGet(R.p, R.from), prv = jrRevGet(R.p, R.pfrom), nxt = R.p === "m" ? "следующий месяц" : "следующую неделю", pw = R.p === "m" ? "прошлом месяце" : "прошлой неделе";
   const past = Object.values(S.user_settings).filter(r => r.key && r.key.indexOf("jr:rev:" + R.p + ":") === 0 && r.data && r.data.from !== R.from && (r.data.learn || r.data.change)).sort((a, b) => a.data.from < b.data.from ? 1 : -1).slice(0, 8);
   const lbl = f => R.p === "m" ? MSH[+f.slice(5, 7) - 1] + " " + f.slice(0, 4) : jrShort(f) + " – " + jrShort(addDays(f, 6));
-  return '<div class="jr-sbox"><div class="jr-st">✍️ Мои выводы и корректировки</div>' +
+  return '<div class="jr-sbox"><div class="jr-st">Мои выводы и корректировки</div>' +
     (prv.change ? '<div class="jr-prevc"><b>Что вы решили изменить в ' + pw + ':</b><br>' + esc(prv.change).replace(/\n/g, "<br>") + '</div>' : "") +
     '<label class="jr-rl">Выводы: что получилось, что нет и почему</label><textarea class="inp jr-rv" data-p="' + R.p + '" data-from="' + R.from + '" data-k="learn" rows="4" placeholder="Например: много времени ушло на соцсети вечером, зато утром успел главное">' + esc(cur.learn || "") + '</textarea>' +
     '<label class="jr-rl">Что меняю на ' + nxt + '</label><textarea class="inp jr-rv" data-p="' + R.p + '" data-from="' + R.from + '" data-k="change" rows="3" placeholder="1–3 конкретных шага">' + esc(cur.change || "") + '</textarea>' +
@@ -6920,16 +6924,15 @@ function jrSummaryHTML() {
       const v = cur.val, pc = k => Math.round(v[k] / cur.tot * 100);
       if (v.u + v.n + v.x) { ins.push("Полезное " + pc("u") + "% (" + fmtDurM(v.u) + "), нейтральное " + pc("n") + "%, бесполезное " + pc("x") + "% (" + fmtDurM(v.x) + ")."); }
       const tx = Object.keys(cur.catx).sort((a, b) => cur.catx[b] - cur.catx[a]).slice(0, 3).filter(c => cur.catx[c] >= 15); if (tx.length) ins.push("Больше всего бесполезного: " + tx.map(c => "«" + c + "» " + fmtDurM(cur.catx[c])).join(", ") + ".");
-      if (v.none / cur.tot > 0.2) ins.push("Без оценки " + Math.round(v.none / cur.tot * 100) + "% времени — открой «🏷 Разметка», это пара минут.");
+      if (v.none / cur.tot > 0.2) ins.push("Без оценки " + Math.round(v.none / cur.tot * 100) + "% времени — открой «Ещё» → «Разметка», это пара минут.");
     }
     const nc = cur.cat["без категории"] || 0; if (nc / cur.tot > 0.3) ins.push("Без категории " + Math.round(nc / cur.tot * 100) + "% времени — выводы будут точнее, если проставить категории.");
   } else ins.push(R.p === "m" ? "За этот месяц записей со временем пока нет." : "За эту неделю записей со временем пока нет.");
-  return '<div class="jr-chips jr-sp"><button class="jr-chip' + (R.p === "w" ? " on" : "") + '" data-a="jrsp" data-v="w">Неделя</button><button class="jr-chip' + (R.p === "m" ? " on" : "") + '" data-a="jrsp" data-v="m">Месяц</button><span style="flex:1"></span><button class="jr-chip' + (J.allw ? "" : " on") + '" data-a="jrallw" data-v="">Личное</button><button class="jr-chip' + (J.allw ? " on" : "") + '" data-a="jrallw" data-v="1" title="Вместе с рабочими записями">Всё</button></div>' +
-    '<div class="jr-nav"><button class="ibtn" data-a="jrswp">' + ic("arrowl", 22) + '</button><div class="jr-nl" style="cursor:default">' + lab + '</div><button class="ibtn jr-nr" data-a="jrswn">' + ic("arrowl", 22) + "</button></div>" +
+  return '<div class="jr-sph"><div class="dn2"><button class="ibtn" data-a="jrswp" title="Раньше">' + ic("arrowl", 20) + "</button><label style=\"cursor:default\">" + lab + '</label><button class="ibtn r" data-a="jrswn" title="Позже">' + ic("arrowl", 20) + '</button></div><div class="sg2"><button class="' + (J.allw ? "" : "on") + '" data-a="jrallw" data-v="">Личное</button><button class="' + (J.allw ? "on" : "") + '" data-a="jrallw" data-v="1" title="Вместе с рабочими записями">Всё</button></div></div>' +
     jrReview3(R, cur, prev) + jrDash(R, cur, prev) + jrGlance(cur, R) + '<div class="jr-sbox"><div class="jr-st">Итого записано: <b>' + fmtDurM(cur.tot) + '</b></div>' + jrValBar(cur) + (rows || '<div class="jr-empty">Нет записей со временем</div>') + '<div class="jr-leg"><i></i> ' + (R.p === "m" ? "этот месяц" : "эта неделя") + ' <u></u> ' + (R.part ? "те же дни " + (R.p === "m" ? "прошлого месяца" : "прошлой недели") : R.p === "m" ? "прошлый" : "прошлая") + '</div></div>' + jrReviewHTML(R) +
     '<div class="jr-sbox"><div class="jr-st">Что видно по цифрам</div><ul class="jr-ul">' + ins.map(x => "<li>" + x + "</li>").join("") + "</ul></div>" +
     jrPeriodList(R) +
-    '<button class="btn jr-go" data-a="jrmk">🏷 Разметка записей</button>' + (R.p === "w" ? '<button class="btn jr-go" data-a="jrai">🤖 ИИ-разбор недели</button>' : "") + aiBox(J.ai) + jrCzHTML();
+    '<button class="btn jr-go" data-a="jrmk">Разметка записей</button>' + (R.p === "w" ? '<button class="btn jr-go" data-a="jrai">ИИ-разбор недели</button>' : "") + aiBox(J.ai) + jrCzHTML();
 }
 function jrPeriodList(R) {   // сами записи за выбранную неделю/месяц: пробежаться глазами, отфильтровать по оценке и теме
   const J = jrState(), f = J.sf || (J.sf = { val: "", tag: "" });
@@ -6937,12 +6940,12 @@ function jrPeriodList(R) {   // сами записи за выбранную н
   const tm = {}; all.forEach(l => { const m = jrMinOf(l); jrTagsOf(l.cat).forEach(t => { tm[t] = (tm[t] || 0) + m; }); });
   const tags = Object.keys(tm).sort((a, b) => tm[b] - tm[a]).slice(0, 12);
   if (f.tag && tags.indexOf(f.tag) < 0) f.tag = "";
-  const hasV = JV ? [["", "Все"], ["u", "🟢"], ["n", "⚪"], ["x", "🔴"], ["none", "Без оценки"]] : [];
+  const hasV = JV ? [["", "Все"], ["u", "<i class=jr-u3u></i>"], ["n", "<i class=jr-u3n></i>"], ["x", "<i class=jr-u3x></i>"], ["none", "Без оценки"]] : [];
   const chip = (act, v, cur, lab) => '<button class="jr-chip' + (cur === v ? " on" : "") + '" data-a="' + act + '" data-v="' + esc(v) + '">' + lab + "</button>";
   let arr = all.filter(l => (!f.val || (f.val === "none" ? !l.val : l.val === f.val)) && (!f.tag || jrTagsOf(l.cat).indexOf(f.tag) >= 0));
   arr.sort((a, b) => (jrDay(a) + (a.start_at || "")).localeCompare(jrDay(b) + (b.start_at || "")));
   let body = "", cd = "";
-  arr.forEach(l => { const d = jrDay(l); if (d !== cd) { cd = d; const dd = parseISO(d), sum = arr.filter(x => jrDay(x) === d).reduce((t, x) => t + jrMinOf(x), 0); body += '<div class="jr-day"><span>' + WDS[dd.getDay()] + ", " + dd.getDate() + " " + MONS[dd.getMonth()] + "</span><span>" + (sum ? fmtDurM(sum) : "") + "</span></div>"; } body += jrItem(l).replace('<span class="jr-tx">', '<span class="jr-tx"><i class="jrb">' + ({ u: "🟢", n: "⚪", x: "🔴" }[l.val] || "") + "</i>"); });
+  arr.forEach(l => { const d = jrDay(l); if (d !== cd) { cd = d; const dd = parseISO(d), sum = arr.filter(x => jrDay(x) === d).reduce((t, x) => t + jrMinOf(x), 0); body += '<div class="jr-day"><span>' + WDS[dd.getDay()] + ", " + dd.getDate() + " " + MONS[dd.getMonth()] + "</span><span>" + (sum ? fmtDurM(sum) : "") + "</span></div>"; } body += jrItem(l); });
   return '<div class="jr-sbox" id="jr-plist"><div class="jr-st">Записи за период: <b>' + arr.length + "</b>" + (arr.length !== all.length ? " из " + all.length : "") + "</div>" +
     (hasV.length ? '<div class="jr-chips">' + hasV.map(o => chip("jrsfv", o[0], f.val, o[1])).join("") + "</div>" : "") +
     (tags.length ? '<div class="jr-chips">' + chip("jrsft", "", f.tag, "Все темы") + tags.map(t => chip("jrsft", t, f.tag, esc(t))).join("") + "</div>" : "") +
@@ -6952,7 +6955,7 @@ const jrNoCat = () => Object.values(S.time_log).filter(l => !l.cat && !l.wcat &&
 const jrToMark = () => Object.values(S.time_log).filter(l => !l.wcat && l.title && !l.deleted && jrDay(l) && (!l.cat || (JV && !l.val))).sort((a, b) => (jrDay(b) + (b.start_at || "")).localeCompare(jrDay(a) + (a.start_at || "")));
 function jrAutoBar() {
   const n = jrToMark().length; if (!n) return "";
-  return '<div class="jr-auto"><span>Без разметки: <b>' + n + '</b></span><button class="btn" data-a="jrcz">🤖 Разметить автоматически</button></div>';
+  return '<div class="jr-auto"><span>Без разметки: <b>' + n + '</b></span><button class="btn" data-a="jrcz">Разметить автоматически</button></div>';
 }
 const czCs = it => { if (!it.cs) { const a = jrTagsOf(String(it.cat || "").toLowerCase()).slice(0, 3); while (a.length < 3) a.push(""); it.cs = a; } return it.cs; };
 const czSync = it => { it.cat = czCs(it).filter(Boolean).join(", "); it.on = !!(it.cat || it.val); };
@@ -6967,13 +6970,13 @@ function czSlots(it, i, cats) {
 }
 function jrCzHTML() {
   const J = jrState(), c = J.cz, left = jrToMark().length;
-  if (!c) return left ? '<div class="jr-sbox" style="margin-top:12px"><div class="jr-st">Разметка</div><div style="font-size:13px;opacity:.8;margin:4px 0">Без разметки: <b>' + left + '</b> записей — из-за этого итоги неполные.</div><div class="jr-czb"><button class="btn" data-a="jrcz">🤖 Разметить автоматически</button></div></div>' : "";
+  if (!c) return left ? '<div class="jr-sbox" style="margin-top:12px"><div class="jr-st">Разметка</div><div style="font-size:13px;opacity:.8;margin:4px 0">Без разметки: <b>' + left + '</b> записей — из-за этого итоги неполные.</div><div class="jr-czb"><button class="btn" data-a="jrcz">Разметить автоматически</button></div></div>' : "";
   const box = x => '<div class="jr-sbox jr-czbox">' + x + "</div>";
-  if (c.busy) return box('<div class="jr-st">🤖 Авторазметка</div><div class="jr-ai">Читаю записи и твои прошлые разметки…</div>');
-  if (c.err) return box('<div class="jr-st">🤖 Авторазметка</div><div class="jr-ai">' + (c.err === "setup" ? "ИИ не подключён (функция <b>analyze</b>)." : "Не получилось: " + esc(c.err)) + '</div><div class="jr-czb"><button class="btn ghost" data-a="jrczx">Закрыть</button><button class="btn" data-a="jrcz">Ещё раз</button></div>');
+  if (c.busy) return box('<div class="jr-st">Авторазметка</div><div class="jr-ai">Читаю записи и твои прошлые разметки…</div>');
+  if (c.err) return box('<div class="jr-st">Авторазметка</div><div class="jr-ai">' + (c.err === "setup" ? "ИИ не подключён (функция <b>analyze</b>)." : "Не получилось: " + esc(c.err)) + '</div><div class="jr-czb"><button class="btn ghost" data-a="jrczx">Закрыть</button><button class="btn" data-a="jrcz">Ещё раз</button></div>');
   const n = c.items.filter(i => i.on).length, cats = Object.keys(jrCatCount());
-  const vb = (it, i) => JV ? [["u", "🟢"], ["n", "⚪"], ["x", "🔴"]].map(v => '<button class="jr-czv' + (it.val === v[0] ? " on" : "") + '" data-a="jrczv" data-i="' + i + '" data-v="' + v[0] + '">' + v[1] + "</button>").join("") : "";
-  return box('<div class="jr-st">🤖 Авторазметка · ' + c.items.length + ' зап.</div><div class="jr-czh">' + (c.model ? esc(c.model) + ' подобрал' : 'ИИ подобрал') + ' темы' + (JV ? " и оценку" : "") + ' по твоим прошлым разметкам. Поправь, что не так, сними галочку с лишнего — и «Применить».</div>' +
+  const vb = (it, i) => JV ? [["u", "<i class=jr-u3u></i>"], ["n", "<i class=jr-u3n></i>"], ["x", "<i class=jr-u3x></i>"]].map(v => '<button class="jr-czv' + (it.val === v[0] ? " on" : "") + '" data-a="jrczv" data-i="' + i + '" data-v="' + v[0] + '">' + v[1] + "</button>").join("") : "";
+  return box('<div class="jr-st">Авторазметка · ' + c.items.length + ' зап.</div><div class="jr-czh">' + (c.model ? esc(c.model) + ' подобрал' : 'ИИ подобрал') + ' темы' + (JV ? " и оценку" : "") + ' по твоим прошлым разметкам. Поправь, что не так, сними галочку с лишнего — и «Применить».</div>' +
     c.items.map((it, i) => '<div class="jr-czr2"><button class="jr-czc' + (it.on ? " on" : "") + '" data-a="jrczt" data-i="' + i + '">✓</button><div class="jr-czm"><div class="jr-czt"><i>' + esc(it.when) + "</i>" + esc(it.title) + '</div><div class="jr-czrow"><div class="jr-czslots">' + czSlots(it, i, cats) + '</div><div class="jr-czvs">' + vb(it, i) + "</div></div></div></div>").join("") +
     '<div class="jr-czb jr-czsticky"><button class="btn ghost" data-a="jrczx">Закрыть</button><button class="btn" data-a="jrcza">Применить (' + n + ')</button></div>');
 }
@@ -7064,6 +7067,8 @@ Object.assign(acts, {
   jreater(a) { const J = jrState(); J.sf = { val: a.dataset.x === "1" ? "x" : "", tag: a.dataset.t }; render(); setTimeout(() => { const e = $("jr-plist"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); },
   jrgoch() { const e = document.querySelector('.jr-rv[data-k="change"]'); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => e.focus(), 300); } },
   jrsug(a) { const J = jrState(); J.cat = jrTagToggle(J.cat, a.dataset.t); render(); const x = $("jr-tx"); if (x) { x.focus(); } },
+  jrgod() { const J = jrState(); J.sum = false; J.sr = false; J.hist = false; J.an = false; J.tg = false; J.mk = false; J.menu = false; render(); },
+  jrwo() { const J = jrState(); J.wo = !J.wo; render(); },
   jrsum() { const J = jrState(); J.sum = !J.sum; J.ai = null; render(); },
   jrswp() { const J = jrState(); if (J.sp === "m") J.sm = jrMonthShift(J.sm, -1); else J.sw = addDays(J.sw || jrMon(todayISO()), -7); J.ai = null; render(); },
   jrswn() { const J = jrState(); if (J.sp === "m") J.sm = jrMonthShift(J.sm, 1); else J.sw = addDays(J.sw || jrMon(todayISO()), 7); J.ai = null; render(); },
@@ -7103,16 +7108,16 @@ Object.assign(acts, {
   jreday(a) { const J = jrState(); if (J.e && J.e.date) { J.e.date = addDays(J.e.date, +a.dataset.d); render(); } },
   jrdprev() { const J = jrState(); J.vd = addDays(J.vd || todayISO(), -1); J.date = null; J.st = null; render(); },
   jrdnext() { const J = jrState(); J.vd = addDays(J.vd || todayISO(), 1); J.date = null; J.st = null; render(); },
-  jrhist() { const J = jrState(); J.hist = !J.hist; if (J.hist) { J.per = "all"; J.hm = null; J.lim = 60; J.an = false; } render(); },
+  jrhist() { jrState().menu = false; const J = jrState(); J.hist = !J.hist; if (J.hist) { J.per = "all"; J.hm = null; J.lim = 60; J.an = false; } render(); },
   jrmo(a) { const J = jrState(); J.hm = a.dataset.v || null; J.lim = 60; render(); const l = $("list"); if (l) l.scrollTop = 0; },
-  jran() { const J = jrState(); J.an = !J.an; J.sum = false; render(); },
+  jran() { jrState().menu = false; const J = jrState(); J.an = !J.an; J.sum = false; render(); },
   jranp(a) { jrState().anp = a.dataset.v; render(); },
   jrmore() { jrState().lim += 40; render(); },
   jrfill() { const J = jrState(); J.mode = "p"; J.d1 = addDays(todayISO(), -1); J.d2 = ""; J.tx = ""; render(); setTimeout(() => { const x = $("jr-tx"); if (x) x.focus(); }, 0); },
   jrnudgeoff() { jrState().nudgeOff = true; render(); },
-  jrxl() { jrXlsx(); },
+  jrxl() { jrState().menu = false; jrXlsx(); render(); },
   jrmenu() { const J = jrState(); J.menu = !J.menu; render(); },
-  jrimp() { const f = $("jr-file"); if (f) f.click(); },
+  jrimp() { jrState().menu = false; const f = $("jr-file"); if (f) f.click(); },
   jrcopy() { try { navigator.clipboard.writeText(JX_SQL).then(() => toast("SQL скопирован"), () => toast("Не удалось скопировать — выдели текст вручную")); } catch (e) { toast("Выдели текст и скопируй вручную"); } },
   jrqt(a) { const J = jrState(), id = a.dataset.id; J.qt = id; J.qi = ""; render(); setTimeout(() => { const x = $("jr-qi"); if (x) x.focus(); }, 0); },
   jrqpick(a) { const l = S.time_log[a.dataset.id]; if (!l) return; const t = a.dataset.t; if (t) updLog(l.id, { cat: jrCleanTag(jrTagsOf(l.cat).concat([t]).join(",")) || null }); const J = jrState(); J.qt = null; J.qi = ""; render(); },
@@ -7125,7 +7130,7 @@ Object.assign(acts, {
     if (c === "e") J.e.cat = jrTagToggle(J.e.cat, t); else if (c === "mk") J.mcat = jrTagToggle(J.mcat, t); else J.cat = jrTagToggle(J.cat, t); render();
   },
   jrcyc(a, ev) { if (ev) ev.stopPropagation(); const l = S.time_log[a.dataset.id]; if (!l) return; const o = ["", "u", "n", "x"], nx = o[(o.indexOf(l.val || "") + 1) % 4]; updLog(l.id, { val: nx || null }); render(); },
-  jrmk() { const J = jrState(); J.mk = true; J.sum = false; J.mskip = {}; J.mfront = null; J.mcur = null; render(); },
+  jrmk() { jrState().menu = false; const J = jrState(); J.mk = true; J.sum = false; J.mskip = {}; J.mfront = null; J.mcur = null; render(); },
   jrmx() { const J = jrState(); J.mk = false; render(); },
   jrmv(a) {
     const J = jrState(), list = jrUnval().filter(l => !(J.mskip || {})[l.id]), fr = J.mfront && S.time_log[J.mfront] && !S.time_log[J.mfront].val ? S.time_log[J.mfront] : null, l = fr || list[0]; if (!l) return;
@@ -7221,25 +7226,39 @@ function nuAddEntry(food, g, t, day) {
   const m = nuCalc(food, g), o = { id: uid(), day, t, name: food.n, grams: g, kcal: r1(m.kcal), p: r1(m.p), f: r1(m.f), c: r1(m.c), food_id: food.id || null, created_at: nowISO() };
   S.food_log[o.id] = o; mark("food_log", o.id, "u"); return o;
 }
-function nuRecent() {
-  const seen = new Set(), out = [];
-  Object.values(S.food_log).filter(x => x.name !== "__water" && x.grams > 0).sort((a, b) => (b.day + b.t + b.created_at).localeCompare(a.day + a.t + a.created_at)).forEach(x => {
-    if (seen.has(x.name) || out.length >= 40) return; seen.add(x.name);
-    out.push({ n: x.name, k: r1(x.kcal * 100 / x.grams), p: r1(x.p * 100 / x.grams), f: r1(x.f * 100 / x.grams), c: r1(x.c * 100 / x.grams), u: [], lg: x.grams, id: x.food_id || null });
-  });
-  return out;
-}
 function nuMine() { return Object.values(S.foods).map(f => ({ id: f.id, n: f.name, k: +f.kcal, p: +f.p, f: +f.f, c: +f.c, u: Array.isArray(f.portions) ? f.portions : [], mine: true, bc: f.barcode })); }
-function nuSearch() {
-  const N = NUN(), toks = nrm(N.q).split(/\s+/).filter(Boolean);
-  const src = N.tab === "mine" ? nuMine() : N.tab === "recent" ? nuRecent() : (toks.length ? nuMine().concat(NF || []) : nuRecent().concat(nuMine()));
-  let r = toks.length ? src.filter(x => { const n = nrm(x.n); return toks.every(t => n.indexOf(t) >= 0); }) : src;
-  if (toks.length) r = r.map(x => { const n = nrm(x.n); return { x, s: (n.indexOf(toks[0]) === 0 ? 0 : n.indexOf(" " + toks[0]) >= 0 ? 1 : 2) * 1000 + (x.mine ? -500 : 0) + n.length }; }).sort((a, b) => a.s - b.s).map(o => o.x);
-  const seen = new Set(); return r.filter(x => { const k = nrm(x.n); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 60);
+/* что и как часто ем: каждая запись дневника весит 1, за 45 дней вес падает вдвое — старые привычки не забивают новые */
+function nuUse() {
+  const t = todayISO(), m = new Map();
+  Object.values(S.food_log).forEach(x => {
+    if (x.name === "__water" || !(x.grams > 0) || x.day > t) return; const k = nrm(x.name).trim(), o = m.get(k) || { w: 0, n: 0, last: null, at: "", g: {} };
+    o.w += Math.pow(0.5, (parseISO(t) - parseISO(x.day)) / 864e5 / 45); o.n++; o.g[x.grams] = (o.g[x.grams] || 0) + 1; const at = x.day + x.t + x.created_at; if (at > o.at) { o.at = at; o.last = x; } m.set(k, o);
+  });
+  m.forEach(o => { o.lg = +Object.keys(o.g).sort((a, b) => o.g[b] - o.g[a] || (+b === o.last.grams) - (+a === o.last.grams))[0]; });   // обычная порция: самый частый вес
+  return m;
 }
-function nuBar(cls, label, cur, tgt, sub) {
-  const pct = tgt > 0 ? Math.min(100, cur / tgt * 100) : 0;
-  return '<div class="nu-cell"><div class="nu-bar ' + cls + '"><div class="nu-fill" style="width:' + pct + '%"></div><span class="nu-bl">' + label + '</span><span class="nu-bv">' + r0(cur) + "/" + r0(tgt) + '</span></div><div class="nu-bs">' + sub + "</div></div>";
+function nuSearch() {
+  const N = NUN(), toks = nrm(N.q).split(/\s+/).filter(Boolean), use = nuUse(), mine = nuMine(), base = NF || [], known = {};
+  base.concat(mine).forEach(x => { known[nrm(x.n).trim()] = x; });
+  const eaten = Array.from(use.entries()).map(([k, o]) => { const x = o.last, b = known[k] || {}; return { n: x.name, k: r1(x.kcal * 100 / x.grams), p: r1(x.p * 100 / x.grams), f: r1(x.f * 100 / x.grams), c: r1(x.c * 100 / x.grams), u: b.u || [], id: x.food_id || b.id || null, mine: b.mine, lg: o.lg, w: o.w, cnt: o.n, at: o.at }; });
+  const by = N.tab === "recent" ? (a, b) => (a.at < b.at ? 1 : -1) : (a, b) => b.w - a.w;
+  let src; if (N.tab === "mine") { const E = {}; eaten.forEach(x => { E[nrm(x.n).trim()] = x; }); src = mine.map(x => { const e = E[nrm(x.n).trim()]; return e ? Object.assign({}, x, { lg: e.lg, w: e.w, cnt: e.cnt, at: e.at }) : x; }).sort((a, b) => (b.w || 0) - (a.w || 0) || a.n.localeCompare(b.n)); }
+  else src = N.tab === "recent" ? eaten.sort(by) : eaten.sort(by).concat(mine, toks.length ? base : []);
+  let r = toks.length ? src.filter(x => { const n = nrm(x.n); return toks.every(t => n.indexOf(t) >= 0); }) : src;
+  if (toks.length) r = r.map((x, i) => { const n = nrm(x.n), at0 = n.indexOf(toks[0]) === 0, w0 = at0 || new RegExp("[^а-яa-z0-9]" + toks[0].replace(/[^а-яa-z0-9]/g, "")).test(n); return { x, i, g: x.w ? 0 : 1, s: x.w ? (w0 ? 0 : 1) : (at0 ? 0 : w0 ? 1 : 2) * 1000 + (x.mine ? -500 : 0) + n.length }; }).sort((a, b) => a.g - b.g || a.s - b.s || a.i - b.i).map(o => o.x);   // сначала то, что ем часто, потом остальная база
+  const seen = new Set(); return r.filter(x => { const k = nrm(x.n).trim(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 60);
+}
+const rc = v => String(r1(v)).replace(".", ",");
+const nuMac = (n, a, b, c) => { const o = a > b * 1.05 && b > 0; return '<div class="nu-mb"><b>' + n + "</b><span>" + r0(a) + " <small>из " + r0(b) + " г</small></span><i><u style=\"width:" + (b > 0 ? Math.min(100, a / b * 100) : 0).toFixed(0) + "%;background:" + c + '"></u></i>' + (o ? "<em>больше цели на " + r0(a - b) + " г</em>" : "") + "</div>"; };
+/* кольцо из дуг: доли круга [от, до, цвет, атрибуты]; общее для «Питания» (тарелка) и «Журнала» (сутки) */
+const ringArc = (a, b, c, x, cap) => { const P = t => (100 + 76 * Math.sin(t * 2 * Math.PI)).toFixed(2) + " " + (100 - 76 * Math.cos(t * 2 * Math.PI)).toFixed(2); b = Math.min(b, a + 0.9999); return '<path class="rg-a" pathLength="1" d="M' + P(a) + "A76 76 0 " + (b - a > 0.5 ? 1 : 0) + " 1 " + P(b) + '" style="stroke:' + c + (cap ? ";stroke-linecap:round" : "") + '" ' + (x || "") + "/>"; };
+function nuPlate(cur, tgt) {
+  const left = Math.round(tgt - cur), over = left < 0, k = tgt > 0 ? cur / tgt : 0, col = k > 1.05 ? "#d9534f" : "#2f9e6b";
+  return '<svg class="rg nu-plate" viewBox="0 0 200 200" role="img" aria-label="Съедено ' + r0(cur) + " из " + r0(tgt) + ' ккал"><circle class="rg-p" cx="100" cy="100" r="90"/><circle class="rg-in" cx="100" cy="100" r="61"/><circle class="rg-t" cx="100" cy="100" r="76"/>' + (k > 0.004 ? ringArc(0, k, col, "", k < 0.98) : "") + '<text x="100" y="101" class="rg-n"' + (k > 1.05 ? ' style="fill:#d9534f"' : "") + ">" + (over ? "+" : "") + Math.abs(left) + '</text><text x="100" y="121" class="rg-s">' + (over ? "ккал сверх цели" : "ккал осталось") + '</text><text x="100" y="137" class="rg-s">' + r0(cur) + " из " + r0(tgt) + "</text></svg>";
+}
+function nuGlass(ml, tgt) {
+  const k = tgt > 0 ? Math.min(1, ml / tgt) : 0, y = 65 - 56 * k, from = ui.nu && ui.nu.gy != null ? ui.nu.gy : y; if (ui.nu) ui.nu.gy = y;
+  return '<svg class="nu-gl" viewBox="0 0 54 70" aria-hidden="true"><defs><clipPath id="nugc"><path d="M7 5H47L42 62a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4Z"/></clipPath></defs><g clip-path="url(#nugc)"><g class="nu-lv" style="--f:' + from.toFixed(1) + "px;transform:translateY(" + y.toFixed(1) + 'px)"><path class="nu-wv" d="M-54 0q13.5-5 27 0t27 0 27 0 27 0 27 0 27 0V90H-54Z"/></g></g><path class="nu-gs" d="M7 5H47L42 62a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4Z"/></svg>';
 }
 function nuSetupHTML() {
   return '<div class="jr-box"><b>Одноразовая настройка базы</b><div class="jr-hint">Скопируй SQL → Supabase → SQL Editor → Run, потом «Проверить». Создаются 4 таблицы (продукты, дневник, вес, настройки) с защитой строк: каждый видит только свои.</div><pre class="jr-sql">' + esc(NU_SQL) + '</pre><div class="jr-f"><button class="btn" data-a="nucopy">Скопировать SQL</button><button class="btn ghost" data-a="nucheck">Проверить</button></div></div>';
@@ -7249,33 +7268,33 @@ function nutriMainHTML(vi) {
   const head = '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, isMobile() ? '<button class="ibtn" data-a="nustats" title="Графики">' + ic("sort", 20) + '</button><button class="ibtn" data-a="nugoals" title="Цели">' + ic("gear", 20) + "</button>" : "") + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1><span style="color:#e3680c;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span><button class="tool nu-big" data-a="nustats" title="Графики и итоги">' + ic("sort", 20) + '<span class="tm"> Графики</span></button><button class="tool nu-big" data-a="nuallm" title="Свернуть / развернуть все приёмы">' + ic("list", 20) + '<span class="tm"> ' + (N.allc ? "Развернуть" : "Свернуть") + '</span></button><button class="tool nu-big" data-a="nugoals">' + ic("gear", 20) + '<span class="tl"> Цели</span></button></div>';
   if (!NX) return head + '<div class="msub">' + esc(vi.sub) + '</div><div class="scroll" id="list">' + nuSetupHTML() + "</div></div>";
   const day = N.day, ent = nuEntries(day), T = nuSum(ent), tg = nuTargets(day), P0 = nuProf(), wr = nuWeightAt(day), wat = nuWater(day).reduce((s, x) => s + (+x.grams || 0), 0);
-  const dnav = '<div class="nu-date"><button class="ibtn" data-a="nuprev" title="Предыдущий день">' + ic("arrowl", 20) + '</button><label class="nu-dl">' + esc(nuDayLabel(day)) + '<input type="date" id="nu-day" value="' + day + '"></label><button class="ibtn" data-a="nunext" title="Следующий день"><span style="display:flex;transform:rotate(180deg)">' + ic("arrowl", 20) + "</span></button>" + (day !== todayISO() ? '<button class="tool" data-a="nutoday">Сегодня</button>' : "") + "</div>";
-  const wline = '<button class="nu-w" data-a="nuweight"><span>Ваш вес:</span> <b>' + (wr ? r1(+wr.kg) + " кг" : "—") + "</b>" + (wr && wr.day !== day ? ' <i>(от ' + jrShort(wr.day) + ")</i>" : "") + " " + ic("pen", 20) + "</button>";
-  const pc = (v, t, m) => t > 0 ? Math.round(v / t * 100) + "% (" + r0(v * m) + " ккал)" : "";
-  const over = (v, t) => v > t ? ' <b class="over">+' + r0(v - t) + "</b>" : "";
-  const bars = '<div class="nu-bars">' + nuBar("bp", "Белки", T.p, tg.p, pc(T.p, tg.p, 4) + over(T.p, tg.p)) + nuBar("bf", "Жиры", T.f, tg.f, pc(T.f, tg.f, 9) + over(T.f, tg.f)) + nuBar("bc", "Углеводы", T.c, tg.c, pc(T.c, tg.c, 4) + over(T.c, tg.c)) +
-    nuBar("bk", "Калории", T.kcal, tg.kcal, T.kcal > tg.kcal ? '<b class="over">+' + r0(T.kcal - tg.kcal) + " ккал сверх</b>" : Math.round(T.kcal / tg.kcal * 100) + "% (" + r0(tg.kcal - T.kcal) + " до лим.)") + "</div>";
-  const hint = !P0.set ? '<div class="jr-nudge">Цели пока «по умолчанию». <span style="flex:1"></span><button class="btn" data-a="nugoals">Рассчитать под себя</button></div>' : "";
+  const lab = day === todayISO() ? "Сегодня" : day === addDays(todayISO(), -1) ? "Вчера" : nuDayLabel(day);
+  const dnav = '<div class="dn2"><button class="ibtn" data-a="nuprev" title="Предыдущий день">' + ic("arrowl", 20) + '</button><label>' + esc(lab) + '<input type="date" id="nu-day" value="' + day + '"></label><button class="ibtn r" data-a="nunext" title="Следующий день">' + ic("arrowl", 20) + "</button>" + (day !== todayISO() ? '<button class="dn2t" data-a="nutoday">Сегодня</button>' : "") + "</div>";
+  const hint = !P0.set ? '<button class="nu-hint" data-a="nugoals"><span>Цели пока общие, не под тебя</span><b>Рассчитать</b></button>' : "";
   const mins = t => { const p = String(t || "0:0").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }, clusters = [];
   ent.forEach(x => { const c = clusters[clusters.length - 1]; if (c && mins(x.t) - mins(c.t) < 60) c.g.push(x); else clusters.push({ t: x.t, g: [x] }); });
-  const MC = ["#3d8fe0", "#e8892b", "#3fa66a", "#9b5de5", "#e0507a", "#2aa5a5"];
+  const bju = x => "Б " + r0(x.p) + "  Ж " + r0(x.f) + "  У " + r0(x.c);
   const meals = clusters.map((c, i) => {
-    const t = c.t, g = c.g, s = nuSum(g), col = MC[i % MC.length];
-    const key = day + "|" + t, cl = !!(N.col && N.col[key]);
-    return '<div class="nu-meal" style="--mc:' + col + '"><div class="nu-head" data-a="numeal" data-k="' + key + '"><div class="nu-mh"><span class="nu-mt"><span class="nu-mchev">' + ic(cl ? "chevr" : "chevd", 14) + "</span>" + (i + 1) + "-й приём" + (cl ? " · " + g.length : "") + "</span><span class=\"nu-tm\">" + esc(t) + '</span></div><div class="nu-mm"><span class="cp">Б: <b>' + r0(s.p) + '</b></span><span class="cf">Ж: <b>' + r0(s.f) + '</b></span><span class="cc">У: <b>' + r0(s.c) + '</b></span><span class="nu-sp"></span><span class="ck">' + r0(s.kcal) + ' ккал</span> <span class="cg">' + r0(s.g) + " г</span></div></div>" +
-      (cl ? "" : g.map(x => '<div class="nu-it" data-a="nuedit" data-id="' + x.id + '"><div class="nu-in">' + esc(x.name) + '</div><div class="nu-im"><span class="cp">Б: ' + r1(x.p) + '</span><span class="cf">Ж: ' + r1(x.f) + '</span><span class="cc">У: ' + r1(x.c) + '</span><span class="nu-sp"></span><span class="ck">' + r0(x.kcal) + " к</span> " + (x.grams > 0 ? '<span class="cg">' + r0(x.grams) + " г</span>" : "") + '<span class="nu-itm">' + esc(x.t) + "</span></div></div>").join("")) + "</div>";
-  }).join("") || '<div style="text-align:center;padding:26px 10px;color:var(--sub)">В этот день ещё ничего не записано</div>';
-  const water = '<div class="nu-water"><div class="nu-bar bw"><div class="nu-fill" style="width:' + Math.min(100, tg.water > 0 ? wat / tg.water * 100 : 0) + '%"></div><span class="nu-bl">Вода</span><span class="nu-bv">' + r0(wat) + "/" + r0(tg.water) + '</span></div><div class="jr-f" style="margin-top:8px"><button class="nu-wb" data-a="nuwater" data-v="200">+ 200</button><button class="nu-wb" data-a="nuwater" data-v="100">+ 100</button><button class="nu-wb" data-a="nuwater" data-v="50">+ 50</button><button class="nu-wb" data-a="nuwx">+ X</button>' + (wat ? '<button class="linkbtn" data-a="nuwundo">↶ убрать последнюю</button>' : "") + "</div></div>";
-  return head + '<div class="scroll" id="list"><div class="nu-wrap">' + dnav + wline + hint + '<div class="nu-sticky">' + bars + '</div>' + meals + water + '<div class="nu-tot"><span class="cp">Белки: <b>' + r0(T.p) + '</b></span><span class="cf">Жиры: <b>' + r0(T.f) + '</b></span><span class="cc">Углеводы: <b>' + r0(T.c) + '</b></span><br><span class="cg">Вес: <b style="color:var(--tx)">' + r0(T.g) + ' г</b></span> <span class="ck">ккал: <b>' + r0(T.kcal) + '</b></span></div><div style="height:90px"></div></div></div><button class="nu-fab" data-a="nuopen" title="Добавить еду">' + ic("plus", 26) + "</button>" + nuSheetHTML() + "</div>";
+    const s = nuSum(c.g), key = day + "|" + c.t, cl = !!(N.col && N.col[key]);
+    return '<div class="nu-meal"><button class="nu-head" data-a="numeal" data-k="' + key + '" aria-expanded="' + !cl + '" title="' + (cl ? "Развернуть" : "Свернуть") + '">' + ic(cl ? "chevr" : "chevd", 15) + "<b>" + (i + 1) + "-й приём</b><small>" + esc(c.t) + '</small><span class="mc">' + bju(s) + "</span><span>" + r0(s.kcal) + " ккал</span></button>" +
+      (cl ? "" : c.g.map(x => '<button class="nu-it" data-a="nuedit" data-id="' + x.id + '" title="' + bju(x) + ", в " + esc(x.t) + '. Нажми, чтобы изменить"><b>' + esc(x.name) + "</b>" + (x.grams > 0 ? "<small>" + r0(x.grams) + " г</small>" : "") + "<span>" + r0(x.kcal) + "</span></button>").join("")) + "</div>";
+  }).join("");
+  const wm = wr ? nuWeightAt(addDays(day, -30)) : null, dw = wr && wm && wm.day !== wr.day ? r1(+wr.kg - +wm.kg) : null, L = v => r1(v / 1000).toFixed(1).replace(".", ",");
+  const water = '<section class="nu-c nu-water">' + nuGlass(wat, tg.water) + '<div><p><b>' + L(wat) + " л</b> <small>из " + (tg.water / 1000).toFixed(2).replace(/0$/, "").replace(".", ",") + " л воды</small>" + (wat ? '<button class="ibtn" data-a="nuwundo" title="Убрать последнюю запись воды" aria-label="Убрать последнюю запись воды">' + ic("undo2", 17) + "</button>" : "") + '</p><div class="nu-wbs">' + [200, 100, 50].map(v => '<button data-a="nuwater" data-v="' + v + '">+' + v + "</button>").join("") + '<button data-a="nuwx">Другое</button></div></div></section>';
+  const weight = '<button class="nu-c nu-w" data-a="nuweight" title="Записать вес"><span>Вес</span><b>' + (wr ? String(r1(+wr.kg)).replace(".", ",") + " кг" : "записать") + "</b><small>" + (dw != null ? "за месяц " + (dw > 0 ? "+" : dw < 0 ? "−" : "") + String(Math.abs(dw)).replace(".", ",") + " кг" : wr && wr.day !== day ? "от " + jrShort(wr.day) : "") + "</small>" + ic("pen", 17) + "</button>";
+  const sum = '<section class="nu-sum">' + nuPlate(T.kcal, tg.kcal) + '<div class="nu-mbs">' + nuMac("Белки", T.p, tg.p, "#3b82c4") + nuMac("Жиры", T.f, tg.f, "#d9a514") + nuMac("Углеводы", T.c, tg.c, "#d9704a") + "</div></section>";
+  const empty = '<div class="nu-empty"><b>' + (day === todayISO() ? "Сегодня ещё ничего не записано" : "В этот день ничего не записано") + '</b><button class="btn" data-a="nuopen">' + ic("plus", 17) + " Добавить еду</button></div>";
+  return head + '<div class="scroll" id="list"><div class="nu-wrap' + (N.seen === day ? "" : " an") + '">' + dnav + hint + '<div class="nu-top">' + sum + '<div class="nu-side">' + water + weight + '</div></div><section class="nu-c nu-ms">' + (meals || empty) + '</section></div></div><button class="nu-fab" data-a="nuopen" title="Добавить еду" aria-label="Добавить еду">' + ic("plus", 26) + "</button>" + nuSheetHTML() + "</div>" + (N.seen = day, "");
 }
-function nuFoodRow(x, i) {
-  return '<div class="nu-res" data-a="nupick" data-i="' + i + '"><div class="nu-in">' + esc(x.n) + (x.mine ? ' <i class="jr-c">моё</i>' : "") + '</div><div class="nu-im"><span class="cp">Б: ' + r1(x.p) + '</span><span class="cf">Ж: ' + r1(x.f) + '</span><span class="cc">У: ' + r1(x.c) + '</span><span class="ck">К: ' + r0(x.k) + "</span></div></div>";
-}
+const nuResRow = (x, a, i) => '<button class="nu-res" data-a="' + a + '" data-i="' + i + '"><b>' + esc(x.n) + (x.mine && !x.w ? " <i>моё</i>" : "") + "</b><span>" + r0(x.k) + " <small>ккал</small></span><small>Б " + rc(x.p) + "  Ж " + rc(x.f) + "  У " + rc(x.c) + (x.lg ? ' · <em>обычно ' + r0(x.lg) + " г</em>" : "") + "</small></button>";
+const nuFoodRow = (x, i) => nuResRow(x, "nupick", i);
 function nuPickRes() {
   const N = NUN(), res = N.res = nuSearch();
-  const web = N.webBusy ? '<div class="jr-hint">Ищу…</div>' : N.web ? (N.web.length ? '<div class="nu-wh">' + (N.web.length && /\(ИИ\)$/.test(N.web[0].n) ? 'Нашёл ИИ по сайтам (на 100 г, проверь):' : /\(Google\)$/.test(N.web[0].n) ? 'Из ответа Google (на 100 г, проверь):' : 'Open Food Facts (упаковки, значения с этикеток):') + '</div>' + N.web.map((x, i) => '<div class="nu-res" data-a="nupickw" data-i="' + i + '"><div class="nu-in">' + esc(x.n) + '</div><div class="nu-im"><span class="cp">Б: ' + x.p + '</span><span class="cf">Ж: ' + x.f + '</span><span class="cc">У: ' + x.c + '</span><span class="ck">К: ' + r0(x.k) + "</span></div></div>").join("") : '<div class="jr-hint">' + esc(N.werr || "В Open Food Facts такого нет. Нажми «Свой продукт» и впиши значения с этикетки — он сохранится в «Мои»") + "</div>") : "";
+  const web = N.webBusy ? '<div class="jr-hint">Ищу…</div>' : N.web ? (N.web.length ? '<div class="nu-wh">' + (N.web.length && /\(ИИ\)$/.test(N.web[0].n) ? 'Нашёл ИИ по сайтам (на 100 г, проверь):' : /\(Google\)$/.test(N.web[0].n) ? 'Из ответа Google (на 100 г, проверь):' : 'Open Food Facts (упаковки, значения с этикеток):') + '</div>' + N.web.map((x, i) => nuResRow(x, "nupickw", i)).join("") : '<div class="jr-hint">' + esc(N.werr || "В Open Food Facts такого нет. Нажми «Свой продукт» и впиши значения с этикетки — он сохранится в «Мои»") + "</div>") : "";
   const gp = N.gp ? '<div class="jr-box" style="margin:6px 0"><div class="jr-hint">Скопируй ответ «Режима ИИ» Google и вставь сюда — я вытащу КБЖУ на 100 г.</div><textarea id="nu-gp" class="inp" rows="3" style="width:100%" placeholder="Вставь ответ Google…"></textarea><button class="btn" data-a="nugparse" style="margin-top:6px">Разобрать</button></div>' : "";
-  return (N.q.trim() ? '<div class="jr-f nu-act" style="margin:0 0 4px"><button class="tool" data-a="nuweb" title="Open Food Facts — база упаковок">🌐 OFF</button><button class="tool" data-a="nuaifood" title="ИИ найдёт КБЖУ по сайтам">🤖 ИИ</button><button class="tool" data-a="nugoogle" title="Открыть Google (Режим ИИ), потом вставить ответ сюда">🔎 Google</button></div>' : "") + gp + (NF ? "" : '<div class="jr-hint">Загружаю базу продуктов…</div>') + res.map(nuFoodRow).join("") + (res.length ? "" : '<div class="jr-hint">' + (N.q.trim() ? "В базе не нашлось. Попробуй Open Food Facts, найди КБЖУ в Google и добавь через «Свой продукт»." : N.tab === "mine" ? "Своих продуктов пока нет." : "Начни вводить название.") + "</div>") + web;
+  const net = N.q.trim() ? '<div class="nu-net"><span>Нет нужного?</span><button class="tool" data-a="nuweb" title="Open Food Facts — база упаковок">База упаковок</button><button class="tool" data-a="nuaifood" title="ИИ найдёт КБЖУ по сайтам">Спросить ИИ</button><button class="tool" data-a="nugoogle" title="Открыть Google (Режим ИИ), потом вставить ответ сюда">Google</button></div>' : "", k0 = res.findIndex(x => !x.w), grp = t => '<div class="nu-gr">' + t + "</div>";
+  const list = N.tab === "all" && res.length ? (res[0].w ? grp("Ешь часто") : "") + res.map((x, i) => (i === k0 && i > 0 ? grp(N.q.trim() ? "Остальные продукты" : "Мои продукты") : "") + nuFoodRow(x, i)).join("") : res.map(nuFoodRow).join("");
+  return (NF ? "" : '<div class="jr-hint">Загружаю базу продуктов…</div>') + list + (res.length ? "" : '<div class="jr-hint">' + (N.q.trim() ? "В базе не нашлось. Попробуй Open Food Facts, найди КБЖУ в Google и добавь через «Свой продукт»." : N.tab === "mine" ? "Своих продуктов пока нет." : "Начни вводить название.") + "</div>") + net + gp + web;
 }
 function nuSheetHTML() {
   const N = NUN(); if (!N.sheet) return "";
@@ -7285,22 +7304,19 @@ function nuSheetHTML() {
   if (N.sheet === "pick") {
     title = "Что съел?";
     const resHTML = nuPickRes();
-    const tabs = [["all", "Все"], ["recent", "Недавние"], ["mine", "Мои"]].map(t => '<button class="jr-chip' + (N.tab === t[0] ? " on" : "") + '" data-a="nutab" data-v="' + t[0] + '">' + t[1] + "</button>").join("");
-    body = '<div class="jr-f"><input id="nu-q" class="inp" style="flex:1;min-width:0" placeholder="Поиск: гречка, борщ, творог…" autocomplete="off" value="' + esc(N.q) + '"></div><div class="jr-chips" style="margin-top:8px">' + tabs + "</div>" +
-      '<div class="jr-f nu-act" style="margin:6px 0 2px"><button class="tool" data-a="nucustom">＋ Свой продукт</button><button class="tool" data-a="nuscan">📷 Штрихкод</button></div><div id="nu-resbox">' + resHTML + "</div>";
+    const tabs = [["all", "Частые"], ["recent", "Недавние"], ["mine", "Мои"]].map(t => '<button class="' + (N.tab === t[0] ? "on" : "") + '" data-a="nutab" data-v="' + t[0] + '">' + t[1] + "</button>").join("");
+    body = '<div class="nu-qw">' + ic("search", 18) + '<input id="nu-q" class="inp" placeholder="Гречка, борщ, творог…" autocomplete="off" value="' + esc(N.q) + '"></div><div class="nu-tb"><div class="sg2">' + tabs + '</div><button class="tool" data-a="nucustom">' + ic("plus", 16) + ' Свой</button><button class="tool" data-a="nuscan">' + ic("scan", 17) + ' Штрихкод</button></div><div id="nu-resbox">' + resHTML + "</div>";
   } else if (N.sheet === "grams") {
     const s = N.sel, v = nuGV(), T0 = nuTargets(N.day), base = nuSum(nuEntries(N.day));
-    title = "Съесть";
-    const mf = (id, label, key, tg) => '<div class="nu-fr"><span>' + label + '</span><div class="nu-mf"><input id="nu-' + id + '" class="inp" inputmode="decimal" autocomplete="off" value="' + r1(v[key]) + '"><span class="nu-mht" id="nu-h' + id + '">' + r0(base[key] + v[key]) + "/" + r0(tg) + "</span></div></div>";
-    const opts = '<option value="">—</option>' + (s.u || []).map(u => '<option value="' + u[1] + '"' + (String(F.g) === String(u[1]) ? " selected" : "") + ">" + esc(u[0]) + " · " + u[1] + " г</option>").join("");
-    body = '<div class="nu-fr"><span>Время</span><div class="nu-fc"><input id="nu-t" class="inp" type="time" value="' + esc(F.t || "") + '"><button class="nu-ib" data-a="nunow" title="Сейчас">' + ic("clock", 20) + "</button></div></div>" +
-      '<div class="nu-fr"><span>Продукт</span><div class="nu-fc"><input class="inp nu-pn" readonly data-a="nuback" value="' + esc(s.n) + '"><button class="nu-ib" data-a="nuback" title="Найти другой">' + ic("search", 20) + '</button><button class="nu-ib" data-a="nucustom" title="Свой продукт">' + ic("plus", 20) + "</button></div></div>" +
-      '<div class="nu-fr"><span>Порция</span><div class="nu-fc"><select id="nu-por" class="inp">' + opts + "</select></div></div>" +
-      '<div class="nu-fr"><span class="nu-red">Вес, г</span><div class="nu-fc"><input id="nu-g" class="inp nu-gi" inputmode="decimal" autocomplete="off" value="' + esc(F.g) + '"><button class="nu-ib" data-a="nugstep" data-v="10">' + ic("plus", 20) + '</button><button class="nu-ib" data-a="nugstep" data-v="-10"><b style="font-size:22px;line-height:1">−</b></button></div></div>' +
-      '<hr class="nu-hr">' + mf("mp", "Белки", "p", T0.p) + mf("mf", "Жиры", "f", T0.f) + mf("mc", "Углеводы", "c", T0.c) + mf("mk", "Калории", "kcal", T0.kcal) + '<hr class="nu-hr">' +
-      '<div class="nu-per">' + esc(s.n) + " &nbsp;" + r1(s.p) + " / " + r1(s.f) + " / " + r1(s.c) + " / " + r0(s.k) + " ккал на 100 грамм</div>" +
+    title = s.n;
+    const mf = (id, label, key, tg) => '<label class="nu-mf"><span>' + label + '</span><input id="nu-' + id + '" class="inp" inputmode="decimal" autocomplete="off" value="' + r1(v[key]) + '"><small id="nu-h' + id + '">' + r0(base[key] + v[key]) + "/" + r0(tg) + "</small></label>";
+    const por = (s.u || []).slice(0, 6).map(u => '<button data-a="nugp" data-v="' + u[1] + '">' + esc(u[0]) + " <small>" + u[1] + " г</small></button>").join("");
+    body = '<div class="nu-gw"><button class="ibtn" data-a="nugstep" data-v="-10" title="Меньше на 10 г" aria-label="Меньше на 10 г">' + ic("minus", 22) + '</button><label><input id="nu-g" class="inp nu-gi" inputmode="decimal" autocomplete="off" aria-label="Вес, г" value="' + esc(F.g) + '"><span>г</span></label><button class="ibtn" data-a="nugstep" data-v="10" title="Больше на 10 г" aria-label="Больше на 10 г">' + ic("plus", 22) + "</button></div>" +
+      (por ? '<div class="nu-por">' + por + "</div>" : "") +
+      '<div class="nu-mfs">' + mf("mk", "Ккал", "kcal", T0.kcal) + mf("mp", "Белки", "p", T0.p) + mf("mf", "Жиры", "f", T0.f) + mf("mc", "Углеводы", "c", T0.c) + '</div><div class="nu-per">Под цифрами: сколько выйдет за день и цель. На 100 г: ' + r0(s.k) + " ккал, Б " + rc(s.p) + "  Ж " + rc(s.f) + "  У " + rc(s.c) + "</div>" +
+      '<div class="nu-tr"><span>Время</span><input id="nu-t" class="inp" type="time" value="' + esc(F.t || "") + '"><button class="tool" data-a="nunow">Сейчас</button></div>' +
       (s.web ? '<label class="nu-chk"><input type="checkbox" id="nu-save"' + (F.save === false ? "" : " checked") + '> Сохранить в «Мои»</label>' : "") +
-      '<div class="nu-pink">Нажмите на ✓, чтобы добавить продукт в приёмы пищи</div><button class="nu-fab2" data-a="nuok" title="Добавить">' + ic("check", 28) + "</button>";
+      '<button class="btn nu-go" data-a="nuok">Добавить</button>';
   } else if (N.sheet === "stats") {
     title = "Графики"; body = nuStatsHTML();
   } else if (N.sheet === "custom") {
@@ -7335,7 +7351,7 @@ function nuSheetHTML() {
     title = "Вода, мл";
     body = '<div class="jr-f">' + inp("wx", "250", "text", 'inputmode="numeric" style="flex:1"') + '<button class="btn" data-a="nuwxok">Добавить</button></div>';
   }
-  const hdr = N.sheet === "grams" ? '<button class="ibtn" data-a="nuback" title="К поиску">' + ic("arrowl", 22) + '</button><b class="nu-st" style="flex:1;margin-left:6px">' + esc(title) + '</b><button class="ibtn" data-a="nuok" title="Добавить">' + ic("check", 24) + "</button>" : '<b class="nu-st">' + esc(title) + "</b>" + close;
+  const hdr = N.sheet === "grams" ? '<button class="ibtn" data-a="nuback" title="К поиску">' + ic("arrowl", 22) + '</button><b class="nu-st" style="flex:1;margin-left:6px">' + esc(title) + "</b>" + close : '<b class="nu-st">' + esc(title) + "</b>" + close;
   return '<div class="nu-sheet"><div class="nu-card"><div class="nu-sh">' + hdr + '</div><div class="nu-sb">' + body + "</div></div></div>";
 }
 function nuGV() {
@@ -7369,7 +7385,7 @@ function nuStatsHTML() {
   const ws = Object.values(S.weight_log).sort((a, b) => a.day.localeCompare(b.day)).slice(-30);
   return '<div class="jr-st">Калории за 14 дней</div><svg viewBox="0 0 ' + W + " " + H + '" style="width:100%">' + bars + '<line x1="0" x2="' + W + '" y1="' + ty.toFixed(1) + '" y2="' + ty.toFixed(1) + '" stroke="currentColor" stroke-dasharray="4 3" opacity=".5"/><text x="' + (W - 2) + '" y="' + (ty - 3).toFixed(1) + '" font-size="8" text-anchor="end" fill="currentColor" opacity=".7">цель ' + r0(tg.kcal) + "</text></svg>" +
     '<div class="nu-per">' + (w.length ? "В среднем " + r0(avg("kcal")) + " ккал, белка " + r0(avg("p")) + " г · в норме (±10%) " + ok + " из " + w.length + " дн." : "Пока нет записей за 14 дней") + "</div>" +
-    '<div class="jr-st" style="margin-top:14px">Вес</div>' + nuWeightChart(ws) + '<button class="btn jr-go" data-a="nuai" style="margin-top:12px">🤖 ИИ-разбор питания</button>' + aiBox(N.ai) + nuRepHTML();
+    '<div class="jr-st" style="margin-top:14px">Вес</div>' + nuWeightChart(ws) + '<button class="btn jr-go" data-a="nuai" style="margin-top:12px">ИИ-разбор питания</button>' + aiBox(N.ai) + nuRepHTML();
 }
 const nuRepMd = t => esc(t).replace(/^#{1,3} (.+)$/gm, '<div class="jr-st" style="margin:12px 0 4px">$1</div>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^[-•] (.+)$/gm, '<div style="padding-left:14px;text-indent:-12px">• $1</div>').replace(/\n(?!<div)/g, "<br>");
 const nuRepSaved = () => Object.values(S.user_settings).filter(r => r.key && r.key.indexOf("nutrep") === 0 && r.data && r.data.text).map(r => ({ id: r.id, day: r.data.day, from: r.data.from, to: r.data.to, text: r.data.text, at: r.created_at || "" })).sort((a, b) => (b.at + b.day).localeCompare(a.at + a.day));
@@ -7385,7 +7401,7 @@ function nuRepHTML() {
   const saved = nuRepSaved(), cur = N.rrep && !N.rrep.busy && !N.rrep.err ? N.rrep.id : null, show = N.repOpen || (!N.rrep && saved[0] ? saved[0].id : null);
   const hist = saved.map(r => { const open = (show || cur) === r.id; return '<div class="nu-meal" style="--mc:#3d8fe0;margin-top:8px"><div class="nu-head" data-a="nurepopen" data-id="' + r.id + '"><div class="nu-mh"><span class="nu-mt">' + esc(jrShort(r.day)) + " · " + esc(jrShort(r.from)) + "–" + esc(jrShort(r.to)) + '</span><button class="ibtn" data-a="nurepdel" data-id="' + r.id + '" title="Удалить разбор">' + ic("x", 16) + "</button></div></div>" + (open ? '<div class="jr-ai" style="margin:6px 0">' + nuRepMd(r.text) + "</div>" : "") + "</div>"; }).join("");
   const rep = !N.rrep ? "" : N.rrep.busy ? '<div class="jr-ai">Анализирую питание, ~20–40 секунд…</div>' : N.rrep.err ? '<div class="jr-ai">Не получилось: ' + esc(N.rrep.err === "setup" ? "ИИ не подключён" : N.rrep.err) + "</div>" : "";
-  return '<div class="jr-st" style="margin-top:18px">Полезно ли я питаюсь</div><div class="jr-hint">Разбор за период с опорой на нормы ВОЗ, EFSA и Минздрава РФ.</div><div class="jr-chips" style="margin-top:8px">' + chips + "</div>" + dates + '<div class="jr-f" style="margin-top:10px"><button class="btn jr-go" data-a="nurep">📊 Разобрать питание</button><button class="btn ghost" data-a="nurepcopy" title="Скопировать данные и промпт, открыть Gemini">Gemini вручную</button></div>' + rep + (hist ? '<div class="jr-st" style="margin-top:14px">Сохранённые разборы</div>' + hist : "");
+  return '<div class="jr-st" style="margin-top:18px">Полезно ли я питаюсь</div><div class="jr-hint">Разбор за период с опорой на нормы ВОЗ, EFSA и Минздрава РФ.</div><div class="jr-chips" style="margin-top:8px">' + chips + "</div>" + dates + '<div class="jr-f" style="margin-top:10px"><button class="btn jr-go" data-a="nurep">Разобрать питание</button><button class="btn ghost" data-a="nurepcopy" title="Скопировать данные и промпт, открыть Gemini">Gemini вручную</button></div>' + rep + (hist ? '<div class="jr-st" style="margin-top:14px">Сохранённые разборы</div>' + hist : "");
 }
 function nuRepData() {
   const rg = nuRepRange(), days = [], foods = {}, P0 = nuProf(), tg = nuTargets(rg.to);
@@ -7417,7 +7433,7 @@ function nuInput(el) {
   const N = NUN(), id = el.id.slice(3);
   if (id === "q") { N.q = el.value; N.web = null; N.werr = ""; clearTimeout(N._qt); N._qt = setTimeout(() => { const bx = $("nu-resbox"); if (bx) bx.innerHTML = nuPickRes(); }, 150); return; }
   N.f[id] = el.type === "checkbox" ? el.checked : el.value;
-  if (N.sheet === "grams" && id === "g") { nuGClear(); const pr = $("nu-por"); if (pr) pr.value = ""; nuGRefresh(); }
+  if (N.sheet === "grams" && id === "g") { nuGClear(); nuGRefresh(); }
   else if (N.sheet === "grams" && id === "por") { if (el.value) { N.f.g = el.value; const gi = $("nu-g"); if (gi) gi.value = el.value; nuGClear(); nuGRefresh(); } }
   else if (N.sheet === "grams" && /^m[pfck]$/.test(id)) { nuGRefresh(id); }
   else if (/^c[nkpfcu]$/.test(id)) { const pv = $("nu-cprev"); if (pv) pv.textContent = nuCustomPrev(); }
@@ -7736,11 +7752,20 @@ function init() {
       if (id === "nu-bc") { e.preventDefault(); acts.nubc(); return; }
     }
     if (e.key === "Escape") {
+      if (escView()) { e.preventDefault(); return; }
       if (ui.jr && ui.jr.qt) { ui.jr.qt = null; render(); return; }
       if (ui.nu && ui.nu.sheet) { nuClose(); } else if (ui.pop) { closePop(); render(); } else if (ui.qa) { ui.qa = null; render(); } else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; render(); }
       else if (ui.q) { acts.qclear(); } else if (selId) { selId = null; render(); }
     }
   });
+  /* Esc, когда курсор не в поле: меню журнала и окна питания (на шаг назад, потом закрыть) */
+  function escView() {
+    if (ui.pop || ui.settings) return false;
+    if (view === "journal" && ui.jr && ui.jr.menu) { ui.jr.menu = false; render(); return true; }
+    if (view === "food" && ui.nu && ui.nu.sheet) { if (["grams", "custom", "scan"].indexOf(ui.nu.sheet) >= 0) acts.nuback(); else nuClose(); return true; }
+    return false;
+  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && escView()) e.preventDefault(); });
   /* перетаскивание задачи на список */
   app.addEventListener("dragstart", e => { const r = e.target.closest && e.target.closest(".taskrow"); if (r) { e.dataTransfer.setData("text/plain", ui.multi && ui.multi[r.dataset.id] && mIds().length > 1 ? mIds().join(",") : r.dataset.id); e.dataTransfer.effectAllowed = "move"; ui.dragId = r.dataset.id; } });
   app.addEventListener("dragstart", e => { const r = e.target.closest && e.target.closest(".frow[data-t]"); if (r) { ui.fdrag = { t: r.dataset.t, i: +r.dataset.i }; e.dataTransfer.setData("text/plain", "file"); e.dataTransfer.effectAllowed = "move"; } });
@@ -7887,7 +7912,7 @@ function loadJrs() {
   if (jrsLoading || JRSM) return; jrsLoading = true;
   const ok = () => { try { JRSM = window.JRS_INIT({ S, esc, render, toast, jrState, jrDay, jrKind, jrMinOf, fmtDurM, hm, minOf, MONS, WDS, MSH, MFULL, todayISO, addDays, parseISO, pad2, acts, isMobile }); } catch (e) { console.error(e); toast("Не удалось открыть поиск"); } jrsLoading = false; render(); };
   if (window.JRS_INIT) return ok();
-  const sc = document.createElement("script"); sc.src = "jrsearch.js"; sc.onload = ok; sc.onerror = () => { jrsLoading = false; toast("Нет связи: поиск не загрузился"); }; document.head.appendChild(sc);
+  const sc = document.createElement("script"); sc.src = "jrsearch.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { jrsLoading = false; toast("Нет связи: поиск не загрузился"); }; document.head.appendChild(sc);
 }
 Object.assign(acts, {
   jrsr() { const J = jrState(); J.sr = true; J.menu = false; J.mk = false; J.sum = false; J.an = false; J.tg = false; J.hist = false; J.cz = null; J.edit = null; loadJrs(); render(); setTimeout(() => { const q = $("jrs-q"); if (q) q.focus(); }, 30); },
