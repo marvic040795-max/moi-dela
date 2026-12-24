@@ -378,6 +378,7 @@ table.hm td{background-color:transparent}
 .cl{overflow-y:auto;flex:1;min-height:0;border-top:1px solid var(--ln);overscroll-behavior:contain}.cx{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;text-align:left;border-bottom:1px solid var(--ln)}.cx small{width:52px;flex:none}.cx span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cx b{white-space:nowrap;font-weight:600}
 .cf{display:flex;gap:8px;padding-top:12px}.cf .btn{display:flex;align-items:center;justify-content:center;gap:7px;height:48px}.cf .btn:first-child{flex:1}
 @media (max-height:600px){#main.noscr{overflow-y:auto}.ring{margin-bottom:70px}}
+.inst{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:60;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:11px;padding:12px;border-radius:18px;background:var(--card);border:1px solid var(--ln);box-shadow:0 8px 30px rgba(0,0,0,.45)}.inst img{border-radius:12px;flex:none}.ix{flex:1;min-width:0}.ix b{display:block}.ix small{display:block;font-size:13px;color:var(--sub);line-height:1.35}.inst{flex-wrap:wrap}.inst .btn{flex:1 0 100%;order:9;height:48px}.ixx{width:40px;height:44px;flex:none;color:var(--sub);display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -1469,7 +1470,7 @@ function moreHTML() {
     '<button class="set" data-a="fullsync"><span>🔄</span><span style="flex:1">Полная синхронизация</span></button>' +
     '<a class="set" href="https://moi-dela-app.pages.dev/" style="color:inherit;text-decoration:none"><span>✅</span><span style="flex:1">Мои дела</span></a>' +
     '<button class="set" data-a="logout"><span>🚪</span><span style="flex:1">Выйти</span></button>' +
-    '<div class="empty" style="font-size:.8em">Версия 70 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
+    '<div class="empty" style="font-size:.8em">Версия 71 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
 }
 /* ---- справочник цен ---- */
 const rub = n => { n = +n || 0; return (n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; };
@@ -2235,6 +2236,17 @@ document.addEventListener("change", async e => {
   }
   if (e.target.id === "s-cat" && ui.sheet) ui.sheet.cat = e.target.value;
 });
+
+/* ============ установка по ссылке из «Моих дел» (?install=1) ============ */
+(function () {
+  if (!/[?&]install=1\b/.test(location.search)) return; try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  if (matchMedia("(display-mode: standalone)").matches) return;   // уже открыто как приложение
+  let ev = null; const e = document.createElement("div"); e.className = "inst"; e.setAttribute("role", "dialog"); e.setAttribute("aria-label", "Установка приложения");
+  const draw = () => { e.innerHTML = '<img src="icon-192.png" alt="" width="46" height="46"><div class="ix"><b>Мои траты</b><small>' + (ev ? "Появится на главном экране и будет обновляться само" : /Android|iPhone|iPad/i.test(navigator.userAgent) ? "Меню Chrome ⋮ → «Добавить на главный экран» → «Установить». Если приложение уже стоит, открой его с главного экрана" : "Открой эту страницу в Chrome на телефоне: moi-traty.pages.dev") + "</small></div>" + (ev ? '<button class="btn" data-i="go">Установить</button>' : "") + '<button class="ixx" data-i="x" aria-label="Закрыть">' + uiS('<path d="M6 6l12 12M18 6l-12 12"/>', 20) + "</button>"; };
+  e.addEventListener("click", async x => { const b = x.target.closest("[data-i]"); if (!b) return; x.stopPropagation(); if (b.dataset.i === "x") { e.remove(); return; } if (!ev) return; const p = ev; ev = null; p.prompt(); const r = await p.userChoice.catch(() => null); if (r && r.outcome === "accepted") e.remove(); else draw(); });
+  addEventListener("beforeinstallprompt", x => { x.preventDefault(); ev = x; draw(); }); addEventListener("appinstalled", () => { e.remove(); toast("Установлено: ищи «Траты» на главном экране", "ok", 4000); });
+  draw(); document.body.appendChild(e);
+})();
 
 /* ============ старт ============ */
 async function rcpShared() {
