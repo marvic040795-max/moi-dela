@@ -979,7 +979,7 @@ function topBar(withRange, back) {
   // месяц посередине, соседние — короткой подписью по краям; переключается свайпом (на ПК — кликом по соседнему)
   const t = ui.rg.t, arrows = t !== "all" && t !== "int", y0 = " " + new Date().getFullYear(), sh = n => { const d = new Date(rgBounds(ui.rg, n)[0]); return t === "m" ? MONS_S[d.getMonth()] : t === "y" ? String(d.getFullYear()) : ""; };
   const nextOK = arrows && rgBounds(ui.rg, 1)[0] <= Date.now(), lbl = rgLabel(), L = lbl.endsWith(y0) && t !== "y" ? lbl.slice(0, -5) : lbl;
-  return '<div class="hdr"><div class="mrow">' + (arrows ? '<button class="mn l" data-a="mprev" aria-label="Предыдущий период">‹ ' + sh(-1) + "</button>" : "") + '<button class="mc' + (L.length > 16 ? " lg" : "") + '" data-a="pickrange" title="Выбрать период">' + esc(L) + uiS(UD.cd, 17, 2.2) + "</button>" + (nextOK ? '<button class="mn r" data-a="mnext" aria-label="Следующий период">' + sh(1) + " ›</button>" : "") + '</div><button class="hb" data-a="search" aria-label="Поиск">' + UI.search + "</button>" + gear + "</div>";
+  return '<div class="hdr"><button class="hb" data-a="pickrange" aria-label="Выбрать период: день, месяц, год" title="Период: день, месяц, год">' + UI.filter + '</button><div class="mrow">' + (arrows ? '<button class="mn l" data-a="mprev" aria-label="Предыдущий период">‹ ' + sh(-1) + "</button>" : "") + '<button class="mc' + (L.length > 16 ? " lg" : "") + '" data-a="pickrange" title="Выбрать период">' + esc(L) + uiS(UD.cd, 17, 2.2) + "</button>" + (nextOK ? '<button class="mn r" data-a="mnext" aria-label="Следующий период">' + sh(1) + " ›</button>" : "") + '</div><button class="hb" data-a="search" aria-label="Поиск">' + UI.search + "</button>" + gear + "</div>";
 }
 function sect(cx, cy, r0, r1, a0, a1, col) {   // кольцевой сектор (углы в градусах от 12 часов по часовой)
   if (a1 - a0 >= 359.9) return '<path fill-rule="evenodd" fill="' + col + '" d="M' + (cx - r1) + " " + cy + "a" + r1 + " " + r1 + " 0 1 0 " + 2 * r1 + " 0a" + r1 + " " + r1 + " 0 1 0 " + -2 * r1 + " 0zM" + (cx - r0) + " " + cy + "a" + r0 + " " + r0 + " 0 1 1 " + 2 * r0 + " 0a" + r0 + " " + r0 + " 0 1 1 " + -2 * r0 + ' 0z"/>';
@@ -1471,7 +1471,7 @@ function moreHTML() {
     '<button class="set" data-a="fullsync"><span>🔄</span><span style="flex:1">Полная синхронизация</span></button>' +
     '<a class="set" href="https://moi-dela-app.pages.dev/" style="color:inherit;text-decoration:none"><span>✅</span><span style="flex:1">Мои дела</span></a>' +
     '<button class="set" data-a="logout"><span>🚪</span><span style="flex:1">Выйти</span></button>' +
-    '<div class="empty" style="font-size:.8em">Версия 72 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
+    '<div class="empty" style="font-size:.8em">Версия 73 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
 }
 /* ---- справочник цен ---- */
 const rub = n => { n = +n || 0; return (n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; };
