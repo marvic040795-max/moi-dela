@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "25.12 19:50";
+const BUILD = "25.12 21:31";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -730,13 +730,14 @@ function setSync(state, msg) { sync = { state, msg: msg || "" }; updateSyncUI();
 function netPill() {
   let b = document.getElementById("netpill");
   if (!b) {
-    if (!document.getElementById("netpill-css")) { const st = document.createElement("style"); st.id = "netpill-css"; st.textContent = "#netpill{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8000;font:600 11px/1 system-ui,sans-serif;padding:5px 9px;border-radius:12px;background:rgba(255,255,255,.92);color:#166534;border:1px solid rgba(22,101,52,.25);box-shadow:0 1px 6px rgba(0,0,0,.15);pointer-events:none;white-space:nowrap}#netpill.off{background:#b45309;color:#fff;border-color:#b45309}"; document.head.appendChild(st); }
+    if (!document.getElementById("netpill-css")) { const st = document.createElement("style"); st.id = "netpill-css"; st.textContent = "#netpill{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8000;font:600 11px/1 system-ui,sans-serif;padding:5px 9px;border-radius:12px;background:rgba(255,255,255,.92);color:#166534;border:1px solid rgba(22,101,52,.25);box-shadow:0 1px 6px rgba(0,0,0,.15);pointer-events:none;white-space:nowrap}#netpill::before{content:\"\";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}#netpill.off::before{background:#fff}#netpill.off{background:#b45309;color:#fff;border-color:#b45309}"; document.head.appendChild(st); }
     b = document.createElement("div"); b.id = "netpill"; document.body.appendChild(b);
   }
   const off = navigator.onLine === false || (sync.state === "err" && /нет связи|офлайн/i.test(sync.msg || ""));
   const n = typeof pendCount === "function" && S.user ? pendCount() : 0;
-  b.className = "off";
-  b.textContent = (off ? "Нет связи" : "Не отправляется") + (n ? " · ждёт отправки: " + n : ""); b.style.display = off || (n && sync.state === "err") ? "" : "none";
+  const bad = off || (n && sync.state === "err");
+  b.className = bad ? "off" : "";
+  b.textContent = (off ? "офлайн" : bad ? "не отправляется" : "онлайн") + (n ? " · ждёт отправки: " + n : ""); b.style.display = "";
 }
 function updateSyncUI() {
   netPill();
