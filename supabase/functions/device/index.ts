@@ -92,7 +92,19 @@ Deno.serve(async (req) => {
     ]);
     let vcfg: unknown = null;   // настройки голосового добавления (общие для сайта и телефона)
     try { const vr = await fetch(base + "user_settings?select=data&user_id=eq." + uid + "&key=eq.voice:cfg", { headers: hd }); if (vr.ok) vcfg = ((await vr.json())[0] || {}).data || null; } catch { /* без настроек */ }
-    return ok({ rem: (rem || []).map((x: any) => ({ ...x, at: Date.parse(x.remind_at) })), tasks, lists, vcfg, today: ymdz(Date.now()), now: Date.now() });
+    let fdirs: string[] = [];   // папки раздела «Файлы» — для выбора в «Поделиться»
+    try {
+      const names = new Set<string>();
+      const ur = await fetch(base + "user_settings?select=data&user_id=eq." + uid + "&key=eq.ui:common", { headers: hd });
+      if (ur.ok) for (const d of (((await ur.json())[0] || {}).data?.pr?.fdirs || [])) if (typeof d === "string" && d) names.add(d);
+      const fl = (lists || []).find((l: any) => /файлы$/i.test(String(l.name || "").trim()));
+      if (fl) {
+        const tr = await fetch(base + "tasks?select=files&user_id=eq." + uid + "&list_id=eq." + fl.id + "&files=neq.%5B%5D&limit=1000", { headers: hd });
+        if (tr.ok) for (const t of await tr.json()) for (const f of (t.files || [])) if (f && f.dir) names.add(String(f.dir));
+      }
+      fdirs = [...names].sort((a, b) => a.localeCompare(b, "ru"));
+    } catch { /* без папок */ }
+    return ok({ fdirs, rem: (rem || []).map((x: any) => ({ ...x, at: Date.parse(x.remind_at) })), tasks, lists, vcfg, today: ymdz(Date.now()), now: Date.now() });
   }
   if (a === "lyrtr") {   // перевод текста песни на русский (запасной вариант, если нет перевода на сайте): тело {lines:[…]} -> {t:[…]} той же длины
     let b: any = {}; try { b = await req.json(); } catch { /* пусто */ }
@@ -426,13 +438,14 @@ Deno.serve(async (req) => {
     const task = tr.ok ? (await tr.json())[0] : null; if (!task) return ok({ error: "no task" }, 404);
     let nm = "Файл"; try { nm = decodeURIComponent(url.searchParams.get("name") || "") || nm; } catch { /* оставим по умолчанию */ }
     nm = nm.replace(/[\\/\r\n]/g, " ").trim().slice(0, 120) || "Файл";
+    const dir = (url.searchParams.get("dir") || "").replace(/[\\/\r\n]/g, " ").trim().slice(0, 60);
     const byCt: Record<string, string> = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf" };
     let ext = (nm.match(/\.[A-Za-z0-9]{1,8}$/) || [""])[0].toLowerCase();
     if (!ext && byCt[ct]) { ext = byCt[ct]; nm += ext; }
     const path = uid + "/" + tid + "/" + crypto.randomUUID() + ext;
     const ur = await fetch(SU + "/storage/v1/object/attachments/" + path, { method: "POST", headers: { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": ct }, body: bytes });
     if (!ur.ok) return ok({ error: "storage " + (await ur.text()).slice(0, 200) }, 500);
-    const files = (Array.isArray(task.files) ? task.files : []).concat([{ name: nm, path, size: bytes.length }]);
+    const files = (Array.isArray(task.files) ? task.files : []).concat([{ name: nm, path, size: bytes.length, at: new Date().toISOString(), ...(dir ? { dir } : {}) }]);
     const pr = await fetch(base + "tasks?id=eq." + tid + "&user_id=eq." + uid, { method: "PATCH", headers: { ...hd, Prefer: "return=minimal" }, body: JSON.stringify({ files }) });
     return pr.ok ? ok({ ok: true, path }) : ok({ error: "db " + (await pr.text()).slice(0, 200) }, 500);
   }

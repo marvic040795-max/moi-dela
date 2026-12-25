@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "25.12 21:31";
+const BUILD = "25.12 21:44";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -114,6 +114,7 @@ function srchHit(t) {
     if ((f.l && lid !== f.l) || (f.c && cat !== f.c) || (f.s && !t.starred && !(pt && pt.starred))) return 0;
   }
   if (qHas((t.title + " " + (t.category || "")).toLowerCase(), P)) return 2;
+  if (t.files && t.files.some(f => qHas(String(f.name).toLowerCase(), P))) return 2;
   return PR.sm === "a" && qHas(String(t.note || "").toLowerCase(), P) ? 1 : 0;
 }
 function srchSnip(t) {
@@ -595,6 +596,7 @@ const IC = {
   hourglass: '<path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 2 4l3 2-3 2a5 5 0 0 0-2 4v4M17 2v4a5 5 0 0 1-2 4l-3 2 3 2a5 5 0 0 1 2 4v4"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
   check: '<path d="M20 6L9 17l-5-5"/>', x: '<path d="M18 6L6 18M6 6l12 12"/>',
   minus: '<path d="M5 12h14"/>', undo2: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.500 8v8M16 8v8"/>',
   fplus: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/>',
@@ -1186,12 +1188,12 @@ function deleteList(id) {
   delete S.lists[id]; mark("lists", id, "d");
 }
 function deleteDoneIn(id) {
-  Object.values(S.tasks).filter(t => t.list_id === id && t.done).forEach(t => { delete S.tasks[t.id]; mark("tasks", t.id, "d"); });
+  Object.values(S.tasks).filter(t => t.list_id === id && t.done).forEach(t => { (t.files || []).forEach(f => trPut(f, t)); delete S.tasks[t.id]; mark("tasks", t.id, "d"); });
 }
 function deleteTask(id) {
   const t = S.tasks[id]; if (!t) return;
   snd("del");
-  if (t.files && t.files.length && sb) { try { sb.storage.from("attachments").remove(t.files.map(f => f.path)); } catch (e) {} }
+  (t.files || []).forEach(f => trPut(f, t));   // файлы не стираем — в корзину на 30 дней
   kidsOf(id).forEach(k => deleteTask(k.id));
   uRec(id, t); delete S.tasks[id]; mark("tasks", id, "d");
   if (selId === id) selId = null;
@@ -1208,7 +1210,7 @@ async function uploadFile(file, tid, dir) {
     let r = await xhrUpload(path, file, (l, tt) => { const a = UP.act[uk]; if (a) { a.loaded = l; a.total = tt || a.total; upTick(); } });
     if (r.error && r.net) r = await sb.storage.from("attachments").upload(path, file, { contentType: file.type || "application/octet-stream" });   // XHR не вышел (сеть/CORS) — штатный путь без процентов
     if (r.error) { toast("Не загрузилось: " + (/bucket/i.test(r.error.message) ? "нет хранилища — выполните migration_v2.sql" : /size|large|exceed/i.test(r.error.message) ? "файл слишком большой для хранилища" : r.error.message)); return false; }
-    const cur = S.tasks[t.id] || t; ui.st = undefined; upd(t.id, { files: (cur.files || []).concat([dir ? { name: file.name, path, size: file.size, dir } : { name: file.name, path, size: file.size }]) }); render(); toast("Файл добавлен"); return true;
+    const cur = S.tasks[t.id] || t; ui.st = undefined; upd(t.id, { files: (cur.files || []).concat([dir ? { name: file.name, path, size: file.size, at: nowISO(), dir } : { name: file.name, path, size: file.size, at: nowISO() }]) }); render(); toast("Файл добавлен"); return true;
   } catch (e) { toast("Не загрузилось: " + errText(e)); return false; }
   finally { delete UP.act[uk]; UP.done++; upTick(true); render(); }
 }
@@ -1265,20 +1267,20 @@ async function saveFileAs(f) {   // качаем сами и сохраняем 
 async function openFile(i) {
   const t = S.tasks[selId], f = t && t.files[i]; if (!f) return;
   if (isImg(f)) return viewImage(i);
+  if (isPdf(f)) return viewPdf(f);
   try {
     await saveFileAs(f);
   } catch (e) { toast("Не удалось открыть: " + errText(e)); }
 }
 async function removeFile(i) {
-  const t = S.tasks[selId], f = t && t.files[i]; if (!f) return;
-  try { await sb.storage.from("attachments").remove([f.path]); } catch (e) {}
-  ui.st = undefined; upd(t.id, { files: t.files.filter((x, k) => k !== i) }); render();
+  const t = S.tasks[selId]; if (!t || !t.files || !t.files[i]) return;
+  fTrash([{ t, i }]); render();
 }
 const isImg = f => /\.(png|jpe?g|gif|webp|bmp)$/i.test((f && f.name) || "");
 const IMGC = {};   // path → { url, exp } : подписанные ссылки на картинки (приватный бакет), живут ~50 минут
 const imgUrl = path => { const c = IMGC[path]; return c && c.exp > Date.now() ? c.url : ""; };
 function fileRowHTML(f, i) {
-  const del = '<button class="xbtn" data-a="delfile" data-i="' + i + '" title="Удалить">' + ic("trash", 15) + "</button>";
+  const del = '<button class="xbtn" data-a="delfile" data-i="' + i + '" title="В корзину">' + ic("trash", 15) + "</button>";
   if (isImg(f)) return '<div class="drow imgrow" data-a="openfile" data-i="' + i + '"><img class="athumb" data-path="' + esc(f.path) + '" alt="' + esc(f.name) + '" title="' + esc(f.name) + '"' + (imgUrl(f.path) ? ' src="' + esc(imgUrl(f.path)) + '"' : "") + ">" + del + "</div>" + (setTimeout(imgHydrate, 0), "");
   return '<div class="drow" data-a="openfile" data-i="' + i + '">' + ic("clip", 16) + '<span class="dtx" style="font-size:calc(14px*var(--z,1))">' + esc(f.name) + ' <span class="sub" style="color:var(--sub);font-size:calc(12px*var(--z,1))">' + fmtSize(f.size || 0) + "</span></span>" + del + "</div>";
 }
@@ -1328,12 +1330,79 @@ document.addEventListener("paste", e => {   // Ctrl+V: картинка/файл
   const named = fs.map(f => (/^image\//.test(f.type) && (!f.name || /^image\.\w+$/i.test(f.name))) ? new File([f], "Снимок " + z(d.getDate()) + "." + z(d.getMonth() + 1) + " " + z(d.getHours()) + "-" + z(d.getMinutes()) + (/jpe?g$/.test(f.type) ? ".jpg" : ".png"), { type: f.type }) : f);
   if (open) { uploadAll(named, selId); } else fileTransfer(named, view === "files" ? ui.fdir : null);   // в «Файлах» — в открытую папку
 });
+/* ----- корзина файлов: удалённое лежит 30 дней, из хранилища стирается только потом (или «Очистить») -----
+   Запись корзины — строка user_settings «ftrash:<путь>». Пока на путь ссылается задача (вернули Ctrl+Z), запись не показывается и файл не трогается. */
+const TRD = 30;
+const trId = path => huid((S.user ? S.user.id : "") + ":ftrash:" + path);
+const trRows = () => Object.values(S.user_settings).filter(r => r.key && r.key.indexOf("ftrash:") === 0 && r.data && r.data.path);
+const fileRefs = () => { const s = new Set(); Object.values(S.tasks).forEach(t => (t.files || []).forEach(f => s.add(f.path))); return s; };
+const trList = () => { const live = fileRefs(); return trRows().filter(r => !live.has(r.data.path)).sort((a, b) => String(b.data.del).localeCompare(String(a.data.del))); };
+function trPut(f, t) {
+  if (!S.user || !f || !f.path) return;
+  const id = trId(f.path); S.user_settings[id] = { id, key: "ftrash:" + f.path, data: Object.assign({}, f, { at: f.at || t.created_at || nowISO(), del: nowISO(), tid: t.id, title: t.title }), created_at: nowISO() }; mark("user_settings", id, "u");
+}
+const trDrop = r => { delete S.user_settings[r.id]; mark("user_settings", r.id, "d"); };
+function trRestore(paths) {
+  const want = new Set(paths), live = fileRefs(), by = {};
+  trRows().forEach(r => { if (!want.has(r.data.path)) return; if (live.has(r.data.path)) return trDrop(r); (by[r.data.tid] = by[r.data.tid] || []).push(r); });
+  let n = 0;
+  Object.keys(by).forEach(tid => {
+    const rows = by[tid], fl = rows.map(r => { const f = Object.assign({}, r.data); delete f.del; delete f.tid; delete f.title; return f; });
+    let t = S.tasks[tid];
+    if (!t) { let l = filesList(); if (!l) { l = { id: uid(), name: "Файлы", icon: "📎", position: listsArr().length, created_at: nowISO(), group_name: null, color: null }; S.lists[l.id] = l; mark("lists", l.id, "u"); } t = addTask({ list_id: l.id, title: rows[0].data.title || fl[0].name }); }
+    ui.st = undefined; upd(t.id, { files: (t.files || []).concat(fl) }); rows.forEach(trDrop); n += fl.length;
+  });
+  if (n) toast("Вернул файлов: " + n); render();
+}
+/* удалить насовсем: сначала убеждаемся по базе, что на файл не ссылается ни одна задача (в т.ч. не загруженная в память) */
+async function trPurge(rows) {
+  let n = 0;
+  for (const r of rows) {
+    const path = r.data.path;
+    if (fileRefs().has(path)) { trDrop(r); continue; }
+    if (!sb || !S.user || navigator.onLine === false || (P.tasks && P.tasks[r.data.tid])) continue;   // удаление задачи ещё не дошло до базы — позже
+    try {
+      const q = await sb.from("tasks").select("id").eq("user_id", S.user.id).contains("files", JSON.stringify([{ path }])).limit(1);
+      if (q.error || (q.data && q.data.length)) continue;
+      const x = await sb.storage.from("attachments").remove([path]); if (x && x.error) continue;
+      if (fSpaceHTML.last) delete fSpaceHTML.last[path]; if (ui.st && ui.st.paths) delete ui.st.paths[path]; trDrop(r); n++; ui.st = undefined;
+    } catch (e) {}
+  }
+  return n;
+}
+let trAutoDone = false;
+function trAuto() {   // раз за запуск: стираем то, что пролежало дольше 30 дней
+  if (trAutoDone || !sb || !S.user || navigator.onLine === false) return; trAutoDone = true;
+  const lim = Date.now() - TRD * 864e5, old = trRows().filter(r => Date.parse(r.data.del) < lim);
+  if (old.length) trPurge(old).then(n => { if (n && view === "files") render(); });
+}
+/* файлы списком [{t,i}] → в корзину; задача из «Файлов», в которой больше ничего нет, убирается вместе с ними */
+function fTrash(items, quiet) {
+  const by = {}, paths = [];
+  items.forEach(x => { const t = S.tasks[x.t.id], f = t && t.files && t.files[x.i]; if (f) { (by[t.id] = by[t.id] || new Set()).add(f.path); paths.push(f.path); } });
+  const l = filesList();
+  Object.keys(by).forEach(id => {
+    const t = S.tasks[id], set = by[id], rest = t.files.filter(f => !set.has(f.path));
+    if (!rest.length && l && t.list_id === l.id && !t.note && !(t.steps || []).length && !kidsOf(id).length) deleteTask(id);
+    else { t.files.forEach(f => { if (set.has(f.path)) trPut(f, t); }); ui.st = undefined; upd(id, { files: rest }); }
+  });
+  if (paths.length && !quiet) toast(paths.length > 1 ? "В корзине файлов: " + paths.length : "Файл в корзине", { buttons: [["Вернуть", () => trRestore(paths)]], ms: 7000 });
+  return paths;
+}
+
 /* ----- раздел «Файлы»: хранилище (внутри — задачи списка «Файлы», поэтому «Поделиться» с телефона и синк работают как раньше) ----- */
 const filesList = () => listsArr().find(x => /^файлы$/i.test(x.name));
+const fAt = x => String(x.f.at || x.t.created_at || "");   // дата файла: своя, у старых — дата задачи
+const fSorted = out => out.sort((a, b) => fAt(b).localeCompare(fAt(a)) || a.i - b.i);
 function filesAll() {
   const l = filesList(), out = []; if (!l) return out;
   Object.values(S.tasks).forEach(t => { if (t.list_id === l.id && !t.parent_id && t.files) t.files.forEach((f, i) => out.push({ f, t, i })); });
-  return out.sort((a, b) => String(b.t.created_at || "").localeCompare(String(a.t.created_at || "")) || a.i - b.i);
+  return fSorted(out);
+}
+function filesOther() {   // вложения обычных задач (вне списка «Файлы»)
+  const l = filesList(), out = [];
+  Object.values(S.tasks).forEach(t => { if ((!l || t.list_id !== l.id || t.parent_id) && t.files) t.files.forEach((f, i) => out.push({ f, t, i })); });
+  return fSorted(out);
 }
 const fDirs = () => { const s = new Set(PR.fdirs || []); filesAll().forEach(x => { if (x.f.dir) s.add(x.f.dir); }); return [...s].sort((a, b) => a.localeCompare(b, "ru")); };
 function fAddDir(n) { PR.fdirs = PR.fdirs || []; if (PR.fdirs.indexOf(n) < 0) { PR.fdirs.push(n); savePrefs(); } }
@@ -1350,33 +1419,78 @@ function fMoveDir(oldN, newN) {   // переименовать (newN) или р
 function fSetDir(t, i, dir) { const fl = t.files.map((x, k) => { if (k !== i) return x; const o = Object.assign({}, x); if (dir) o.dir = dir; else delete o.dir; return o; }); ui.st = undefined; upd(t.id, { files: fl }); }
 const fExt = f => ((f.name.match(/\.([A-Za-z0-9]{1,6})$/) || [, ""])[1] || "файл").toUpperCase();
 const fClr = e => /^(PDF)$/.test(e) ? "#d13438" : /^(XLS|XLSX|XLSM|CSV)$/.test(e) ? "#1e7e45" : /^(DOC|DOCX|RTF|TXT|MD)$/.test(e) ? "#2563c9" : /^(PPT|PPTX)$/.test(e) ? "#c4501b" : /^(DWG|DXF|STEP|STP|ZW1|EPL)$/.test(e) ? "#0e7c86" : /^(MP3|M4A|WAV|OGG|MP4|MOV|AVI|MKV)$/.test(e) ? "#8b3fc4" : "#69707a";   // цвет значка по типу файла
+const fHM = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+const fDay = d => d.getDate() + " " + MONS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
+const FMONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+function fGroup(iso) {   // заголовок группы по дате
+  if (!iso) return "Без даты";
+  const d = new Date(iso), D = isoLocal(d);
+  if (D === today) return "Сегодня"; if (D === addDays(today, -1)) return "Вчера"; if (D >= wkMon(today)) return "На этой неделе";
+  return FMONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
+}
+function fWhen(iso, grp) { if (!iso) return ""; const d = new Date(iso); return grp === "Сегодня" || grp === "Вчера" ? fHM(d) : fDay(d) + ", " + fHM(d); }
+const fThumb = f => isImg(f) ? '<img class="fthm athumb" data-path="' + esc(f.path) + '" alt=""' + (imgUrl(f.path) ? ' src="' + esc(imgUrl(f.path)) + '"' : "") + ">" : '<span class="fthm fico" style="--fc:' + fClr(fExt(f)) + '">' + esc(fExt(f).slice(0, 4)) + "</span>";
+let fSpaceBusy = false;
+function fSpaceHTML(trash) {   // сколько занято в хранилище (все вложения + корзина)
+  if (ui.st === undefined && sb && S.user && !fSpaceBusy) { fSpaceBusy = true; setTimeout(() => stLoad().finally(() => { fSpaceBusy = false; }), 0); }
+  if (ui.st && ui.st.paths) fSpaceHTML.last = ui.st.paths;
+  if (!fSpaceHTML.last) return "";
+  // по путям, а не суммой: файл, ушедший в корзину или только что загруженный, не считается дважды
+  const have = new Map(Object.entries(fSpaceHTML.last));
+  Object.values(S.tasks).forEach(t => (t.files || []).forEach(f => have.set(f.path, +f.size || 0)));
+  trash.forEach(r => have.set(r.data.path, +r.data.size || 0));
+  let used = 0; have.forEach(z => { used += z; });
+  const lim = stLimit(), pct = Math.min(100, used / lim * 100);
+  return '<span class="fspace" title="Все вложения и корзина. Лимит меняется в Настройках → Данные">занято ' + (used ? fmtSize(used) : "0") + " из " + fmtSize(lim) + '<i><b class="' + (pct > 90 ? "hi" : pct > 70 ? "mid" : "") + '" style="width:' + Math.max(2, pct) + '%"></b></i></span>';
+}
+const fCanSend = () => !!navigator.share && (isMobile() || (window.matchMedia && matchMedia("(pointer:coarse)").matches));
 function filesMainHTML(vi) {
-  const q = (ui.fq || "").trim().toLowerCase(), all = filesAll(), z = "var(--z,1)", so = ui.fsort || "date", dirs = fDirs();
+  setTimeout(trAuto, 50);
+  const q = (ui.fq || "").trim().toLowerCase(), tab = ui.ftab || "s", so = ui.fsort || "date", dirs = fDirs(), trash = trList();
   if (ui.fdir && dirs.indexOf(ui.fdir) < 0) ui.fdir = null;
-  const cur = ui.fdir || "";
-  let rows = q ? all.filter(x => x.f.name.toLowerCase().indexOf(q) >= 0) : all.filter(x => (x.f.dir || "") === cur);   // поиск — по всем папкам сразу
+  const cur = tab === "s" ? ui.fdir || "" : "", all = tab === "t" ? filesOther() : filesAll();
+  let rows = tab === "b" ? [] : q ? all.filter(x => x.f.name.toLowerCase().indexOf(q) >= 0) : tab === "t" ? all.slice() : all.filter(x => (x.f.dir || "") === cur);   // поиск — по всем папкам сразу
   if (so === "name") rows.sort((a, b) => a.f.name.localeCompare(b.f.name, "ru")); else if (so === "size") rows.sort((a, b) => (b.f.size || 0) - (a.f.size || 0));
-  const sl = ui.fsel, dt = iso => { if (!iso) return ""; const d = new Date(iso); return d.getDate() + " " + MONS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
-  const row = x => '<div class="frow' + (sl && sl.t === x.t.id && sl.i === x.i ? " on" : "") + '"' + (isMobile() ? "" : ' draggable="true"') + ' data-a="fsel" data-t="' + x.t.id + '" data-i="' + x.i + '">' +
-    (isImg(x.f) ? '<img class="fthm athumb" data-path="' + esc(x.f.path) + '" alt=""' + (imgUrl(x.f.path) ? ' src="' + esc(imgUrl(x.f.path)) + '"' : "") + ">" : '<span class="fthm fico" style="--fc:' + fClr(fExt(x.f)) + '">' + esc(fExt(x.f).slice(0, 4)) + "</span>") +
-    '<div class="fmid"><div class="fnm" title="' + esc(x.f.name) + '">' + esc(x.f.name) + '</div><div class="fsb">' + fmtSize(x.f.size || 0) + (x.t.created_at ? " · " + dt(x.t.created_at) : "") + (q && x.f.dir ? " · папка «" + esc(x.f.dir) + "»" : "") + '</div></div>' +
-    '<button class="ibtn fdlb" data-a="fdl" data-t="' + x.t.id + '" data-i="' + x.i + '" title="Скачать">' + ic("dl", 18) + '</button><button class="ibtn fdlb fdelb" data-a="fdel" data-t="' + x.t.id + '" data-i="' + x.i + '" title="Удалить">' + ic("trash", 18) + "</button></div>";
+  ui.fvis = rows.map(x => x.f.path);
+  const sel = ui.fm, picked = sel ? rows.filter(x => sel[x.f.path]) : [], sl = ui.fsel, mob = isMobile();
+  let grp = null;
+  const row = x => {
+    const on = sel ? !!sel[x.f.path] : sl && sl.t === x.t.id && sl.i === x.i;
+    let head = "", g = "";
+    if (so === "date") { g = fGroup(fAt(x)); if (g !== grp) { grp = g; head = '<div class="fgrp">' + esc(g) + "</div>"; } }
+    return head + '<div class="frow' + (on ? " on" : "") + '"' + (mob || tab !== "s" || sel ? "" : ' draggable="true"') + ' data-a="fsel" data-t="' + x.t.id + '" data-i="' + x.i + '" data-p="' + esc(x.f.path) + '">' +
+      (sel ? '<span class="fck' + (on ? " on" : "") + '">' + ic("check", 14) + "</span>" : "") + fThumb(x.f) +
+      '<div class="fmid"><div class="fnm" title="' + esc(x.f.name) + '">' + esc(x.f.name) + '</div><div class="fsb">' + fmtSize(x.f.size || 0) + (fAt(x) ? " · " + fWhen(fAt(x), g) : "") + (q && x.f.dir ? " · папка «" + esc(x.f.dir) + "»" : "") + (tab === "t" ? " · из «" + esc((x.t.title || "без названия").slice(0, 60)) + "»" : "") + "</div></div>" +
+      (sel ? "" : '<button class="ibtn fdlb" data-a="fdl" data-t="' + x.t.id + '" data-i="' + x.i + '" title="Скачать">' + ic("dl", 18) + '</button><button class="ibtn fdlb fdelb" data-a="fdel" data-t="' + x.t.id + '" data-i="' + x.i + '" title="В корзину">' + ic("trash", 18) + "</button>") + "</div>";
+  };
   const drow = n => { const fs = all.filter(x => x.f.dir === n), e = esc(n); return '<div class="frow fdirrow" data-a="fdopen" data-n="' + e + '"><span class="fthm fico fdir">' + ic("folder", 21) + '</span><div class="fmid"><div class="fnm" title="' + e + '">' + e + '</div><div class="fsb">' + (fs.length ? fs.length + " шт. · " + fmtSize(fs.reduce((a, x) => a + (x.f.size || 0), 0)) : "пусто") + '</div></div>' +
     '<button class="ibtn fdlb" data-a="fdren" data-n="' + e + '" title="Переименовать">' + ic("pen", 18) + '</button><button class="ibtn fdlb fdelb" data-a="fddel" data-n="' + e + '" title="Удалить папку (файлы вернутся в корень)">' + ic("trash", 18) + "</button></div>"; };
+  const trRow = r => { const d = r.data, left = Math.max(0, Math.ceil((Date.parse(d.del) + TRD * 864e5 - Date.now()) / 864e5)); return '<div class="frow ftr"><span class="fthm fico" style="--fc:' + fClr(fExt(d)) + '">' + esc(fExt(d).slice(0, 4)) + '</span><div class="fmid"><div class="fnm" title="' + esc(d.name) + '">' + esc(d.name) + '</div><div class="fsb">' + fmtSize(d.size || 0) + " · удалён " + fDay(new Date(d.del)) + " · " + (left ? "ещё " + left + " дн." : "сотрётся при открытии") + '</div></div>' +
+    '<button class="btn ghost ftrb" data-a="ftrback" data-p="' + esc(d.path) + '">Вернуть</button><button class="ibtn fdlb fdelb" data-a="ftrkill" data-p="' + esc(d.path) + '" title="Стереть навсегда">' + ic("trash", 18) + "</button></div>"; };
+  const trShown = tab === "b" ? trash.filter(r => !q || r.data.name.toLowerCase().indexOf(q) >= 0) : [];
   const crumbs = cur && !q ? '<div class="fcrumbs"><span class="fcr" data-a="fdroot">Файлы</span><span style="opacity:.5"> › </span><b>' + esc(cur) + "</b></div>" : "";
-  const showDirs = !q && !cur && dirs.length, empty = !rows.length && !showDirs;
-  const sel = '<select id="fsort" style="font:inherit;font-size:calc(13px*' + z + ');padding:5px 8px;border:1px solid var(--ln);border-radius:16px;background:var(--card);color:var(--tx)" title="Сортировка">' + [["date", "Новые сверху"], ["name", "По названию"], ["size", "По размеру"]].map(o => '<option value="' + o[0] + '"' + (so === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>";
-  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, rows.length, "") + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1>' + ic("clip", 22) + "<span>Файлы</span></h1><span class=\"sp\"></span></div>" +
-    '<div class="scroll" id="list"><div class="flbar"><button class="btn" data-a="fpick">' + ic("plus", 16) + "Загрузить</button>" + (cur || q ? "" : '<button class="btn ghost" data-a="fdnew">' + ic("folder", 16) + 'Папка</button>') +
-    '<div class="searchbox" style="flex:1;min-width:150px;max-width:340px">' + ic("search", 16) + '<input id="fq" placeholder="Поиск по названию" autocomplete="off" value="' + esc(ui.fq || "") + '"></div>' + sel +
-    '<span style="color:var(--sub);font-size:calc(13px*' + z + ')">' + (all.length ? all.length + " шт. · " + fmtSize(all.reduce((a, x) => a + (x.f.size || 0), 0)) : "") + "</span></div>" + crumbs +
-    (!empty ? '<div class="flist">' + (showDirs ? dirs.map(drow).join("") : "") + rows.map(row).join("") + "</div>" : '<div class="emp">' + empArt(q ? "s" : "u") + (q ? "<b>Ничего не найдено</b><span>Поиск идёт по названию во всех папках</span>" : "<b>" + (cur ? "В папке пока пусто" : "Файлов пока нет") + "</b><span>" + (isMobile() ? "Нажми «Загрузить» или отправь файл сюда через «Поделиться»" : "Перетащи файлы в окно, вставь Ctrl+V или нажми «Загрузить»") + "</span>") + "</div>") +
+  const showDirs = tab === "s" && !q && !cur && dirs.length, empty = tab === "b" ? !trShown.length : !rows.length && !showDirs;
+  const sortSel = '<select id="fsort" title="Сортировка">' + [["date", "По дате"], ["name", "По названию"], ["size", "По размеру"]].map(o => '<option value="' + o[0] + '"' + (so === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>";
+  const tabs = '<div class="ftabs">' + [["s", "Мои файлы"], ["t", "Из задач"], ["b", "Корзина" + (trash.length ? " · " + trash.length : "")]].map(o => '<button data-a="ftab" data-v="' + o[0] + '" class="' + (tab === o[0] ? "on" : "") + '">' + o[1] + "</button>").join("") + "</div>";
+  const bar = '<div class="flbar">' + (tab === "s" ? '<button class="btn" data-a="fpick">' + ic("plus", 16) + "Загрузить</button>" + (cur || q ? "" : '<button class="btn ghost" data-a="fdnew">' + ic("folder", 16) + "Папка</button>") : "") +
+    (tab === "b" && trash.length ? '<button class="btn ghost fdanger" data-a="ftrempty">' + ic("trash", 16) + "Очистить корзину</button>" : "") +
+    '<div class="searchbox" style="flex:1;min-width:150px;max-width:340px">' + ic("search", 16) + '<input id="fq" placeholder="Поиск по названию" autocomplete="off" value="' + esc(ui.fq || "") + '"></div>' +
+    (tab === "b" ? "" : sortSel + (rows.length ? '<button class="btn ghost' + (sel ? " act" : "") + '" data-a="fmode" title="Выбрать несколько (на телефоне — долгое нажатие, на ПК — Ctrl или Shift + клик)">' + ic("ccheck", 16) + "Выбрать</button>" : "")) + "</div>";
+  const selbar = sel ? '<div class="fselbar"><span class="fsn"><b>' + picked.length + "</b> выбрано" + (picked.length ? " · " + fmtSize(picked.reduce((a, x) => a + (x.f.size || 0), 0)) : "") + '</span><button class="btn ghost" data-a="fmall">' + (picked.length === rows.length && rows.length ? "Снять все" : "Все") + "</button>" +
+    (picked.length ? '<button class="btn" data-a="fmdl">' + ic("dl", 16) + "Скачать</button>" + (fCanSend() ? '<button class="btn ghost" data-a="fmsend">' + ic("share", 16) + "Отправить</button>" : "") +
+      (tab === "s" ? '<select id="fm-dir" title="Переместить в папку"><option value="">В папку…</option><option value="__root">— без папки —</option>' + dirs.map(n => '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("") + '<option value="__new">＋ Новая папка…</option></select>' : "") +
+      '<button class="btn ghost fdanger" data-a="fmdel">' + ic("trash", 16) + "В корзину</button>" : "") + '<button class="ibtn" data-a="fmode" title="Закончить выбор (Esc)">' + ic("x", 18) + "</button></div>" : "";
+  const emptyH = '<div class="emp">' + empArt(q ? "s" : "u") + (q ? "<b>Ничего не найдено</b><span>Поиск идёт по названию" + (tab === "s" ? " во всех папках" : "") + "</span>" : tab === "b" ? "<b>Корзина пуста</b><span>Удалённые файлы лежат здесь " + TRD + " дней, потом стираются</span>" : tab === "t" ? "<b>Вложений в задачах нет</b><span>Здесь появятся файлы, прикреплённые к обычным делам</span>" : "<b>" + (cur ? "В папке пока пусто" : "Файлов пока нет") + "</b><span>" + (mob ? "Нажми «Загрузить» или отправь файл сюда через «Поделиться»" : "Перетащи файлы в окно, вставь Ctrl+V или нажми «Загрузить»") + "</span>") + "</div>";
+  const info = tab === "b" ? (trash.length ? trash.length + " шт. · " + fmtSize(trash.reduce((a, r) => a + (r.data.size || 0), 0)) + " · лежат " + TRD + " дней" : "") : all.length ? all.length + " шт. · " + fmtSize(all.reduce((a, x) => a + (x.f.size || 0), 0)) : "";
+  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, rows.length, "") + '<div class="mhead' + (mob ? " mhide" : "") + '"><h1>' + ic("clip", 22) + "<span>Файлы</span></h1><span class=\"sp\"></span></div>" +
+    '<div class="scroll" id="list">' + bar + '<div class="ftline">' + tabs + '<span class="finfo">' + info + "</span>" + fSpaceHTML(trash) + "</div>" + crumbs +
+    (!empty ? '<div class="flist">' + (tab === "b" ? trShown.map(trRow).join("") : (showDirs ? dirs.map(drow).join("") : "") + rows.map(row).join("")) + "</div>" : emptyH) + selbar +
     "</div></div>" + (setTimeout(imgHydrate, 0), "");
 }
 function filesDetailHTML() {
-  const sl = ui.fsel, t = sl && S.tasks[sl.t], f = t && t.files && t.files[sl.i]; if (!f) return "";
+  const sl = ui.fsel, t = sl && S.tasks[sl.t], f = t && t.files && t.files[sl.i]; if (!f || ui.fm) return "";
   const k = sl.t + ":" + sl.i, fresh = ui.fselLast !== k; ui.fselLast = k;
-  const d = t.created_at ? new Date(t.created_at) : null, pad2 = n => String(n).padStart(2, "0");
+  const l = filesList(), own = l && t.list_id === l.id && !t.parent_id, at = fAt({ f, t }), d = at ? new Date(at) : null;
   const info = (svg, txt) => '<div class="drow" style="cursor:default">' + ic(svg, 18) + '<span class="dtx">' + txt + "</span></div>";
   const act = (svg, txt, a, cls) => '<div class="drow ' + (cls || "") + '" data-a="' + a + '" data-t="' + sl.t + '" data-i="' + sl.i + '">' + ic(svg, 18) + '<span class="dtx">' + txt + "</span></div>";
   const img = isImg(f);
@@ -1384,11 +1498,67 @@ function filesDetailHTML() {
     '<div class="dcard">' + (img ? '<div class="fpv" data-a="fopen" data-t="' + sl.t + '" data-i="' + sl.i + '"><img class="athumb" data-path="' + esc(f.path) + '" alt=""' + (imgUrl(f.path) ? ' src="' + esc(imgUrl(f.path)) + '"' : "") + "></div>" : "") +
     '<div style="padding:10px 14px"><input id="f-name" value="' + esc(f.name) + '" title="Название (можно переименовать)" style="width:100%;background:transparent;border:0;outline:0;font:inherit;font-weight:600;font-size:calc(14px*var(--z,1));color:inherit"></div></div>' +
     '<div class="dcard">' + info("clip", "Тип: " + esc(fExt(f))) + info("sort", "Размер: " + fmtSize(f.size || 0) + (f.size ? " (" + f.size.toLocaleString("ru-RU") + " Б)" : "")) +
-    (d ? info("cal", "Загружен: " + d.getDate() + " " + MONS[d.getMonth()] + " " + d.getFullYear() + ", " + pad2(d.getHours()) + ":" + pad2(d.getMinutes())) : "") +
-    (t.files.length > 1 ? info("copy", "Загружен вместе ещё с " + (t.files.length - 1) + " файл(ами)") : "") + "</div>" +
-    '<div class="dcard"><div class="drow" style="cursor:default;gap:10px">' + ic("folder", 18) + '<span class="dtx" style="flex:0 0 auto">Папка</span><select id="f-dir" style="flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)"><option value="">— без папки —</option>' + fDirs().map(n => '<option value="' + esc(n) + '"' + (f.dir === n ? " selected" : "") + ">" + esc(n) + "</option>").join("") + '<option value="__new">＋ Новая папка…</option></select></div></div>' +
-    '<div class="dcard">' + act("dl", "Скачать", "fdl") + (img ? act("img", "Открыть крупно", "fopen") : "") + act("link", "Скопировать ссылку (действует 1 час)", "fcopy") + act("trash", "Удалить", "fdel", "od") + "</div></div></div>" + (setTimeout(imgHydrate, 0), "");
+    (d ? info("cal", "Добавлен: " + d.getDate() + " " + MONS[d.getMonth()] + " " + d.getFullYear() + ", " + fHM(d)) : "") +
+    (own && t.files.length > 1 ? info("copy", "Загружен вместе ещё с " + (t.files.length - 1) + " файл(ами)") : "") + "</div>" +
+    (own ? '<div class="dcard"><div class="drow" style="cursor:default;gap:10px">' + ic("folder", 18) + '<span class="dtx" style="flex:0 0 auto">Папка</span><select id="f-dir" style="flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)"><option value="">— без папки —</option>' + fDirs().map(n => '<option value="' + esc(n) + '"' + (f.dir === n ? " selected" : "") + ">" + esc(n) + "</option>").join("") + '<option value="__new">＋ Новая папка…</option></select></div></div>' : "") +
+    '<div class="dcard">' + (img || isPdf(f) ? act(img ? "img" : "note", img ? "Открыть крупно" : "Открыть и посмотреть", "fopen") : "") + act("dl", "Скачать", "fdl") + (fCanSend() ? act("share", "Отправить в другое приложение", "fsend") : "") + act("link", "Скопировать ссылку (действует 1 час)", "fcopy") + (own ? "" : act("list", "Открыть задачу «" + esc((t.title || "").slice(0, 40)) + "»", "ftask")) + act("trash", "В корзину", "fdel", "od") + "</div></div></div>" + (setTimeout(imgHydrate, 0), "");
 }
+/* ----- просмотр PDF поверх всего: на ПК — встроенный просмотрщик браузера, на телефоне — страницы картинками (pdf.js) ----- */
+const isPdf = f => /\.pdf$/i.test((f && f.name) || "");
+let FVW = null, pdfLib = null;
+async function fSigned(f, sec) { const r = await sb.storage.from("attachments").createSignedUrl(f.path, sec || 600); if (r.error || !r.data) throw new Error("нет ссылки"); return r.data.signedUrl; }
+async function fBlob(f) { const r = await fetch(await fSigned(f)); if (!r.ok) throw new Error("HTTP " + r.status); return await r.blob(); }
+async function viewPdf(f) {
+  if (FVW) FVW.close();
+  const o = document.createElement("div"); o.className = "fview";
+  o.innerHTML = '<div class="fvh"><button class="fvx" title="Закрыть (Esc)">' + ic("arrowl", 20) + '</button><span class="fvn">' + esc(f.name) + "</span>" + (fCanSend() ? '<button class="fvb" data-v="send">' + ic("share", 16) + "Отправить</button>" : "") + '<button class="fvb" data-v="dl">' + ic("dl", 16) + 'Скачать</button></div><div class="fvbody"><div class="fvmsg">Открываю…</div></div>';
+  let url = "";
+  const kd = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { if (FVW !== api) return; FVW = null; o.remove(); document.removeEventListener("keydown", kd, true); if (url) URL.revokeObjectURL(url); };
+  const api = { close }; FVW = api;
+  o.querySelector(".fvx").onclick = () => { close(); render(); };
+  o.querySelectorAll(".fvb").forEach(b => b.onclick = () => { if (b.dataset.v === "send") fSend([f]); else fileDownload(f); });
+  document.addEventListener("keydown", kd, true); document.body.appendChild(o); render();
+  const body = o.querySelector(".fvbody"), msg = t => { body.innerHTML = '<div class="fvmsg">' + esc(t) + "</div>"; };
+  try {
+    const blob = await fBlob(f); if (FVW !== api) return;
+    if (navigator.pdfViewerEnabled && !isMobile()) { url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" })); body.innerHTML = '<iframe title="PDF" src="' + url + '"></iframe>'; return; }
+    pdfLib = pdfLib || await import("./vendor/pdf.min.mjs"); pdfLib.GlobalWorkerOptions.workerSrc = "./vendor/pdf.worker.min.mjs";
+    const doc = await pdfLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise; if (FVW !== api) return;
+    body.innerHTML = ""; const w = Math.min(body.clientWidth - 16, 900), dpr = Math.min(2, window.devicePixelRatio || 1), max = Math.min(doc.numPages, 40);
+    for (let n = 1; n <= max && FVW === api; n++) {
+      const pg = await doc.getPage(n), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: w / v1.width * dpr }), c = document.createElement("canvas");
+      c.width = vp.width; c.height = vp.height; c.style.width = w + "px"; body.appendChild(c); await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    }
+    if (doc.numPages > max) body.insertAdjacentHTML("beforeend", '<div class="fvmsg">Показаны первые ' + max + " из " + doc.numPages + " страниц — остальное после скачивания</div>");
+  } catch (e) { if (FVW === api) msg("Не удалось показать: " + errText(e) + ". Файл можно скачать."); }
+}
+/* ----- «Отправить» в другое приложение ----- */
+const SHARE_OK = /\.(png|jpe?g|gif|webp|bmp|pdf|txt|csv|mp3|m4a|wav|ogg|mp4|webm)$/i;   // только это Chrome умеет передавать файлом
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", pdf: "application/pdf", txt: "text/plain", csv: "text/csv", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", mp4: "video/mp4", webm: "video/webm" };
+async function fSend(files) {
+  files = files.filter(Boolean); if (!files.length) return;
+  try {
+    if (files.every(f => SHARE_OK.test(f.name)) && navigator.canShare) {
+      toast("Готовлю файл…", { ms: 1500 });
+      const fl = await Promise.all(files.map(async f => new File([await fBlob(f)], f.name, { type: MIME[f.name.split(".").pop().toLowerCase()] })));
+      if (navigator.canShare({ files: fl })) {
+        const go = () => navigator.share({ files: fl }).catch(e => { if (e && e.name !== "AbortError") toast("Не удалось отправить: " + errText(e)); });
+        try { await navigator.share({ files: fl }); }
+        catch (e) { if (e && e.name === "NotAllowedError") toast("Файл готов", { buttons: [["Отправить", go]], ms: 15000 }); else if (!e || e.name !== "AbortError") throw e; }   // долго качали — браузеру нужен ещё один тап
+        return;
+      }
+    }
+    if (/Android/i.test(navigator.userAgent)) {   // остальные типы (Excel, Word, архивы, чертежи) передаёт само приложение
+      const qs = (await Promise.all(files.map(async f => "u=" + encodeURIComponent(await fSigned(f, 3600)) + "&n=" + encodeURIComponent(f.name)))).join("&");
+      const go = () => { location.href = "moidela://send?" + qs; };
+      go(); setTimeout(() => toast("Не открылось? Нажми ещё раз или поставь свежее приложение (меню аккаунта → «Скачать APK»)", { buttons: [["Отправить", go]], ms: 12000 }), 1500); return;
+    }
+    const links = await Promise.all(files.map(async f => f.name + ": " + await fSigned(f, 3600)));
+    await navigator.share({ text: links.join("\n") });
+  } catch (e) { if (!e || e.name !== "AbortError") toast("Не удалось отправить: " + errText(e)); }
+}
+const fPicked = () => ((ui.ftab || "s") === "t" ? filesOther() : filesAll()).filter(x => ui.fm && ui.fm[x.f.path] && (ui.fvis || []).indexOf(x.f.path) >= 0);
 async function fileDownload(f) {
   try {
     await saveFileAs(f);
@@ -2624,8 +2794,9 @@ const mClear = () => { ui.multi = {}; ui.mAnchor = null; };
 function mSnap(ids) { ui.undo = ids.map(id => JSON.parse(JSON.stringify(S.tasks[id]))); }
 function mUndo() {
   const g = UST.pop(); if (!g) { toast("Нечего отменять"); return; }
-  uBusy = true; let n = 0;
+  uBusy = true; let n = 0; const had = []; Object.keys(g.m).forEach(id => { const t = S.tasks[id]; if (t) (t.files || []).forEach(f => had.push([f, { id, title: t.title, created_at: t.created_at }])); });
   try { Object.keys(g.m).forEach(id => { const r = g.m[id]; n++; if (r.created) { if (S.tasks[id]) { delete S.tasks[id]; mark("tasks", id, "d"); if (selId === id) selId = null; } } else { S.tasks[id] = r.old; mark("tasks", id, "u"); } }); } finally { uBusy = false; }
+  if (had.length) { const live = fileRefs(); had.forEach(x => { if (!live.has(x[0].path)) trPut(x[0], x[1]); }); }   // отменили загрузку — файл не теряем, а кладём в корзину
   toast("Отменено (" + n + "). Ещё шагов назад: " + UST.length); render();
 }
 function addWork(iso, n) {
@@ -3067,6 +3238,9 @@ function desktopInit(app) {
 const mCSS = `
 .taskrow.sub.msel,.taskrow.msel{background:var(--sel);box-shadow:inset 0 0 0 2px var(--acc)}
 .mtop.msb{animation:msbin .15s ease-out;background:rgba(0,0,0,.55);color:#fff;border-radius:0;gap:10px} @keyframes msbin{from{opacity:0}} .mtop.msb .ibtn{color:#fff} body .pop.mtp{top:56px!important;bottom:auto!important;left:auto!important;right:10px!important;width:264px!important;min-width:0;max-height:76vh;overflow:auto;border-radius:8px;transform:none}
+.ftline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 0 8px}.ftabs{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--ln);border-radius:12px;background:var(--card)}.ftabs button{border:0;background:none;color:var(--sub);font:600 calc(13px*var(--z,1)) inherit;font-family:inherit;padding:6px 12px;border-radius:9px;cursor:pointer}.ftabs button.on{background:var(--acc);color:#fff}.finfo{color:var(--sub);font-size:calc(13px*var(--z,1))}.fspace{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:var(--sub);font-size:calc(12.5px*var(--z,1))}.fspace i{display:block;width:90px;height:6px;border-radius:3px;background:var(--ln);overflow:hidden}.fspace b{display:block;height:100%;background:var(--acc)}.fspace b.mid{background:#e8a317}.fspace b.hi{background:#d13438}.fgrp{padding:14px 10px 4px;font-size:calc(12.5px*var(--z,1));font-weight:700;color:var(--sub)}.fgrp:first-child{padding-top:2px}.flbar select,.fselbar select{font:inherit;font-size:calc(13px*var(--z,1));height:36px;padding:0 10px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)}.flbar .btn.act{background:color-mix(in srgb,var(--acc) 15%,transparent)!important}.fdanger{color:#d13438!important}.fck{width:22px;height:22px;flex:0 0 auto;border-radius:50%;border:2px solid var(--ln);display:flex;align-items:center;justify-content:center;color:transparent}.fck.on{background:var(--acc);border-color:var(--acc);color:#fff}.fselbar{position:sticky;bottom:8px;z-index:30;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 12px;border-radius:14px;background:var(--solid,var(--card));color:var(--tx);border:1px solid var(--ln);box-shadow:0 8px 28px rgba(0,0,0,.22)}.fsn{margin-right:auto;font-size:calc(13.5px*var(--z,1))}.fselbar .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px}.ftrb{height:32px;padding:0 12px}.ftr{cursor:default}.flist{padding-bottom:12px!important}#list:has(>.flist){padding-bottom:70px}
+.fview{position:fixed;inset:0;z-index:9990;background:#2b2e33;display:flex;flex-direction:column;color:#fff;font:14px system-ui,sans-serif}.fvh{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#1c1e22}.fvn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.fvh button{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:0;border-radius:10px;background:rgba(255,255,255,.13);color:#fff;font:inherit;cursor:pointer}.fvh button:hover{background:rgba(255,255,255,.24)}.fvbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px}.fvbody iframe{flex:1;width:100%;border:0;background:#fff;border-radius:6px}.fvbody canvas{background:#fff;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.4);height:auto}.fvmsg{margin:40px 16px;text-align:center;opacity:.85}
+@media(max-width:760px){.frow{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.ftabs{width:100%}.ftabs button{flex:1;padding:9px 6px}.fspace{margin-left:auto}.fselbar{bottom:4px}.fselbar .btn,.fselbar select{height:44px}.flbar select{height:44px}.ftrb{height:40px}.fvb{font-size:0!important;gap:0!important}.fvb svg{width:20px;height:20px}.flbar [data-a=fpick]{order:-3}.flbar [data-a=fdnew]{order:-2}.flbar [data-a=fmode]{order:-1;margin-left:auto;font-size:0;gap:0;width:44px;justify-content:center}.flbar [data-a=fmode] svg{width:21px!important;height:21px!important}body:has(.fselbar) #toasts{bottom:200px!important}}
 .fdrop{outline:2px dashed var(--acc);outline-offset:-2px;border-radius:10px}.fcrumbs{padding:2px 18px 8px;font-size:calc(14px*var(--z,1));color:var(--sub)}.fcr{cursor:pointer;color:var(--acc)}.fcr:hover{text-decoration:underline}.flist{padding:0 8px 90px} .frow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;cursor:pointer;min-width:0} .frow:hover{background:var(--hov,rgba(127,127,127,.1))} .frow.on{background:var(--sel,rgba(127,127,127,.16))} .fthm{width:38px;height:38px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:rgba(127,127,127,.12)} .frow .fthm{width:40px;height:40px;min-width:0;min-height:0;max-width:none;object-fit:cover}.flbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0 10px}.flbar .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px}.flist{margin:0 -10px;padding:0 0 90px!important}.fcrumbs{padding:2px 0 8px!important}@media(max-width:760px){.flbar{padding:8px 4px 10px}.flbar .btn{height:44px}.flist{margin:0}}.fdir{color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 13%,transparent)!important}.fthm.fico[style]{color:var(--fc)!important;background:color-mix(in srgb,var(--fc) 14%,transparent)}#app.dk .fthm.fico[style]{color:color-mix(in srgb,var(--fc) 55%,#fff)!important}.fthm.fico{display:flex;align-items:center;justify-content:center;font-size:calc(11px*var(--z,1));font-weight:700;color:var(--sub);letter-spacing:.3px} .fmid{flex:1;min-width:0} .fnm{font-size:calc(13px*var(--z,1));font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .fsb{font-size:calc(12.5px*var(--z,1));color:var(--sub)} .favg{display:flex;flex-wrap:wrap;gap:10px}.favb{display:flex;flex-direction:column;align-items:center;gap:5px;width:78px;padding:8px 4px;border:2px solid var(--ln);border-radius:12px;background:transparent;color:var(--tx);cursor:pointer;font-size:calc(12px*var(--z,1))}.favb img{width:36px;height:36px;border-radius:9px}.favb.on{border-color:var(--acc)}.trgrow{padding:0 12px 6px}.emp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:44px 16px 34px;text-align:center;color:var(--sub);font-size:calc(14.5px*var(--z,1));line-height:1.45}.emp b{color:var(--tx);font-size:calc(16.5px*var(--z,1));font-weight:650}.emp-a{width:150px;height:auto;margin-bottom:8px;color:var(--tx)}.emp-b{transform-box:fill-box;transform-origin:center;animation:empb .45s cubic-bezier(.3,1.4,.5,1) both}@keyframes empb{from{transform:scale(0)}}@media(prefers-reduced-motion:reduce){.emp-b{animation:none}}.gh0 span{font-weight:400;color:var(--sub)}.trgo{display:inline-flex;align-items:center;gap:7px;min-height:40px;border:0;background:none;color:var(--acc);border-radius:10px;padding:0 8px;font-weight:600;font-size:calc(14px*var(--z,1))}.trgo span{color:var(--sub);font-weight:500}.trgrow{padding-bottom:0!important}
 .ovl.trg{z-index:90}.sheet.trgs{width:min(480px,100%);max-height:94vh;display:flex;flex-direction:column;gap:12px;padding:16px}
 .trg-h{display:flex;align-items:center;gap:10px;font-size:calc(17px*var(--z,1))}.trg-c{color:var(--sub);font-size:calc(14px*var(--z,1))}.trg-bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden}.trg-bar i{display:block;height:100%;background:var(--acc);transition:width .25s}
@@ -3629,9 +3803,9 @@ async function stLoad() {
     }
     let total = 0, n = 0; const all = [];
     rows.forEach(t => t.files.forEach(f => { const z = +f.size || 0; total += z; n++; all.push({ id: t.id, title: t.title, name: f.name, size: z }); }));
-    all.sort((a, b) => b.size - a.size); ui.st = { total, n, top: all.slice(0, 5), at: Date.now() };
+    all.sort((a, b) => b.size - a.size); const paths = {}; rows.forEach(t => t.files.forEach(f => { paths[f.path] = +f.size || 0; })); ui.st = { total, n, top: all.slice(0, 5), at: Date.now(), paths };
   } catch (e) { ui.st = { err: (e && e.message) || String(e) }; }
-  if (ui.settings) render();
+  if (ui.settings || view === "files") render();
 }
 function stHTML() {
   if (ui.st === undefined && sb && S.user) { setTimeout(stLoad, 0); }
@@ -4793,6 +4967,7 @@ function metaHTML(t, showList, orphan) {
   if (t.repeat_rule) m.push('<span class="mi" title="' + esc(repeatText(t.repeat_rule)) + '">' + ic("repeat", 13) + "</span>");
   if (t.remind_at && !t.done) m.push('<span class="mi' + (new Date(t.remind_at) < new Date() ? " od" : "") + '" title="' + esc(fmtRemind(t.remind_at)) + '">' + ic("bell", 13) + "</span>");
   if (t.files && t.files.length) m.push('<span class="mi">' + ic("clip", 13) + " " + t.files.length + "</span>");
+  if (view === "search" && t.files && t.files.length) { const P = qParse(ui.q), hit = P.q && t.files.find(f => qHas(String(f.name).toLowerCase(), P)); if (hit && hit.name !== t.title) m.push('<span class="mi" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(hit.name) + "</span>"); }
   if (t.note) m.push('<span class="mi">' + ic("note", 13) + "</span>");
   if (t.est_minutes) m.push('<span class="mi" title="Сколько займёт">' + ic("clock", 13) + " " + fmtEst(t.est_minutes) + "</span>");
   if (t.category) m.push('<span class="mcats">' + catPill(t.category) + "</span>");   // категории — у правого края строки
@@ -6107,7 +6282,7 @@ function exportJson() {
 
 /* ----- кнопка «Назад» на телефоне: закрывает верхний слой (меню, карточку, шторку…), а не приложение ----- */
 let hDepth = 0, hSkip = 0, fDown = false;   // fDown: палец на экране — историю не трогаем (Chrome считает записи без жеста «пропускаемыми», и «Назад» выкидывало из приложения после долгого тапа)
-const layerDepth = () => !isMobile() || !S.user ? 0 : (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
+const layerDepth = () => !isMobile() || !S.user ? 0 : (FVW ? 1 : 0) + (view === "files" && ui.fm ? 1 : 0) + (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
 function innerLayers() { return innerLayers0() + (ui.settings && !ui.smenu ? 1 : 0); }   // подраздел настроек — свой слой «Назад»
 function innerLayers0() {
   if (view === "goals" && GLM && !ui.left) return GLM.layers();
@@ -6141,14 +6316,14 @@ function onBack() {
   if (hSkip > 0) { hSkip--; return; }
   if (hDepth > 0) hDepth--;
   if (innerBack()) { render(); return; }
-  if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.dsheet) ui.dsheet = null; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
+  if (FVW) FVW.close(); else if (view === "files" && ui.fm) ui.fm = null; else if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.dsheet) ui.dsheet = null; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
   else if (selId) { if (fastClose()) return; selId = null; } else if (ui.msearch) { acts.msclose(); return; } else if (!ui.left) { if (menuSlideOpen()) return; ui.left = true; }
   render();
 }
 
 /* ----- действия по клику ----- */
 const closePop = () => { ui.pop = null; ui.dtp = null; ui.remXi = null; };
-const goView = v => { if (v !== view) { ui.vfade = 1; mClear(); ui.fdir = null; } ui.sf = null; ui.fsel = null; if (v === "myday") v = "today"; view = v; ui.fresh = null; if (v !== "today") jset(LSK.view, view); try { if (v === "today") sessionStorage.setItem("mytasks_td", "1"); else sessionStorage.removeItem("mytasks_td"); } catch (e) {} selId = null; ui.left = false; ui.limit = 300; ui.q = ""; ui.sugg = false; ui.msearch = false; };
+const goView = v => { if (v !== view) { ui.vfade = 1; mClear(); ui.fdir = null; ui.ftab = "s"; } ui.sf = null; ui.fsel = null; ui.fm = null; if (v === "myday") v = "today"; view = v; ui.fresh = null; if (v !== "today") jset(LSK.view, view); try { if (v === "today") sessionStorage.setItem("mytasks_td", "1"); else sessionStorage.removeItem("mytasks_td"); } catch (e) {} selId = null; ui.left = false; ui.limit = 300; ui.q = ""; ui.sugg = false; ui.msearch = false; };
 const patchTask = (id, o) => { const d = draftOf(id); if (d) Object.assign(d, o); else upd(id, o); };
 const setDue = (id, v) => {
   const map = { today: today, tom: addDays(today, 1), week: nextMonday(), clear: null };
@@ -6204,8 +6379,26 @@ const acts = {
   qatog(a) { const f = a.dataset.f; ui.qa[f] = !ui.qa[f]; render(); const i = $("qa-input"); if (i) i.focus(); },
   msearch() { ui.left = false; ui.msearch = true; render(); const q = $("q"); if (q) q.focus(); },
   fpick() { const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.onchange = () => { if (i.files.length) fileTransfer(i.files, ui.fdir || null); }; i.click(); },
-  fsel(a) { ui.fsel = { t: a.dataset.t, i: +a.dataset.i }; render(); },
+  fsel(a, e) {
+    const p = a.dataset.p;
+    if (!ui.fm && !(e && (e.ctrlKey || e.metaKey || e.shiftKey))) { ui.fsel = { t: a.dataset.t, i: +a.dataset.i }; return render(); }
+    const vis = ui.fvis || [];
+    if (!ui.fm) { ui.fm = {}; const c = ui.fsel && S.tasks[ui.fsel.t], cf = c && c.files && c.files[ui.fsel.i]; if (cf && cf.path !== p) ui.fm[cf.path] = 1; ui.fanchor = cf ? cf.path : null; ui.fsel = null; }
+    const k = vis.indexOf(ui.fanchor), n = vis.indexOf(p);
+    if (e && e.shiftKey && k >= 0 && n >= 0) { for (let j = Math.min(k, n); j <= Math.max(k, n); j++) ui.fm[vis[j]] = 1; }
+    else if (ui.fm[p]) delete ui.fm[p]; else ui.fm[p] = 1;
+    ui.fanchor = p; render();
+  },
   fclose() { ui.fsel = null; render(); },
+  ftab(a) { ui.ftab = a.dataset.v; ui.fm = null; ui.fsel = null; ui.fdir = null; render(); },
+  fmode() { ui.fm = ui.fm ? null : {}; ui.fanchor = null; ui.fsel = null; render(); },
+  fmall() { const v = ui.fvis || []; ui.fm = v.every(p => ui.fm[p]) ? {} : Object.fromEntries(v.map(p => [p, 1])); render(); },
+  async fmdl() { const l = fPicked(); toast("Скачиваю файлов: " + l.length); for (const x of l) { await fileDownload(x.f); await new Promise(r => setTimeout(r, 350)); } },
+  fmsend() { fSend(fPicked().map(x => x.f)); },
+  fmdel() { const l = fPicked(); if (!l.length) return; fTrash(l); ui.fm = null; render(); },
+  ftrback(a) { trRestore([a.dataset.p]); },
+  async ftrkill(a) { const r = trList().find(x => x.data.path === a.dataset.p); if (!r || !confirm("Стереть «" + r.data.name + "» навсегда? Вернуть будет нельзя.")) return; if (!(await trPurge([r]))) toast("Пока не получилось — нужна связь, попробуй чуть позже"); render(); },
+  async ftrempty() { const l = trList(); if (!l.length || !confirm("Стереть навсегда файлы из корзины: " + l.length + " шт.? Вернуть будет нельзя.")) return; const n = await trPurge(l); toast(n === l.length ? "Корзина очищена" : "Стёрто " + n + " из " + l.length + " — остальное позже, нужна связь"); render(); },
   fdnew() { const n = fAskName(""); if (!n) return; fAddDir(n); ui.fdir = n; ui.fsel = null; render(); },
   fdopen(a) { ui.fdir = a.dataset.n; ui.fsel = null; ui.fq = ""; render(); },
   fdroot() { ui.fdir = null; ui.fsel = null; render(); },
@@ -6219,13 +6412,13 @@ const acts = {
     const t = S.tasks[a.dataset.t], f = t && t.files && t.files[+a.dataset.i]; if (!f) return;
     try { const r = await sb.storage.from("attachments").createSignedUrl(f.path, 3600, { download: f.name }); if (r.error || !r.data) return toast("Не удалось сделать ссылку"); await navigator.clipboard.writeText(r.data.signedUrl); toast("Ссылка скопирована — действует 1 час"); } catch (e) { toast("Не удалось скопировать: " + errText(e)); }
   },
-  fopen(a) { const t = S.tasks[a.dataset.t], f = t && t.files && t.files[+a.dataset.i]; if (!f) return; if (isImg(f)) viewImageF(f); else fileDownload(f); },
+  fopen(a) { const t = S.tasks[a.dataset.t], f = t && t.files && t.files[+a.dataset.i]; if (!f) return; if (isImg(f)) viewImageF(f); else if (isPdf(f)) viewPdf(f); else fileDownload(f); },
+  fsend(a) { const t = S.tasks[a.dataset.t], f = t && t.files && t.files[+a.dataset.i]; if (f) fSend([f]); },
+  ftask(a) { const t = S.tasks[a.dataset.t]; if (!t) return; goView(t.list_id && S.lists[t.list_id] ? "list:" + t.list_id : "all"); selId = t.id; render(); },
   fdl(a) { const t = S.tasks[a.dataset.t], f = t && t.files && t.files[+a.dataset.i]; if (f) fileDownload(f); },
   fdel(a) {
-    const t = S.tasks[a.dataset.t], i = +a.dataset.i, f = t && t.files && t.files[i]; if (!f) return;
-    if (!confirm("Удалить «" + f.name + "» из хранилища?")) return;
-    if (t.files.length === 1) deleteTask(t.id); else { try { sb.storage.from("attachments").remove([f.path]); } catch (e) {} ui.st = undefined; upd(t.id, { files: t.files.filter((x, k) => k !== i) }); }
-    ui.fsel = null; toast("Файл удалён"); render();
+    const t = S.tasks[a.dataset.t], i = +a.dataset.i; if (!t || !t.files || !t.files[i]) return;
+    ui.fsel = null; fTrash([{ t, i }]); render();
   },
   sfstar() { ui.sf = ui.sf || {}; ui.sf.s = !ui.sf.s; render(); },
   sfclr() { ui.sf = null; render(); },
@@ -6398,7 +6591,7 @@ const acts = {
   clrrepeat() { upd(selId, { repeat_rule: null }); render(); },
   est(a) { const t = S.tasks[selId], v = +a.dataset.v; if (t) { upd(t.id, { est_minutes: t.est_minutes === v ? null : v }); render(); } },
   pickfile() { const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.onchange = () => { uploadAll(i.files, selId); }; i.click(); },
-  openfile(a) { openFile(+a.dataset.i); }, delfile(a, e) { e.stopPropagation(); if (confirm("Удалить файл?")) removeFile(+a.dataset.i); },
+  openfile(a) { openFile(+a.dataset.i); }, delfile(a, e) { e.stopPropagation(); removeFile(+a.dataset.i); },
   pop(a, e) {
     const d = a.dataset, w = e._was;
     if (w && w.type === d.p && (w.id || w.g || "") === (d.id || d.g || "")) { closePop(); render(); return; }
@@ -7845,6 +8038,7 @@ function init() {
     if (id === "jr-per") { jrState().per = e.target.value; jrState().lim = 40; render(); return; }
     if (id === "jr-file") { const f = e.target.files && e.target.files[0]; if (f) jrImport(f); e.target.value = ""; return; }
     if (id === "fsort") { ui.fsort = e.target.value; render(); return; }
+    if (id === "fm-dir") { let v = e.target.value; if (!v) return; if (v === "__new") { v = fAskName(""); if (!v) { render(); return; } fAddDir(v); } const dir = v === "__root" ? "" : v, l = fPicked(); l.forEach(x => { const t = S.tasks[x.t.id], k = t.files.findIndex(f => f.path === x.f.path); if (k >= 0) fSetDir(t, k, dir); }); ui.fm = null; toast("Перенесено файлов: " + l.length + (dir ? " → «" + dir + "»" : " в корень")); render(); return; }
     if (id === "f-dir") { const sl = ui.fsel, t = sl && S.tasks[sl.t]; if (!t || !t.files || !t.files[sl.i]) return; let v = e.target.value; if (v === "__new") { v = fAskName(""); if (!v) { render(); return; } fAddDir(v); } fSetDir(t, sl.i, v); toast(v ? "Перенесено в «" + v + "»" : "Файл в корне"); render(); return; }
     if (id === "f-name") { const sl = ui.fsel, t = sl && S.tasks[sl.t], nm = e.target.value.trim().slice(0, 200); if (t && t.files && t.files[sl.i] && nm) { const fl = t.files.map((x, k) => k === sl.i ? Object.assign({}, x, { name: nm }) : x); ui.st = undefined; upd(t.id, t.files.length === 1 ? { files: fl, title: nm } : { files: fl }); } render(); return; }
     if (id === "s-showday") { PR.showDay = e.target.checked; if (!PR.showDay && view === "day") goView(HOME()); savePrefs(); render(); return; }
@@ -7911,11 +8105,18 @@ function init() {
     if (ui.pop || ui.settings) return false;
     if (view === "trk") { if (TRK.menu) { TRK.menu = false; render(); return true; } if (trkFull()) { TRK.fsT(); return true; } }
     if (view === "know" && KNM && KNM.back()) { render(); return true; }
+    if (view === "files" && !FVW && !document.querySelector(".lbox")) { if (ui.fm) { ui.fm = null; render(); return true; } if (ui.fsel) { ui.fsel = null; render(); return true; } }
     if (view === "journal" && ui.jr && ui.jr.menu) { ui.jr.menu = false; render(); return true; }
     if (view === "food" && ui.nu && ui.nu.sheet) { if (["grams", "custom", "scan"].indexOf(ui.nu.sheet) >= 0) acts.nuback(); else nuClose(); return true; }
     return false;
   }
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && escView()) e.preventDefault(); });
+  { let lp = 0, x0 = 0, y0 = 0, done = 0; const clr = () => { clearTimeout(lp); lp = 0; };
+    app.addEventListener("touchstart", e => { clr(); done = 0; const r = view === "files" && !ui.fm && e.touches.length === 1 && e.target.closest && e.target.closest(".frow[data-p][data-a=fsel]"); if (!r) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      lp = setTimeout(() => { lp = 0; done = Date.now(); try { navigator.vibrate && navigator.vibrate(25); } catch (er) {} ui.fsel = null; ui.fm = { [r.dataset.p]: 1 }; ui.fanchor = r.dataset.p; render(); }, 480); }, { passive: true });
+    app.addEventListener("touchmove", e => { if (lp && (Math.abs(e.touches[0].clientX - x0) > 9 || Math.abs(e.touches[0].clientY - y0) > 9)) clr(); }, { passive: true });
+    app.addEventListener("touchend", clr, { passive: true });
+    document.addEventListener("click", e => { if (done && Date.now() - done < 700 && e.target.closest && e.target.closest(".frow")) { e.stopPropagation(); e.preventDefault(); } done = 0; }, true); }
   /* перетаскивание задачи на список */
   app.addEventListener("dragstart", e => { const r = e.target.closest && e.target.closest(".taskrow"); if (r) { e.dataTransfer.setData("text/plain", ui.multi && ui.multi[r.dataset.id] && mIds().length > 1 ? mIds().join(",") : r.dataset.id); e.dataTransfer.effectAllowed = "move"; ui.dragId = r.dataset.id; } });
   app.addEventListener("dragstart", e => { const r = e.target.closest && e.target.closest(".frow[data-t]"); if (r) { ui.fdrag = { t: r.dataset.t, i: +r.dataset.i }; e.dataTransfer.setData("text/plain", "file"); e.dataTransfer.effectAllowed = "move"; } });
@@ -8027,7 +8228,7 @@ async function checkBuild() {
   } catch (e) {}
 }
 ["jrmk", "jrsum", "jran", "jrhist", "jrxl", "jrimp"].forEach(n => { const f = acts[n]; acts[n] = function () { jrState().menu = false; jrState().tg = false; const r = f.apply(this, arguments); if (n === "jrxl" || n === "jrimp") render(); return r; }; });
-if (CFG0.TEST) window.__t = { TM, mvOpen, themeFx, TRK, trkMetroPath, trkMetroGraph, trkMetro, trkBuild, trkPack, trkUnpack, trkRuns, trkSimplify, localParse, TM, S, getP: () => P, flush, loadAll, getView: () => view, todayISO, addDays, addTask, toggleDone, nextDue, acts, render, ui, PR, goView, setMyDay, upd, checkReminders, sortItems, groupItems, matches, buildIcs, gcalUrl, parseTimeText, pushOn, buildXlsx, reportRows, dayBlocks, daySubmit, addLogX: addLog, NG, ngTick, ngShow, ngBoxHTML, ngBadge, wkRows, wkLd, wkMon, wkCheck, wkBarHTML, wkLists };
+if (CFG0.TEST) window.__t = { setSb: v => { sb = v; }, TM, mvOpen, themeFx, TRK, trkMetroPath, trkMetroGraph, trkMetro, trkBuild, trkPack, trkUnpack, trkRuns, trkSimplify, localParse, TM, S, getP: () => P, flush, loadAll, getView: () => view, todayISO, addDays, addTask, toggleDone, nextDue, acts, render, ui, PR, goView, setMyDay, upd, checkReminders, sortItems, groupItems, matches, buildIcs, gcalUrl, parseTimeText, pushOn, buildXlsx, reportRows, dayBlocks, daySubmit, addLogX: addLog, NG, ngTick, ngShow, ngBoxHTML, ngBadge, wkRows, wkLd, wkMon, wkCheck, wkBarHTML, wkLists };
 let ASRM = null, asrLoading = false;   // «Расшифровка» (asr.js): тоже лениво
 function loadAsr() {
   if (asrLoading || ASRM) return; asrLoading = true;

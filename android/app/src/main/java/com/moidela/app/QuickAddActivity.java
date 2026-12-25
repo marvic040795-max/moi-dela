@@ -39,6 +39,9 @@ public class QuickAddActivity extends Activity {
     Bitmap imgBmp = null;
     String fileErr = null;
     String fileLabel = null;
+    Spinner spDir;
+    TextView lDir;
+    ArrayList<String> dirs = new ArrayList<>();   // папки раздела «Файлы» (первая строка — без папки)
     boolean isVideo = false;   // в тексте ссылка на YouTube: спрашиваем «это видео?»
 
     @Override protected void onCreate(Bundle s) {
@@ -159,6 +162,26 @@ public class QuickAddActivity extends Activity {
             yes.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { spList.setSelection(listIds.indexOf(vId)); vq.setVisibility(View.GONE); } });
             no.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { spList.setSelection(0); vq.setVisibility(View.GONE); l1.setVisibility(View.VISIBLE); spList.setVisibility(View.VISIBLE); } });
         } else { l.addView(l1); l.addView(spList); }
+        dirs.add("Без папки");
+        try {
+            JSONArray fd = new JSONObject(Store.p(this).getString("data", "{}")).optJSONArray("fdirs");
+            if (fd != null) for (int i = 0; i < fd.length(); i++) dirs.add(fd.getString(i));
+        } catch (Exception e) { /* без папок */ }
+        if (imgBytes != null && dirs.size() > 1) {   // выбор папки виден, только когда кладём в «Файлы»
+            lDir = new TextView(this); lDir.setText("Папка"); lDir.setPadding(0, pd / 2, 0, 0); l.addView(lDir);
+            spDir = new Spinner(this);
+            spDir.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, dirs));
+            int was = dirs.indexOf(Store.p(this).getString("lastdir", ""));
+            if (was > 0) spDir.setSelection(was);
+            l.addView(spDir);
+            spList.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                public void onItemSelected(AdapterView<?> p, View v, int i, long id) {
+                    int vis = listNames.get(i).toLowerCase().contains("файлы") ? View.VISIBLE : View.GONE;
+                    lDir.setVisibility(vis); spDir.setVisibility(vis);
+                }
+                public void onNothingSelected(AdapterView<?> p) {}
+            });
+        }
         TextView l2 = new TextView(this); l2.setText("Срок"); l2.setPadding(0, pd / 2, 0, 0); l.addView(l2);
         l.addView(spDue);
         l.addView(ok);
@@ -307,6 +330,12 @@ public class QuickAddActivity extends Activity {
         final String lid = listIds.get(spList.getSelectedItemPosition());
         final String due = dueFor(spDue.getSelectedItemPosition());
         if (!"__files".equals(lid) && !"__video".equals(lid)) Store.p(this).edit().putString("lastlist", lid).apply();
+        String d = "";
+        if (spDir != null && spDir.getVisibility() == View.VISIBLE) {
+            d = spDir.getSelectedItemPosition() > 0 ? dirs.get(spDir.getSelectedItemPosition()) : "";
+            Store.p(this).edit().putString("lastdir", d).apply();
+        }
+        final String dir = d;
         final android.content.Context c = getApplicationContext();
         new Thread(new Runnable() { public void run() {
             String res = null;
@@ -320,7 +349,7 @@ public class QuickAddActivity extends Activity {
                 res = Net.post(Store.api(c, "add", ""), j.toString());
                 if (res != null && imgBytes != null) {   // картинка — вложением к только что созданной задаче
                     String id = new JSONObject(res).optString("id");
-                    String up = id.length() > 0 ? Net.postBytes(Store.api(c, "up", "&id=" + id + "&name=" + java.net.URLEncoder.encode(imgName, "UTF-8")), imgBytes, imgType) : null;
+                    String up = id.length() > 0 ? Net.postBytes(Store.api(c, "up", "&id=" + id + "&name=" + java.net.URLEncoder.encode(imgName, "UTF-8") + (dir.length() > 0 ? "&dir=" + java.net.URLEncoder.encode(dir, "UTF-8") : "")), imgBytes, imgType) : null;
                     if (up == null) imgFail = true;
                 }
             } catch (Exception e) { /* ниже покажем ошибку */ }
