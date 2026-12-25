@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "25.12 12:11";
+const BUILD = "25.12 15:19";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -588,7 +588,7 @@ const IC = {
   food: '<path d="M6 3v6a2 2 0 0 0 4 0V3"/><path d="M8 3v18"/><path d="M17 21V3c-2.5 1.5-4 4.5-4 8h4"/>',
   img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
-  chevd: '<path d="M6 9l6 6 6-6"/>', chevr: '<path d="M9 6l6 6-6 6"/>',
+  full: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>', chevl2: '<path d="M15 6l-6 6 6 6"/>', chevd: '<path d="M6 9l6 6 6-6"/>', chevr: '<path d="M9 6l6 6-6 6"/>',
   sort: '<path d="M11 5h10M11 9h7M11 13h4M3 17l3 3 3-3M6 4v16"/>',
   group: '<rect x="3" y="3" width="18" height="6" rx="1"/><rect x="3" y="13" width="18" height="8" rx="1"/>',
   grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
@@ -2825,7 +2825,7 @@ function hkKey(e) {
     return;
   }
   if (ui.settings || ui.qa || ui.pop || e.ctrlKey || e.metaKey) return;
-  if ((tag === "BUTTON" || tag === "A" || (view === "goals" && tg && tg.closest && tg.closest("[role=button]"))) && (e.code === "Enter" || e.code === "Space")) return;     // не перехватываем нажатие на сфокусированной кнопке
+  if ((tag === "BUTTON" || tag === "A" || ((view === "goals" || view === "trk") && tg && tg.closest && tg.closest("[role=button]"))) && (e.code === "Enter" || e.code === "Space")) return;     // не перехватываем нажатие на сфокусированной кнопке
   let act = null;
   if (!e.altKey && !e.shiftKey && e.code === "ArrowDown") act = "nav_next"; else if (!e.altKey && !e.shiftKey && e.code === "ArrowUp") act = "nav_prev";
   else if (!e.altKey && !e.shiftKey && e.code === "Space") act = "ord_toggle"; else if (e.altKey && !e.shiftKey && e.code === "ArrowUp") act = "ord_up"; else if (e.altKey && !e.shiftKey && e.code === "ArrowDown") act = "ord_down";
@@ -3325,7 +3325,19 @@ const jrCSS = `
 .jr-czr{display:grid;grid-template-columns:30px 1fr 118px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--ln)}.jr-czc{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--ln);background:transparent;color:transparent;cursor:pointer;font-size:16px;padding:0}.jr-czc.on{background:var(--acc);border-color:var(--acc);color:#fff}.jr-czt{font-size:calc(13px*var(--z,1));line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.jr-czi{height:34px;font-size:calc(13px*var(--z,1));padding:0 8px;min-width:0}.jr-czb{display:flex;gap:8px;margin-top:10px}.jr-czb .btn{flex:1;height:42px}
 .rit-sum{margin:10px 0 4px;font-size:calc(14px*var(--z,1));line-height:1.45}.rit-h{margin:16px 0 4px;font-weight:700}.rit-h span{opacity:.55;font-weight:500}.rit-hint{font-size:calc(12px*var(--z,1));color:var(--sub);margin-bottom:6px}
 .rit-r{border-top:1px solid var(--ln);padding:9px 0}.rit-t{font-size:calc(15px*var(--z,1));line-height:1.3}.rit-m{font-size:calc(12px*var(--z,1));color:var(--sub);margin:2px 0 6px}.rit-bs{display:flex;gap:6px;flex-wrap:wrap}
-.trk{font-size:calc(16px*var(--z,1))}.sheet.trk{width:min(760px,100%)}#trk-map .trk-pin{background:none;border:0;font-size:22px;line-height:24px}.trk-lbl{font-weight:700;font-size:13px;padding:1px 6px}#trk-map.trkfull{position:fixed!important;inset:0;height:100vh!important;width:100vw;margin:0!important;border-radius:0!important;z-index:300}#trk-map{height:340px;border-radius:12px;margin:8px 0;isolation:isolate;background:#e8e8e8}.trk-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}.trk-nav .ibtn{font-size:1.6em;line-height:1;padding:2px 12px}@media(max-width:760px){#trk-map{height:48vh}}.trk-st{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:1em}.trk-dot{width:13px;height:13px;border-radius:50%;flex:none}.trk-r{display:flex;gap:12px;border-top:1px solid var(--ln);padding:10px 0;font-size:1em;line-height:1.4}.trk-r b{min-width:88px;flex:none}.trk-r span{color:var(--sub);font-size:.88em}.trk-n{font-weight:600}.trk .rit-b{font-size:.95em;padding:7px 13px;margin-top:4px}.trk .rit-hint,.trk summary{font-size:.9em}
+#trk-map .trk-pin{background:none;border:0}.tk-dt{display:block;width:12px;height:12px;margin:2px;border-radius:50%;background:#2b7de9;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);box-sizing:border-box}.trk-lbl{font-weight:650;font-size:13px;padding:1px 7px;border-radius:7px}.tk-no{height:28px;border-radius:14px;background:#1d2530;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);box-sizing:border-box;color:#fff;font:700 13px/23px system-ui,sans-serif;text-align:center;white-space:nowrap}
+#trk-map{border-radius:14px;isolation:isolate;background:color-mix(in srgb,var(--tx) 7%,var(--solid));border:1px solid var(--ln);min-width:0}#trk-map.trkfull{position:fixed!important;inset:0;height:100dvh!important;width:100vw!important;margin:0!important;border-radius:0!important;border:0;z-index:9000}#trk-fs{position:absolute;right:10px;top:10px;z-index:800;width:38px;height:38px;border-radius:10px;border:0;background:#fff;color:#1d2530;display:grid;place-items:center;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer}
+.tk{position:relative;color:var(--tx);font-size:calc(14px*var(--z,1));line-height:1.4;padding:12px 0 24px;display:flex;flex-direction:column;box-sizing:border-box}.tk-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}.tk-top h1{margin:0 6px 0 0;font:700 calc(24px*var(--z,1)) var(--ff,system-ui)}.tk-top .sp{flex:1}.tk-b{width:36px;height:36px;flex:none;border:1px solid var(--ln);border-radius:10px;background:var(--solid);color:var(--tx);display:grid;place-items:center;cursor:pointer}.tk-b:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}.tk-b:disabled{opacity:.35;cursor:default}
+.tk-wk{display:flex;align-items:center;gap:6px;flex:1 1 auto;max-width:600px;min-width:0}.tk-ds{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;flex:1;min-width:0}.tk-d{font:inherit;font-size:calc(12.5px*var(--z,1));color:var(--sub);border:0;background:none;border-radius:10px;padding:5px 2px 6px;cursor:pointer;min-width:0;transition:background .15s}.tk-d span{white-space:nowrap}.tk-d b{font-weight:600;color:var(--tx)}.tk-d em{height:24px;display:flex;align-items:flex-end;justify-content:center;gap:3px;margin-top:3px}.tk-d em i{width:7px;border-radius:2px}.tk-d:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 9%,transparent)}.tk-d.now b{color:var(--acc)}.tk-d.on{background:color-mix(in srgb,var(--acc) 15%,transparent);box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--tx)}.tk-d:disabled{opacity:.4;cursor:default}
+.tk-st{display:inline-flex;align-items:center;gap:7px;color:var(--sub);font-size:calc(13px*var(--z,1));white-space:nowrap}.tk-st>i{width:9px;height:9px;border-radius:50%;flex:none}.tk-st.bad{color:#d13438;font-weight:600}#app.dk .tk-st.bad{color:#ff8a8d}
+.tk-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:14px;flex:1;min-height:0}.tk-card{background:var(--solid);border:1px solid var(--ln);border-radius:14px}.tk-tl{padding:14px 16px 16px;overflow:auto}.tk-tl h2{margin:0 0 10px;font-size:calc(16px*var(--z,1));font-weight:700}.tk-tl h2::first-letter{text-transform:uppercase}.tk-sum{display:flex;gap:24px;margin:0 0 14px}.tk-sum b{display:block;font-size:calc(20px*var(--z,1));line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}.tk-sum span{color:var(--sub);font-size:calc(12.5px*var(--z,1))}
+.tk-r{display:grid;grid-template-columns:42px 26px minmax(0,1fr);column-gap:8px;border-radius:10px;margin:0 -8px;padding:0 8px}.tk-r[data-a]{cursor:pointer}.tk-r[data-a]:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}.tk-r>em{font-style:normal;color:var(--sub);font-size:calc(13px*var(--z,1));font-variant-numeric:tabular-nums;padding-top:3px}.tk-r>u{position:relative;text-decoration:none;display:flex;justify-content:center;align-items:flex-start}.tk-r>u::before{content:"";position:absolute;top:0;bottom:0;width:4px;border-radius:2px;background:var(--c,color-mix(in srgb,var(--tx) 16%,transparent))}.tk-r.st>u::before{top:13px}.tk-r.st:last-of-type>u::before{display:none}.tk-r.gp>u::before{background:repeating-linear-gradient(var(--sub) 0 4px,transparent 4px 9px);width:2px;opacity:.6}
+.tk-r u i{position:relative;width:26px;height:26px;border-radius:50%;background:#1d2530;color:#fff;font:700 12px/26px system-ui,sans-serif;text-align:center}#app.dk .tk-r u i{background:#e8edf3;color:#1d2530}.tk-r u i.sm{width:12px;height:12px;margin-top:7px}.tk-r>div{padding:2px 0 14px;min-width:0}.tk-r.st b{font-size:calc(15px*var(--z,1));font-weight:650;display:block}.tk-r span{color:var(--sub);font-size:calc(13px*var(--z,1))}.tk-r.mv>div,.tk-r.gp>div{padding:7px 0 11px}.tk-r.mv b,.tk-r.gp b{font-weight:500;margin-right:8px}.tk-r.gp b{color:var(--sub)}.tk-nm{display:block;font:inherit;font-weight:600;color:var(--acc);border:0;background:none;padding:4px 0 0;cursor:pointer}
+.tk-mus{display:flex;align-items:center;gap:8px;width:100%;font:inherit;color:var(--tx);border:0;border-top:1px solid var(--ln);background:none;padding:12px 0 4px;margin-top:4px;cursor:pointer;text-align:left}.tk-mus span{margin-left:auto;color:var(--sub)}.tk-ml div{display:grid;grid-template-columns:42px 1fr;column-gap:8px;padding:5px 0}.tk-ml em{font-style:normal;color:var(--sub);font-size:calc(13px*var(--z,1));grid-row:span 2}.tk-ml b{font-weight:500}.tk-ml span{color:var(--sub);font-size:calc(13px*var(--z,1))}
+.tk-e{display:flex;flex-direction:column;align-items:center;gap:5px;padding:64px 16px;text-align:center;color:var(--sub)}.tk-e b{color:var(--tx);font-size:calc(16px*var(--z,1))}.tk-e .btn{margin-top:10px}
+.tk-bk{position:fixed;inset:0;z-index:40}.tk-mn{position:absolute;right:0;top:54px;z-index:41;width:310px;max-height:70vh;overflow:auto;background:var(--solid);border:1px solid var(--ln);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.2);padding:6px;animation:adrop .14s ease-out;box-sizing:border-box}.tk-mn h4{margin:6px 0 0;padding:9px 10px 3px;border-top:1px solid var(--ln);font-size:12.5px;font-weight:600;color:var(--sub)}.tk-mn p{margin:2px 10px 8px;color:var(--sub);font-size:13px;line-height:1.45}.tk-mi{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;font:inherit;color:var(--tx);border:0;background:none;border-radius:9px;padding:9px 10px;cursor:pointer;text-align:left}.tk-mi:hover,.tk-pl button:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}.tk-mi input{margin-left:auto;font:inherit;font-size:13px;color:var(--tx);background:none;border:1px solid var(--ln);border-radius:8px;padding:4px 6px}#app.dk .tk-mi input{color-scheme:dark}
+.tk-pl{display:flex;align-items:center}.tk-pl button{font:inherit;color:var(--tx);border:0;background:none;border-radius:9px;padding:8px 10px;cursor:pointer;text-align:left}.tk-pl button:first-child{flex:1;min-width:0}.tk-pl span{color:var(--sub);font-size:12.5px;margin-left:8px}.tk-pl .tk-x{color:var(--sub);display:grid;place-items:center;width:36px;height:36px;padding:0}.tk-pl .tk-x:hover{color:#d13438}.tk-mn details{margin:0 10px 8px;font-size:13px}.tk-mn summary{cursor:pointer;color:var(--acc)}.tk-raw{font-size:12px;color:var(--sub);line-height:1.7;margin-top:4px}.tk-raw b{display:inline-block;width:44px;font-weight:600;color:var(--tx)}
+@media(min-width:1080px){#list:has(>.tk){overflow:hidden;padding-bottom:0}.tk{height:100%}}@media(max-width:1079px){.tk-two{display:block}#trk-map{height:44vh;min-height:260px;margin-bottom:12px}.tk-tl{overflow:visible}.tk-top{flex-wrap:wrap}.tk-wk{max-width:none;flex:1 0 100%}}@media(max-width:760px){.tk{padding:4px 0 60px;font-size:calc(15px*var(--z,1))}.tk-wk .tk-b{width:30px;height:48px;border:0;background:none}.tk-wk{gap:0}.tk-ds{gap:1px}.tk-d{min-height:56px}.tk-d span{white-space:normal}.tk-d b{display:block;font-size:calc(15px*var(--z,1))}.tk-top{margin-bottom:8px;gap:4px}.tk-st{margin:0 8px}#trk-map{margin-left:-14px;margin-right:-14px;border-radius:0;border-width:1px 0}.tk-mn{left:0;right:0;top:118px;width:auto}.tk-mw .tk-b{width:44px;height:40px}.tk-mi{padding:12px 10px}.tk-nm{padding:8px 0 4px}.tk-pl .tk-x{width:44px;height:44px}}@media(prefers-reduced-motion:reduce){.tk-mn{animation:none}}
 .sheet.rit{font-size:calc(13px*var(--z,1))}.rit .rit-sum{font-size:calc(13.5px*var(--z,1))}.rit .rit-t{font-size:calc(13.5px*var(--z,1));line-height:1.3}.rit .rit-m{font-size:calc(11.5px*var(--z,1))}.rit .rit-b{font-size:calc(12px*var(--z,1));padding:5px 11px}.rit .rit-hint{font-size:calc(11.5px*var(--z,1))}
 @media(hover:none) and (pointer:coarse),(max-width:480px){.sheet.rit{font-size:calc(17px*var(--z,1))}.rit .rit-sum{font-size:calc(17px*var(--z,1))}.rit .rit-t{font-size:calc(19px*var(--z,1))}.rit .rit-m{font-size:calc(14px*var(--z,1))}.rit .rit-b{font-size:calc(15px*var(--z,1));padding:9px 14px}.rit .rit-hint{font-size:calc(14px*var(--z,1))}.rit .rit-hd{font-size:calc(17px*var(--z,1))}.rit .rit-hd.sub{font-size:calc(15.5px*var(--z,1))}.rit .rit-ov span{font-size:calc(14.5px*var(--z,1))}.rit .rit-how{font-size:calc(14px*var(--z,1))}}
 .rit-hd{display:flex;align-items:center;gap:8px;width:100%;margin:14px 0 2px;padding:11px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--solid,transparent);color:inherit;font:inherit;font-weight:700;font-size:calc(13.5px*var(--z,1));cursor:pointer;text-align:left}.rit-hd.sub{margin:6px 0 0 10px;width:calc(100% - 10px);font-size:calc(13px*var(--z,1));font-weight:600}.rit-hd .rit-ar{width:18px;opacity:.7}.rit-hd .rit-ht{flex:1;min-width:0}.rit-hd b{background:var(--acc);color:#fff;border-radius:11px;padding:1px 9px;font-size:.85em}.rit-hd .rit-hs{font-weight:400;font-size:calc(13px*var(--z,1));opacity:.7;white-space:nowrap}
@@ -4471,6 +4483,7 @@ function viewInfo() {
   if (view === "know") return { svg: "book", name: "Знания", sub: "Нейросети и Claude: выжимки и подробности" };
   if (view === "asr") return { svg: "mic", name: "Расшифровка", sub: "Запись совещания → текст. Всё считается на этом компьютере" };
   if (view === "pers") return { svg: "cal", name: "Личный план", sub: "Окна, дела на день и запас" };
+  if (view === "trk") return { svg: "pin", name: "Трекер", sub: "Где был и сколько прошёл" };
   if (view === "goals") return { svg: "target", name: "Цели", sub: "Что хочу к дате: шаги, числа, привычки" };
   if (view === "health") return { svg: "heart", name: "Здоровье", sub: "Дневник самочувствия — только для тебя" };
   if (view === "journal") return { svg: "note", name: "Журнал", sub: "Что делал: со временем или за период" };
@@ -4483,7 +4496,7 @@ function viewInfo() {
 }
 function mtopHTML(vi, cnt, extra) {
   if (!isMobile()) return "";
-  if (mIds().length && view !== "journal" && view !== "food" && view !== "notes" && view !== "know" && view !== "health" && view !== "goals" && view !== "pers") return '<div class="mtop msb"><button class="ibtn" data-a="mclear" title="Снять выделение">' + ic("x", 22) + '</button><span class="mcnt">' + mIds().length + '</span><span style="flex:1"></span><button class="ibtn" data-a="mmore" title="Действия">' + ic("dotsv", 22) + "</button></div>";
+  if (mIds().length && view !== "journal" && view !== "food" && view !== "notes" && view !== "know" && view !== "health" && view !== "goals" && view !== "pers" && view !== "trk") return '<div class="mtop msb"><button class="ibtn" data-a="mclear" title="Снять выделение">' + ic("x", 22) + '</button><span class="mcnt">' + mIds().length + '</span><span style="flex:1"></span><button class="ibtn" data-a="mmore" title="Действия">' + ic("dotsv", 22) + "</button></div>";
   if (ui.msearch || ui.q) return '<div class="mtop"><div class="searchbox mob">' + ic("search", 16) + '<input id="q" placeholder="Поиск · в кавычках: &quot;бо&quot; — слово целиком" autocomplete="off" value="' + esc(ui.q) + '"></div><button class="ibtn" data-a="msclose">' + ic("x", 20) + "</button></div>";
   return '<div class="mtop"><button class="ibtn" data-a="menu">' + ic("arrowl", 22) + '</button>' + (cnt != null && vi ? '<span class="mttl">' + (vi.emoji ? '<span class="mte">' + esc(vi.emoji) + "</span>" : ic(vi.svg, 20)) + '<span class="mtn">' + esc(vi.name) + "</span></span>" : '<span style="flex:1"></span>') + (extra || "") + '<button class="ibtn" data-a="msearch">' + ic("search", 20) + '</button><button class="ibtn" data-a="pop" data-p="bell">' + ic("bell", 20) + '<span class="badge" id="bellbadge" style="' + (ui.alerts.length ? "display:flex" : "") + '">' + ui.alerts.length + '</span></button>' + (view === "journal" || view === "food" || view === "notes" ? "" : '<button class="ibtn" data-a="pop" data-p="mmenu" data-id="' + (vi.list ? vi.list.id : "") + '">' + ic("dotsv", 22) + "</button>") + "</div>";
 }
@@ -4686,7 +4699,7 @@ function mnuEditHTML() {
     '<button class="tool" data-a="mreset" style="margin:12px 8px">Сбросить порядок</button>';
 }
 function leftHTML(c) {
-  const sm = (v, svg, name, n, color) => v === "trk" ? '<div class="chip" data-a="trk" title="Трекер перемещений"><span class="em" style="color:' + color + '">' + ic(svg, 18) + '</span><span class="tx">' + name + '</span><span class="n"></span></div>' : '<div class="chip ' + (view === v || (v === "team" && view.indexOf("team:") === 0) || (v === "today" && view === "pers") ? "on" : "") + '" data-a="view" data-v="' + v + '" title="' + name + '"><span class="em" style="color:' + color + '">' + ic(svg, 18) + '</span><span class="tx">' + name + '</span><span class="n">' + (n || "") + "</span></div>";
+  const sm = (v, svg, name, n, color) => '<div class="chip ' + (view === v || (v === "team" && view.indexOf("team:") === 0) || (v === "today" && view === "pers") ? "on" : "") + '" data-a="view" data-v="' + v + '" title="' + name + '"><span class="em" style="color:' + color + '">' + ic(svg, 18) + '</span><span class="tx">' + name + '</span><span class="n">' + (n || "") + "</span></div>";
   const lc = l => '<div class="chip ' + (view === "list:" + l.id ? "on" : "") + '" data-a="view" data-v="list:' + l.id + '" data-lid="' + l.id + '" title="' + esc(l.name) + '">' + listIcon(l) + '<span class="tx">' + esc(l.name) + '</span><span class="n">' + (c["list:" + l.id] || "") + "</span></div>";
   const inSec = v => view === v || (v === "team" && view.indexOf("team") === 0);
   const sec = (k, title, items, extra) => {   // сворачиваемый раздел меню; свёрнутый показывает значки пунктов; раздел с открытым экраном раскрывается сам
@@ -5054,7 +5067,7 @@ function ritRow(t, kind) {
   return '<div class="rit-r"><div class="rit-t">' + esc(t.title) + '</div><div class="rit-m">' + (l ? esc(l.name) + " · " : "") + (kind === "stall" ? "без движения " + ag + " дн." : di ? esc(di.txt || di.text || "") : "") + " · " + (t.est_minutes ? "⏱ " + fmtDurM(t.est_minutes) : '<i title="Оценки нет — считаю 30 мин">⏱ ~30 м?</i>') + '</div><div class="rit-bs">' +
     (kind === "tod" ? "" : b("today", "Сегодня")) + b("tom", "Завтра") + b("week", "Через неделю") + (t.due ? b("none", "Без срока") : "") + b("done", "✓ Готово") + "</div></div>";
 }
-const TRK = { day: [], last: null, media: [], places: [], n: 0, loading: false, err: "", off: 0, view: null };
+const TRK = { day: [], last: null, media: [], places: [], n: 0, loading: false, err: "", off: 0, view: null, cache: {}, wk: {}, wkGot: {} };
 const trkDist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r * Math.cos((a + c) / 2 * r); return Math.sqrt(x * x + y * y) * R; };
 const trkPlace = p => TRK.places.find(q => trkDist(+p.lat, +p.lon, q.lat, q.lon) <= (q.r || 30) + Math.min(+p.acc || 0, 40));   // радиус места + погрешность самой точки: круги точности пересекаются
 async function trkFetchDay(t0, t1) {
@@ -5065,21 +5078,33 @@ async function trkFetchDay(t0, t1) {
   }
   return all;
 }
+const trkIso = o => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + o); return isoLocal(d); };
+const trkFull = () => { const m = $("trk-map"); return !!(m && m.classList.contains("trkfull")); };
+function trkGo(o) { o = Math.min(0, Math.round(o) || 0); if (o === TRK.off && TRK.D) return; TRK.off = o; TRK.view = null; TRK.menu = false; TRK.D = null; TRK.day = []; TRK.media = []; TRK.n = 0; trkLoad(); }
 async function trkLoad() {
-  if (!sb || !S.user) return; TRK.loading = true; TRK.err = ""; render();
+  if (!sb || !S.user) return; const my = TRK.seq = (TRK.seq || 0) + 1, off = TRK.off, iso = trkIso(off); TRK.init = true; TRK.err = "";   // my: быстрые клики по дням — ответ на старый клик не показываем
+  const c = off < 0 && TRK.cache[iso]; if (c) { Object.assign(TRK, c); TRK.loading = false; render(); trkWeek(); return; }
+  TRK.loading = true; render();
   try {
-    const t0 = new Date(); t0.setHours(0, 0, 0, 0); t0.setDate(t0.getDate() + TRK.off); const t1 = new Date(t0); t1.setDate(t1.getDate() + 1);
-    const pl = await sb.from("places").select("id,name,lat,lon,r"); TRK.places = pl.error ? [] : (pl.data || []);
-    const raw = await trkFetchDay(t0, t1); TRK.D = null; TRK.packed = false;
-    if (raw.length) TRK.D = trkBuild(raw);
-    else if (TRK.off < 0) { const cd = await sb.from("loc_days").select("data").eq("day", isoLocal(t0)).maybeSingle(); if (cd.data && cd.data.data) { TRK.D = trkUnpack(cd.data.data); TRK.packed = true; } }
-    if (!TRK.D) TRK.D = { pts: [], segs: [], stats: trkStats([]), n: 0 };
-    const l = await sb.from("loc_points").select("ts,lat,lon,vel,acc,batt").order("ts", { ascending: false }).limit(1);
-    const m = await sb.from("media_events").select("ts,app,title,artist,state").gte("ts", t0.toISOString()).lt("ts", t1.toISOString()).order("ts", { ascending: false }).limit(15);   // только за открытый день
-    TRK.day = raw; TRK.last = (l.data || [])[0] || null; TRK.n = raw.length || TRK.D.n || 0; TRK.media = m.error ? [] : (m.data || []);
-  } catch (e) { TRK.err = (e && e.message) || "ошибка загрузки"; }
-  TRK.loading = false; render(); if (!TRK.err) trkCompactPass();
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0); t0.setDate(t0.getDate() + off); const t1 = new Date(t0); t1.setDate(t1.getDate() + 1);
+    const [pl, raw, l, m] = await Promise.all([sb.from("places").select("id,name,lat,lon,r"), trkFetchDay(t0, t1),
+      sb.from("loc_points").select("ts,lat,lon,vel,acc,batt").order("ts", { ascending: false }).limit(1),
+      sb.from("media_events").select("ts,app,title,artist,state").gte("ts", t0.toISOString()).lt("ts", t1.toISOString()).order("ts", { ascending: false }).limit(60)]);
+    if (my !== TRK.seq) return; if (!pl.error) TRK.places = pl.data || [];
+    let D = null, packed = false;
+    if (raw.length) D = trkBuild(raw);
+    else if (off < 0) { const cd = await sb.from("loc_days").select("data").eq("day", iso).maybeSingle(); if (my !== TRK.seq) return; if (cd.data && cd.data.data) { D = trkUnpack(cd.data.data); packed = true; } }
+    if (!D) D = { pts: [], segs: [], stats: trkStats([]), n: 0 };
+    const o = { D, packed, day: raw, n: raw.length || D.n || 0, media: m.error ? [] : (m.data || []) };
+    Object.assign(TRK, o); if (!l.error) TRK.last = (l.data || [])[0] || null; TRK.wk[iso] = D.stats; if (off < 0) TRK.cache[iso] = o;
+  } catch (e) { if (my !== TRK.seq) return; TRK.err = (e && e.message) || "ошибка загрузки"; }
+  TRK.loading = false; render(); if (!TRK.err) { trkWeek(); trkCompactPass(); }
 }
+async function trkWeek(force) {   // километры по дням открытой недели: из сжатых дней (loc_days), сегодняшний считается при загрузке
+  const mon = trkMon(), k = isoLocal(mon); if (!sb || (TRK.wkGot[k] && !force)) return; TRK.wkGot[k] = 1; const e = new Date(mon); e.setDate(e.getDate() + 6);
+  try { const r = await sb.from("loc_days").select("day,stats:data->stats").gte("day", k).lte("day", isoLocal(e)); if (r.error) throw r.error; let ch = 0; (r.data || []).forEach(x => { if (x.stats && !TRK.wk[x.day]) { TRK.wk[x.day] = x.stats; ch = 1; } }); if (ch && view === "trk") render(); } catch (x) { TRK.wkGot[k] = 0; }
+}
+const trkMon = () => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + TRK.off); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
 // ---- сжатие дней: упрощённая траектория + остановки + километры (хранятся годами), сырые точки держим 14 дней ----
 function trkBuild(raw) { const c = trkClean(raw); return { pts: c, segs: trkSegs(c), stats: trkStats(c), n: raw.length }; }
 function trkSimplify(P, eps) {   // Дуглас–Пекер; точки стоянок (stay) не выбрасываем — в них время остановки
@@ -5118,6 +5143,7 @@ async function trkCompactPass() {   // в фоне: сжать прошедши�
       }
       if (age > 14) await sb.from("loc_points").delete().gte("ts", t0.toISOString()).lt("ts", t1.toISOString());
     }
+    if (done) trkWeek(true);
   } catch (e) {}
   TRK.cp = false;
 }
@@ -5156,10 +5182,10 @@ function trkPopupEl(o) {   // всплывашка над точкой: подп
   const d = document.createElement("div"); d.style.cssText = "min-width:200px;font-size:14px";
   d.innerHTML = '<div style="color:#666;margin-bottom:6px">' + esc(o.info || "") + '</div><input type="text" maxlength="40" placeholder="Дом, офис, зал…" style="width:100%;box-sizing:border-box;padding:7px;font-size:15px;border:1px solid #bbb;border-radius:6px" value="' + esc(o.name || "") + '"><label style="display:block;margin-top:8px;color:#666">Радиус места: <select data-r style="font-size:14px;padding:3px">' + [30, 50, 80, 120, 200, 300].map(x => '<option value="' + x + '"' + (x === (o.r || 30) ? " selected" : "") + ">" + x + " м</option>").join("") + '</select></label><div style="display:flex;gap:6px;margin-top:8px"><button data-ok style="flex:1;padding:7px;border:0;border-radius:6px;background:#2b7de9;color:#fff;font-size:14px">' + (o.id ? "Сохранить" : "Подписать") + "</button>" + (o.id ? '<button data-del style="padding:7px 10px;border:1px solid #d13438;color:#d13438;background:#fff;border-radius:6px;font-size:14px">Удалить</button>' : "") + "</div>";
   const rs = d.querySelector("[data-r]"), inp = d.querySelector("input"), ok = d.querySelector("[data-ok]"), del = d.querySelector("[data-del]");
-  const save = async () => { const n = inp.value.trim().slice(0, 40); if (!n) { inp.focus(); return; } ok.disabled = true; const r = o.id ? await sb.from("places").update({ name: n, r: +rs.value }).eq("id", o.id) : await sb.from("places").insert({ name: n, lat: +o.lat, lon: +o.lon, r: +rs.value }); if (r.error) { ok.disabled = false; toast("Не сохранилось: " + r.error.message); return; } toast("Место «" + n + "» сохранено"); const v = TRK.view; trkLoad().then(() => { TRK.view = v; }); };
-  if (o.id && o.onMove) { const mv = document.createElement("button"); mv.type = "button"; mv.textContent = "✥ Переместить метку"; mv.style.cssText = "margin-top:8px;padding:6px 10px;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer"; mv.onclick = o.onMove; d.appendChild(mv); }
+  const save = async () => { const n = inp.value.trim().slice(0, 40); if (!n) { inp.focus(); return; } ok.disabled = true; const r = o.id ? await sb.from("places").update({ name: n, r: +rs.value }).eq("id", o.id) : await sb.from("places").insert({ name: n, lat: +o.lat, lon: +o.lon, r: +rs.value }); if (r.error) { ok.disabled = false; toast("Не сохранилось: " + r.error.message); return; } toast("Место «" + n + "» сохранено"); TRK.cache = {}; trkLoad(); };
+  if (o.id && o.onMove) { const mv = document.createElement("button"); mv.type = "button"; mv.textContent = "Переместить метку"; mv.style.cssText = "margin-top:8px;padding:6px 10px;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer"; mv.onclick = o.onMove; d.appendChild(mv); }
   ok.onclick = save; inp.onkeydown = e => { if (e.key === "Enter") save(); e.stopPropagation(); };
-  if (del) del.onclick = async () => { if (!confirm("Удалить место «" + (o.name || "") + "»?")) return; await sb.from("places").delete().eq("id", o.id); trkLoad(); };
+  if (del) del.onclick = async () => { if (!confirm("Удалить место «" + (o.name || "") + "»?")) return; const r = await sb.from("places").delete().eq("id", o.id); if (r.error) { toast("Не удалилось: " + r.error.message); return; } TRK.cache = {}; trkLoad(); };
   return d;
 }
 function trkLeaflet(cb) {
@@ -5253,7 +5279,7 @@ const mmText = () => MM.n ? "привязано к дорогам: " + MM.ok + "
 function trkOrder(map, r, col) {   // очерёдность проще: на каждом переезде (от 300 м) одна плашка «время–время» посередине и 2–3 стрелки; перерисовывается, когда линию подправили (метро/дороги)
   const grp = L.layerGroup().addTo(map), P = r.pts, hm = d => new Date(d).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
   const brg = (a, b) => { const y = Math.sin((b[1] - a[1]) * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180), x = Math.cos(a[0] * Math.PI / 180) * Math.sin(b[0] * Math.PI / 180) - Math.sin(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.cos((b[1] - a[1]) * Math.PI / 180); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; };
-  const PL = map._pl || (map._pl = []), me = {}, free = (c, d, t) => { if (!map._loaded) return true; const p = map.latLngToLayerPoint(c); return !PL.some(o => o.t === t && p.distanceTo(map.latLngToLayerPoint(o.c)) < d); };   // расстояние в пикселях: при приближении метки раскрываются   // не лепим плашки/стрелки друг на друга
+  const PL = map._pl || (map._pl = []), me = {}, free = (c, d, t) => { if (!map._loaded) return true; const p = map.latLngToLayerPoint(c); return !PL.some(o => o.t === t && p.distanceTo(map.latLngToLayerPoint(o.c)) < (o.r || d)); };   // расстояние в пикселях: при приближении метки раскрываются   // не лепим плашки/стрелки друг на друга
   let last = null; const draw = ll => {
     last = ll; grp.clearLayers(); for (let i = PL.length - 1; i >= 0; i--) if (PL[i].k === me) PL.splice(i, 1); if (P.length < 2 || r.dist < 300 || !ll || ll.length < 2) return;
     const pt = ll.map(q => Array.isArray(q) ? q : [q.lat, q.lng]), cum = [0]; for (let i = 1; i < pt.length; i++) cum.push(cum[i - 1] + trkDist(pt[i - 1][0], pt[i - 1][1], pt[i][0], pt[i][1]));
@@ -5266,7 +5292,7 @@ function trkOrder(map, r, col) {   // очерёдность проще: на к
     L.marker(m.c, { interactive: false, icon: L.divIcon({ className: "", html: '<div style="display:inline-block;transform:translate(10px,-10px);background:#fff;border:2px solid ' + col + ';border-radius:9px;padding:1px 6px;font-size:12px;font-weight:700;color:#222;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.35)">' + hm(P[0].ts) + "–" + hm(P[P.length - 1].ts) + "</div>", iconSize: [0, 0] }), zIndexOffset: 500 }).addTo(grp);
   };
   (map._ords || (map._ords = [])).push(() => last && draw(last));
-  if (!map._zo) { map._zo = 1; map.on("zoomend", () => { map._pl.length = 0; map._ords.forEach(f => f()); }); }
+  if (!map._zo) { map._zo = 1; map.on("zoomend", () => { map._pl.length = 0; map._pl.push(...(map._seed || [])); map._ords.forEach(f => f()); }); }
   return draw;
 }
 /* метро: под землёй GPS молчит и между станциями получалась прямая «по воздуху» — рисуем по настоящей линии метро (OpenStreetMap, кэш на устройстве) */
@@ -5304,7 +5330,7 @@ function trkMetroPath(G, A, B, mx) {   // кратчайший путь по п�
 function trkMetroFix(r, line, pts, fb, strict) {   // участок без GPS (метро/тоннель): рисуем по путям метро, а не по прямой
   if (!r.pts || r.pts.length < 2) return;
   const A = r.pts[0], B = r.pts[r.pts.length - 1];
-  const say = t => { const e = $("trk-note"); if (e) { e.style.display = "block"; if (e.textContent.indexOf(t) < 0) e.textContent = (e.textContent ? e.textContent + " · " : "") + t; } };
+  const say = t => { if ((TRK.note || (TRK.note = [])).indexOf(t) < 0) TRK.note.push(t); };
   trkMetro(pts).then(lines => {
     if (!lines.length) { say("метро: карта путей не загрузилась (Overpass)"); if (fb) fb(); return; }
     const seg = trkMetroPath(trkMetroGraph(lines), A, B, strict ? 350 : 1200);
@@ -5313,52 +5339,56 @@ function trkMetroFix(r, line, pts, fb, strict) {   // участок без GPS 
   });
 }
 function trkMapDraw() {
-  let el = $("trk-map"); if (!el || !ui.trk) return;
+  let el = $("trk-map"); if (!el || view !== "trk") return;
   const pts = (TRK.D || { pts: [] }).pts;
-  if (!pts.length) { el.innerHTML = '<div class="jr-empty" style="padding:60px 0;text-align:center">' + (TRK.loading ? "Загружаю…" : "Нет точек за этот день") + "</div>"; return; }
+  if (!pts.length) return;   // пусто или ещё грузится — рисует trkMainHTML
   if (!el.__m && TRK.mapEl && TRK.mapD === TRK.D) {   // фоновая перерисовка: тот же день — возвращаем живую карту, а не строим заново (не моргает и не шлёт маршрут повторно)
-    el.replaceWith(TRK.mapEl); const t = $("trk-mm"); if (t) t.textContent = mmText(); try { TRK.map.invalidateSize(); } catch (e) {} return;
+    el.replaceWith(TRK.mapEl); try { TRK.map.invalidateSize(); } catch (e) {} return;
   }
   trkLeaflet(() => {
-    el = $("trk-map"); if (!el || !ui.trk || el.__m) return; el.__m = 1; if (TRK.map) { try { TRK.map.remove(); } catch (e) {} TRK.map = null; }
+    el = $("trk-map"); if (!el || view !== "trk" || el.__m) return; if (TRK.mapEl && TRK.mapD === TRK.D) { el.replaceWith(TRK.mapEl); return; } el.__m = 1; TRK.note = []; TRK.lines = []; if (TRK.map) { try { TRK.map.remove(); } catch (e) {} TRK.map = null; }
     const map = L.map(el, { zoomControl: true }); TRK.map = map; TRK.mapEl = el; TRK.mapD = TRK.D;
-    const nt = document.createElement("div"); nt.id = "trk-note"; nt.style.cssText = "display:none;position:absolute;left:8px;bottom:22px;z-index:800;background:rgba(255,255,255,.92);color:#222;font-size:12px;padding:3px 8px;border-radius:8px;max-width:80%"; el.appendChild(nt);
-    const fsb = document.createElement("button"); fsb.id = "trk-fs"; fsb.textContent = "⤢"; fsb.title = "На весь экран"; fsb.style.cssText = "position:absolute;right:10px;top:78px;z-index:800;width:34px;height:34px;border-radius:8px;border:2px solid rgba(0,0,0,.25);background:#fff;color:#222;font-size:20px;cursor:pointer"; el.appendChild(fsb);
-    const fsT = () => { const f = el.classList.toggle("trkfull"); document.body.style.overflow = f ? "hidden" : ""; fsb.textContent = f ? "✕" : "⤢"; setTimeout(() => map.invalidateSize(), 60); };
+    const fsb = document.createElement("button"); fsb.id = "trk-fs"; fsb.type = "button"; fsb.innerHTML = ic("full", 18); fsb.title = "На весь экран"; fsb.setAttribute("aria-label", "На весь экран"); el.appendChild(fsb);
+    const fsT = TRK.fsT = () => { const f = el.classList.toggle("trkfull"); document.body.style.overflow = f ? "hidden" : ""; fsb.innerHTML = ic(f ? "x" : "full", 18); setTimeout(() => map.invalidateSize(), 60); };
     fsb.onclick = e => { e.stopPropagation(); fsT(); }; L.DomEvent.disableClickPropagation(fsb);
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && el.classList.contains("trkfull")) fsT(); }); L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
-    const colr = v => v < 4 ? "#8a8a8a" : v < 7 ? "#107c10" : v < 28 ? "#e3680c" : "#2b7de9", ll = pts.map(b => [+b.lat, +b.lon]);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    const colr = v => v < 4 ? "#8a8a8a" : TKC[v < 7 ? 0 : v < 28 ? 2 : 3], ll = pts.map(b => [+b.lat, +b.lon]);
     MM.n = 0; MM.ok = 0; MM.why = {}; trkRuns(pts).forEach(r => {   // маршрут режем на участки по виду движения; каждый «прилипает» к дорогам
       const line = L.polyline(r.pts.map(b => [+b.lat, +b.lon]), { color: colr(r.v), weight: 5, opacity: .85, dashArray: r.gap && !r.jump ? "2 9" : null, lineCap: "round" }).addTo(map);
-      const ord = trkOrder(map, r, colr(r.v)); line._ord = ord; ord(line.getLatLngs());
+      TRK.lines.push({ a: Date.parse(r.pts[0].ts), b: Date.parse(r.pts[r.pts.length - 1].ts), line }); const ord = trkOrder(map, r, colr(r.v)); line._ord = ord; ord(line.getLatLngs());
       const matchRun = (min) => { if (r.pts.length < min || r.v < 1) return;
-      MM.n++; trkMatch(r).then(sh => { MM.ok += sh ? 1 : 0; const t = $("trk-mm"); if (t) t.textContent = mmText(); if (sh && map._container && map._container.isConnected) { line.setLatLngs(sh); line.setStyle({ opacity: .9 }); if (line._ord) line._ord(line.getLatLngs()); } }); };
+      MM.n++; trkMatch(r).then(sh => { MM.ok += sh ? 1 : 0; if (sh && map._container && map._container.isConnected) { line.setLatLngs(sh); line.setStyle({ opacity: .9 }); if (line._ord) line._ord(line.getLatLngs()); } }); };
       if (r.gap) { try { trkMetroFix(r, line, pts, r.jump ? () => matchRun(2) : null); } catch (e) {} return; }
       const A0 = r.pts[0], B0 = r.pts[r.pts.length - 1], chord = trkDist(+A0.lat, +A0.lon, +B0.lat, +B0.lon);
       if (chord > 800 && r.dist < chord * 1.1) { try { trkMetroFix(r, line, pts, () => matchRun(3), true); } catch (e) { matchRun(3); } return; }   // длинный идеально прямой кусок между станциями — это метро (телефон «дорисовал» точки под землёй)
       matchRun(3);
     });
     const hm = d => new Date(d).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
-    let SN = 0; (TRK.D ? TRK.D.segs : []).forEach(g => { const m = (Date.parse(g.end) - Date.parse(g.start)) / 60000; if (g.key === "m" || g.key === "g" || m < 5) return; SN++; L.marker([g.lat, g.lon], { icon: L.divIcon({ className: "", html: '<div style="width:26px;height:26px;border-radius:50%;background:#222;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);text-align:center;line-height:22px;font-weight:800;font-size:14px;color:#fff">' + SN + "</div>", iconSize: [26, 26], iconAnchor: [30, 30] }), zIndexOffset: 1000 }).addTo(map).bindTooltip("№" + SN + " · " + (g.name ? esc(g.name) : "Остановка") + " · " + hm(g.start) + "–" + hm(g.end), { direction: "top" }).bindPopup(trkPopupEl({ lat: g.lat, lon: g.lon, name: g.name || "", info: hm(g.start) + "–" + hm(g.end) + " · " + Math.round(m) + " мин" })); });
+    const IT = trkItems(), PMK = {}, spots = []; TRK.mk = {};   // остановки: номера те же, что в ленте; несколько визитов в одно место — один значок «1, 5»
+    IT.forEach((g, i) => { if (!g.no) return; let q = spots.find(x => (g.pid && x.pid === g.pid) || (!g.pid && !x.pid && trkDist(x.lat, x.lon, g.lat, g.lon) < 40)); if (!q) { q = { lat: g.lat, lon: g.lon, pid: g.pid, name: g.name, v: [] }; spots.push(q); } q.v.push(g); q.i = (q.i || []).concat(i); });
+    spots.forEach(q => { const p = q.pid ? TRK.places.find(x => String(x.id) === q.pid) : null, la = p ? p.lat : q.lat, lo = p ? p.lon : q.lon, nums = q.v.map(g => g.no), tx = nums.length > 3 ? nums[0] + "…" + nums[nums.length - 1] : nums.join(", "), w = Math.max(28, 14 + tx.length * 7.5), inf = q.v.map(g => hm(g.a) + "–" + hm(g.b)).join(", ");
+      const mk = L.marker([la, lo], { icon: L.divIcon({ className: "", html: '<div class="tk-no" style="width:' + w + 'px">' + tx + "</div>", iconSize: [w, 28], iconAnchor: [w / 2, 14] }), zIndexOffset: 1000 }).addTo(map).bindTooltip((q.name ? esc(q.name) : "Остановка") + " · " + inf, { direction: "top", offset: [0, -12] });
+      mk.bindPopup(trkPopupEl({ id: p && p.id, r: p && p.r, lat: la, lon: lo, name: q.name || "", info: inf, onMove: p ? () => { map.closePopup(); mk.setOpacity(0); const t = PMK[q.pid]; if (t && t.dragging) t.dragging.enable(); toast("Перетащи метку на нужное место и отпусти"); } : null })); q.i.forEach(i => { TRK.mk[i] = mk; }); });
     const PM = [];   // метки мест: перетаскивание включается только кнопкой в всплывашке
     (TRK.places || []).forEach(q => {
-      const ci = L.circle([q.lat, q.lon], { radius: q.r || 30, color: "#2b7de9", weight: 1, fillColor: "#2b7de9", fillOpacity: .08 }).addTo(map);
-      const mk = L.marker([q.lat, q.lon], { icon: L.divIcon({ className: "trk-pin", html: "📍", iconSize: [24, 24], iconAnchor: [12, 22] }), zIndexOffset: -500, draggable: true }).addTo(map); PM.push(mk);
-      mk.bindTooltip(esc(q.name), { permanent: true, direction: "right", offset: [8, -8], className: "trk-lbl" }).bindPopup(trkPopupEl({ id: q.id, lat: q.lat, lon: q.lon, name: q.name, info: "Моё место", r: q.r || 30,
+      const ci = L.circle([q.lat, q.lon], { radius: q.r || 30, color: "#2b7de9", weight: 1, fillColor: "#2b7de9", fillOpacity: .08 }).addTo(map), seen = spots.some(x => x.pid === String(q.id));
+      const mk = L.marker([q.lat, q.lon], { icon: L.divIcon({ className: "trk-pin", html: '<i class="tk-dt"></i>', iconSize: [16, 16], iconAnchor: [8, 8] }), zIndexOffset: -500, draggable: true }).addTo(map); PM.push(mk); PMK[q.id] = mk;
+      mk.bindTooltip(esc(q.name), { permanent: true, direction: "right", offset: [seen ? 16 : 8, 0], className: "trk-lbl" }).bindPopup(trkPopupEl({ id: q.id, lat: q.lat, lon: q.lon, name: q.name, info: "Моё место", r: q.r || 30,
         onMove: () => { map.closePopup(); mk.dragging && mk.dragging.enable(); toast("Перетащи метку на нужное место и отпусти"); } }));
       mk.on("drag", () => ci.setLatLng(mk.getLatLng()));
-      mk.on("dragend", async () => { const p2 = mk.getLatLng(); mk.dragging && mk.dragging.disable(); const r = await sb.from("places").update({ lat: p2.lat, lon: p2.lng }).eq("id", q.id); if (r.error) { toast("Не сохранилось: " + r.error.message); return; } toast("📍 Метка перенесена"); trkLoad(); });
+      mk.on("dragend", async () => { const p2 = mk.getLatLng(); mk.dragging && mk.dragging.disable(); const r = await sb.from("places").update({ lat: p2.lat, lon: p2.lng }).eq("id", q.id); if (r.error) { toast("Не сохранилось: " + r.error.message); return; } toast("Метка перенесена"); TRK.cache = {}; trkLoad(); });
     });
     const f = pts[0], e = pts[pts.length - 1];
-    L.circleMarker([+f.lat, +f.lon], { radius: 6, color: "#fff", weight: 2, fillColor: "#107c10", fillOpacity: 1 }).addTo(map).bindTooltip("старт " + hm(f.ts));
-    L.circleMarker([+e.lat, +e.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#d13438", fillOpacity: 1 }).addTo(map).bindTooltip("сейчас/конец " + hm(e.ts));
+    if (!IT.length || !IT[0].no) L.circleMarker([+f.lat, +f.lon], { radius: 6, color: "#fff", weight: 2, fillColor: "#107c10", fillOpacity: 1 }).addTo(map).bindTooltip("старт " + hm(f.ts));
+    if (!IT.length || !IT[IT.length - 1].no) L.circleMarker([+e.lat, +e.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#d13438", fillOpacity: 1 }).addTo(map).bindTooltip("сейчас/конец " + hm(e.ts));
     if (TRK.view && TRK.view.off === TRK.off) map.setView(TRK.view.c, TRK.view.z); else map.fitBounds(ll, { padding: [24, 24], maxZoom: 17 });
-    (map._pl || []).length = 0; (map._ords || []).forEach(f => f());   // вид выбран — раскладываем плашки и стрелки без наложений
+    map._seed = spots.map(q => ({ k: 0, c: [q.lat, q.lon], t: 2, r: 70 }));   // плашка времени не ложится на номер и подпись места
+    if (map._pl) { map._pl.length = 0; map._pl.push(...map._seed); } (map._ords || []).forEach(f => f());   // вид выбран — раскладываем плашки и стрелки без наложений
     PM.forEach(m => m.dragging && m.dragging.disable());
     const declutter = () => {   // подписи мест: показываем по очереди, пересекающиеся прячем; при отдалении — только значки
       const zm = map.getZoom(), boxes = []; const ms = []; map.eachLayer(l => { if (l.getTooltip && l.options && l.options.icon && l.options.icon.options.className === "trk-pin" && l.getTooltip()) ms.push(l); });
       ms.sort((a, b) => a.getLatLng().lat < b.getLatLng().lat ? 1 : -1).forEach(l => { const el = l.getTooltip().getElement(); if (!el) return;
-        const q = map.latLngToContainerPoint(l.getLatLng()), w = (el.textContent || "").length * 7.5 + 22, b = [q.x + 6, q.y - 26, q.x + 6 + w, q.y - 2];
+        const q = map.latLngToContainerPoint(l.getLatLng()), w = (el.textContent || "").length * 7.5 + 22, b = [q.x + 6, q.y - 12, q.x + 6 + w, q.y + 12];
         const hit = zm < 13 || boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
         el.style.visibility = hit ? "hidden" : "visible"; if (!hit) boxes.push(b); });
     };
@@ -5366,44 +5396,61 @@ function trkMapDraw() {
     map.on("moveend", () => { const c = map.getCenter(); TRK.view = { off: TRK.off, c: [c.lat, c.lng], z: map.getZoom() }; });
   });
 }
-function trkDayLabel() { if (!TRK.off) return "Сегодня"; if (TRK.off === -1) return "Вчера"; const d = new Date(); d.setDate(d.getDate() + TRK.off); return d.toLocaleDateString("ru", { weekday: "short", day: "numeric", month: "long" }); }
-function trkHTML() {
-  if (!ui.trk) return ""; const hm = d => new Date(d).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
-  const dur = ms => { const m = Math.round(ms / 60000); return m < 1 ? "" : m < 60 ? m + " мин" : Math.floor(m / 60) + " ч " + (m % 60 ? m % 60 + " мин" : ""); };
-  const last = TRK.last, ago = last ? Math.round((Date.now() - new Date(last.ts)) / 60000) : null;
-  const col = ago == null ? "#999" : ago < 20 ? "#107c10" : ago < 360 ? "#2b7de9" : "#d13438";
-  const agoT = ago == null ? "" : ago < 1 ? "только что" : ago < 60 ? ago + " мин назад" : Math.floor(ago / 60) + " ч " + (ago % 60) + " мин назад";
-  const segs = (TRK.D ? TRK.D.segs : []).slice().reverse();
-  const row = g => {
-    const t = g.start === g.end ? hm(g.start) : hm(g.start) + "–" + hm(g.end), d = dur(new Date(g.end) - new Date(g.start));
-    if (g.key === "g") return '<div class="trk-r"><b>' + t + '</b><div class="trk-n" style="color:#d13438">⚠ нет данных<span> · ' + d + " — телефон не присылал точки</span></div></div>";
-    if (g.key === "m" && TRK.D && TRK.D.pts) {   // участок пути делим по виду движения: «5 мин пешком, потом самокат»
-      const t0 = Date.parse(g.start), t1 = Date.parse(g.end), seg = TRK.D.pts.filter(q => { const t = Date.parse(q.ts); return t >= t0 && t <= t1; });
-      const nm = ["🚶 пешком", "", "🛴🚋 самокат / трамвай", "🚌 транспорт"], rs = []; trkRuns(seg).filter(r => !r.gap && r.dist >= 80).forEach(r => {   // соседние участки одного вида движения склеиваем в один
-        const l = rs[rs.length - 1], rt0 = Date.parse(r.pts[0].ts);
-        if (l && l.cls === r.cls && rt0 - Date.parse(l.pts[l.pts.length - 1].ts) < 4 * 60000) { l.v = (l.v * l.dist + r.v * r.dist) / (l.dist + r.dist); l.dist += r.dist; l.pts = l.pts.concat(r.pts); }
-        else rs.push({ pts: r.pts.slice(), cls: r.cls, v: r.v, dist: r.dist });
-      });
-      if (rs.length) return rs.slice().reverse().map(r => { const a = r.pts[0].ts, b = r.pts[r.pts.length - 1].ts, dd = dur(Date.parse(b) - Date.parse(a)), v = Math.round(r.v), km = r.dist < 1000 ? Math.round(r.dist / 10) * 10 + " м" : (r.dist / 1000).toFixed(1).replace(".", ",") + " км";
-        return '<div class="trk-r"><b>' + hm(a) + "–" + hm(b) + '</b><div class="trk-n">' + nm[r.cls] + "<span>" + (dd ? " · " + dd : "") + " · " + km + " · ~" + v + " км/ч</span></div></div>"; }).join("");
-    }
-    if (g.key === "m") { const v = g.vs.length ? g.vs.reduce((x, y) => x + y, 0) / g.vs.length : 0, how = v < 7 ? "🚶 пешком" : v < 28 ? "🛴🚋 самокат / трамвай" : "🚌 транспорт"; return '<div class="trk-r"><b>' + t + '</b><div class="trk-n">' + how + '<span>' + (d ? " · " + d : "") + (v ? " · ~" + Math.round(v) + " км/ч" : "") + "</span></div></div>"; }
-    return '<div class="trk-r"><b>' + t + '</b><div class="trk-n">' + (g.name ? "📍 " + esc(g.name) : "Новое место") + (d ? "<span> · " + d + "</span>" : "") + (g.name ? "" : '<br><button class="rit-b" data-a="trkname" data-lat="' + g.lat + '" data-lon="' + g.lon + '">Назвать</button>') + "</div></div>";
-  };
-  const st = TRK.D ? TRK.D.stats : trkStats([]), km = m => (m / 1000).toFixed(m < 10000 ? 1 : 0).replace(".", ",") + " км";
-  const sumH = st.walk + st.bike + st.kick + st.veh > 0 ? '<div class="rit-hint" style="margin:6px 0;line-height:1.6">🚶 <b>' + km(st.walk) + '</b> пешком · ≈<b>' + st.steps.toLocaleString("ru") + '</b> шагов' + (st.walkMin ? " · " + Math.round(st.walkMin) + " мин в ходьбе" : "") + (st.bike ? "<br>🚲 " + km(st.bike) : "") + (st.kick ? "<br>🛴🚋 " + km(st.kick) : "") + (st.veh ? "<br>🚌 " + km(st.veh) : "") + "</div>" : "";
-  const raw = (TRK.day || []).slice(-30).reverse().map(p => '<div class="trk-r"><b>' + hm(p.ts) + '</b><div>' + (+p.lat).toFixed(4) + ", " + (+p.lon).toFixed(4) + "<span> · " + (p.vel != null ? Math.round(p.vel) + " км/ч · " : "") + (p.acc != null ? "±" + Math.round(p.acc) + " м" : "") + (p.batt != null ? " · 🔋" + p.batt + "%" : "") + "</span></div></div>").join("");
-  return '<div class="ovl" data-a="trkovl"><div class="sheet trk" id="trk-sh"><div style="display:flex;align-items:center"><div style="flex:1;font-weight:700;font-size:1.3em">📍 Трекер</div><button class="ibtn" data-a="trkload" title="Обновить">' + ic("repeat", 20) + '</button><button class="ibtn" data-a="trkclose">' + ic("x", 20) + "</button></div>" +
-    '<div class="trk-st"><span class="trk-dot" style="background:' + col + '"></span><span>' + (!last ? "Точек пока нет" : ago < 20 ? "Онлайн · последняя точка " + hm(last.ts) + " (" + agoT + ")" : ago < 360 ? "📍 На месте с " + hm(last.ts) + " (" + agoT.replace(" назад", "") + ") — точки шлются при движении" : "Давно нет точек (с " + hm(last.ts) + ", " + agoT + ") — проверь OwnTracks") + "</span></div>" +
-    '<div class="trk-nav"><button class="ibtn" data-a="trkprev" title="Предыдущий день">‹</button><b>' + trkDayLabel() + '</b><button class="ibtn" data-a="trknext" title="Следующий день"' + (TRK.off >= 0 ? " disabled" : "") + '>›</button></div>' + sumH + '<div id="trk-map"></div><div class="rit-hint">🟩 пешком · 🟧 самокат/трамвай · 🟦 транспорт · серое — почти на месте · пунктир — между точками была пауза · <span id="trk-mm"></span></div>' +
-    '<div class="rit-hint">Точек за день: <b>' + TRK.n + "</b>" + (TRK.loading ? " · загружаю…" : "") + (TRK.err ? ' · <span style="color:#d13438">' + esc(TRK.err) + "</span>" : "") + "</div>" +
-    (last && !trkPlace(last) ? '<div style="margin:8px 0"><button class="rit-b" data-a="trkname" data-lat="' + last.lat + '" data-lon="' + last.lon + '">📍 Назвать место, где я сейчас</button></div>' : "") +
-    (TRK.places.length ? '<div class="rit-hint">Мои места: ' + TRK.places.map(q => esc(q.name) + ' <a href="#" data-a="trkdel" data-i="' + q.id + '" style="color:var(--sub)" title="Удалить">×</a>').join(" · ") + "</div>" : "") +
-    '<div class="rit-h">' + trkDayLabel() + '</div>' + (segs.length ? segs.map(row).join("") : '<div class="jr-empty">Пока пусто.</div>') +
-    '<details style="margin-top:14px"><summary class="rit-hint" style="cursor:pointer">Сырые точки (' + Math.min(30, (TRK.day || []).length) + ")</summary>" + raw + "</details>" +
-    '<div class="rit-h">Что играло</div>' + (TRK.media.length ? TRK.media.map(p => '<div class="trk-r"><b>' + hm(p.ts) + "</b><div>" + esc(p.title || "—") + "<br><span>" + esc((p.app || "") + (p.artist ? " · " + p.artist : "") + " · " + (p.state || "")) + "</span></div></div>").join("") : '<div class="rit-hint">Событий пока нет.</div>') +
-    "</div></div>" + (setTimeout(trkMapDraw, 0), "");
+const TKC = ["#107c10", "#107c10", "#e3680c", "#2b7de9"], TKN = ["Пешком", "", "Самокат или трамвай", "Транспорт"];   // цвета и названия видов движения: одни и те же на карте, в ленте и в неделе
+function trkDayLabel() { if (!TRK.off) return "Сегодня"; if (TRK.off === -1) return "Вчера"; const d = new Date(); d.setDate(d.getDate() + TRK.off); return d.toLocaleDateString("ru", { weekday: "long", day: "numeric", month: "long" }); }
+function trkItems() {   // день по порядку: остановки с номерами, переезды по видам движения, дыры в данных
+  const D = TRK.D, out = []; if (!D) return out; if (D.__it) return D.__it; let no = 0; const T = Date.parse;
+  D.segs.forEach(g => {
+    const a = T(g.start), b = T(g.end);
+    if (g.key === "g") { out.push({ k: "g", a, b }); return; }
+    if (g.key !== "m") { const long = (b - a) / 60000 >= 5; out.push({ k: "s", a, b, lat: g.lat, lon: g.lon, name: g.name, pid: g.key[0] === "p" ? g.key.slice(1) : null, no: long ? ++no : 0 }); return; }
+    const rs = []; trkRuns(D.pts.filter(q => { const t = T(q.ts); return t >= a && t <= b; })).filter(r => !r.gap && r.dist >= 80).forEach(r => {   // соседние участки одного вида движения склеиваем в один
+      const l = rs[rs.length - 1], ra = T(r.pts[0].ts), rb = T(r.pts[r.pts.length - 1].ts), c = r.cls === 1 ? 0 : r.cls;
+      if (l && l.c === c && ra - l.b < 4 * 60000) { l.v = (l.v * l.dist + r.v * r.dist) / (l.dist + r.dist); l.dist += r.dist; l.b = rb; } else rs.push({ k: "m", c, a: ra, b: rb, v: r.v, dist: r.dist });
+    });
+    if (rs.length) { rs.forEach(r => out.push(r)); return; }
+    const v = g.vs.length ? g.vs.reduce((x, y) => x + y, 0) / g.vs.length : 0; if (b - a >= 60000) out.push({ k: "m", c: v < 7 ? 0 : v < 28 ? 2 : 3, a, b, v, dist: 0 });
+  });
+  return (D.__it = out);
 }
+function trkFocus(i) {   // клик по строке ленты — показать это место или участок на карте
+  const g = trkItems()[i], map = TRK.map; if (!g || !map || TRK.mapD !== TRK.D) return; if (isMobile()) { const l = $("list"); if (l) l.scrollTop = 0; }
+  if (g.k === "s") { map.setView([g.lat, g.lon], Math.max(map.getZoom(), 15)); const m = TRK.mk && TRK.mk[i]; if (m) m.openTooltip(); return; }
+  const L0 = (TRK.lines || []).filter(x => x.a < g.b && x.b > g.a); if (!L0.length) return; let bb = null; L0.forEach(x => { const y = x.line.getBounds(); bb = bb ? bb.extend(y) : L.latLngBounds(y.getSouthWest(), y.getNorthEast()); x.line.setStyle({ weight: 9 }); setTimeout(() => { try { x.line.setStyle({ weight: 5 }); } catch (e) {} }, 1200); }); map.fitBounds(bb, { padding: [40, 40], maxZoom: 16 });
+}
+function trkMainHTML(vi) {
+  if (!TRK.init) setTimeout(() => { if (!TRK.init && view === "trk") trkLoad(); }, 0);
+  const hm = d => { const x = new Date(d); return pad2(x.getHours()) + ":" + pad2(x.getMinutes()); }, dur = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + " мин" : Math.floor(m / 60) + " ч" + (m % 60 ? " " + m % 60 + " мин" : ""); };
+  const km = m => m < 1000 ? Math.round(m / 10) * 10 + " м" : (m / 1000).toFixed(m < 10000 ? 1 : 0).replace(".", ",") + " км", last = TRK.last, ago = last ? Math.max(0, Math.round((Date.now() - Date.parse(last.ts)) / 60000)) : null;
+  /* неделя */
+  const mon = trkMon(), WD = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"], days = WD.map((w, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const iso = isoLocal(d), o = TRK.off - trkDow() + i; return { w, n: d.getDate(), iso, o, st: TRK.wk[iso] }; }), ride = x => x.bike + x.kick + x.veh;
+  const mx = Math.max(3000, ...days.map(d => d.st ? Math.max(d.st.walk, ride(d.st)) : 0)), bar = (v, c) => '<i style="height:' + (v < 50 ? 0 : Math.max(3, Math.round(v / mx * 24))) + "px;background:" + c + '"></i>';
+  const wk = '<div class="tk-wk"><button type="button" class="tk-b" data-a="trkgo" data-o="' + (TRK.off - 7) + '" title="Прошлая неделя" aria-label="Прошлая неделя">' + ic("chevl2", 18) + '</button><div class="tk-ds">' + days.map(d => { const f = d.o > 0, t = d.st ? km(d.st.walk) + " пешком" + (ride(d.st) >= 50 ? ", " + km(ride(d.st)) + " на транспорте" : "") : f ? "" : "нет данных"; return '<button type="button" class="tk-d' + (d.o === TRK.off ? " on" : "") + (d.o === 0 ? " now" : "") + '" data-a="trkgo" data-o="' + d.o + '"' + (f ? " disabled" : "") + ' title="' + t + '" aria-label="' + d.w + " " + d.n + (t ? ", " + t : "") + '"><span>' + d.w + " <b>" + d.n + '</b></span><em>' + (d.st ? bar(d.st.walk, TKC[0]) + bar(ride(d.st), TKC[2]) : "") + "</em></button>"; }).join("") + '</div><button type="button" class="tk-b" data-a="trkgo" data-o="' + Math.min(0, TRK.off + 7) + '"' + (days[6].o >= 0 ? " disabled" : "") + ' title="Следующая неделя" aria-label="Следующая неделя">' + ic("chevr", 18) + "</button></div>";
+  /* связь с телефоном */
+  const stC = ago == null ? "#8a94a3" : ago < 20 ? "#1f9d57" : ago < 360 ? "#2b7de9" : "#d13438", stT = ago == null ? "Точек пока нет" : ago < 1 ? "Точка только что" : ago < 360 ? "Точка " + dur(ago * 60000) + " назад" : "Нет точек " + (ago < 2880 ? dur(ago * 60000) : Math.round(ago / 1440) + " дн."), stH = ago == null ? "" : ago < 20 ? "Телефон на связи" : ago < 360 ? "Пока ты на месте, телефон точки не шлёт" : "Проверь OwnTracks на телефоне";
+  const stat = '<span class="tk-st' + (ago != null && ago >= 360 ? " bad" : "") + '" title="' + stH + '"><i style="background:' + stC + '"></i><span>' + stT + "</span></span>";
+  /* меню */
+  const mb = '<span class="tk-mw"><button type="button" class="tk-b" data-a="tkmenu" title="Ещё" aria-label="Ещё" aria-expanded="' + !!TRK.menu + '">' + ic("dots", 20) + "</button></span>";
+  const raw = (TRK.day || []).slice(-30).reverse().map(p => "<div><b>" + hm(p.ts) + "</b>" + (+p.lat).toFixed(4) + ", " + (+p.lon).toFixed(4) + (p.vel != null ? " · " + Math.round(p.vel) + " км/ч" : "") + (p.acc != null ? " · ±" + Math.round(p.acc) + " м" : "") + (p.batt != null ? " · заряд " + p.batt + "%" : "") + "</div>").join("");
+  const menu = TRK.menu ? '<div class="tk-bk" data-a="tkmenu"></div><div class="tk-mn" role="dialog" aria-label="Ещё"><button type="button" class="tk-mi" data-a="trkload">' + ic("repeat", 18) + 'Обновить</button><label class="tk-mi">' + ic("cal", 18) + 'Открыть день<input type="date" id="tk-date" max="' + trkIso(0) + '" value="' + trkIso(TRK.off) + '"></label><h4>Мои места</h4>' + (TRK.places.length ? TRK.places.map(q => '<div class="tk-pl"><button type="button" data-a="tkpl" data-i="' + q.id + '" title="Показать на карте">' + esc(q.name) + "<span>" + (q.r || 30) + ' м</span></button><button type="button" class="tk-x" data-a="trkdel" data-i="' + q.id + '" title="Удалить место" aria-label="Удалить «' + esc(q.name) + '»">' + ic("trash", 16) + "</button></div>").join("") : '<p>Пока нет. Назови остановку в ленте, и она появится здесь.</p>') +
+    "<h4>Для проверки</h4><p>Точек за день: " + TRK.n + (TRK.packed ? " (сжатый день)" : "") + (MM.n && TRK.D && TRK.D.pts.length ? "<br>" + esc(mmText()) : "") + ((TRK.note || []).length ? "<br>" + esc(TRK.note.join(" · ")) : "") + "</p>" + (raw ? '<details><summary>Последние точки</summary><div class="tk-raw">' + raw + "</div></details>" : "") + "</div>" : "";
+  /* лента */
+  const it = trkItems(), D = TRK.D, st = D ? D.stats : null, li = it.length - 1, here = !TRK.off && ago != null && ago < 360;
+  const row = (g, i) => {
+    if (g.k === "g") return '<div class="tk-r gp"><em></em><u></u><div><b>Нет данных</b><span>' + dur(g.b - g.a) + ", телефон не присылал точки</span></div></div>";
+    if (g.k === "m") return '<div class="tk-r mv" role="button" tabindex="0" data-a="tkfoc" data-i="' + i + '" style="--c:' + TKC[g.c] + '" title="' + hm(g.a) + "–" + hm(g.b) + (g.v ? ", около " + Math.round(g.v) + " км/ч" : "") + '"><em></em><u></u><div><b>' + TKN[g.c] + "</b><span>" + dur(g.b - g.a) + (g.dist ? " · " + km(g.dist) : "") + "</span></div></div>";
+    return '<div class="tk-r st" role="button" tabindex="0" data-a="tkfoc" data-i="' + i + '"><em>' + hm(g.a) + "</em><u>" + (g.no ? "<i>" + g.no + "</i>" : '<i class="sm"></i>') + "</u><div><b>" + (g.name ? esc(g.name) : "Новое место") + "</b><span>" + dur(g.b - g.a) + (i === li && here ? ", ты сейчас здесь" : ", до " + hm(g.b)) + "</span>" + (g.name || !g.no ? "" : '<button type="button" class="tk-nm" data-a="trkname" data-lat="' + g.lat + '" data-lon="' + g.lon + '">Назвать место</button>') + "</div></div>";
+  };
+  const sum = st && st.walk + ride(st) > 0 ? '<div class="tk-sum"><div title="' + (st.walkMin ? Math.round(st.walkMin) + " мин в ходьбе" : "") + '"><b>' + km(st.walk) + '</b><span>пешком</span></div><div title="Примерно: длина шага 75 см"><b>≈' + (Math.round(st.steps / 100) * 100).toLocaleString("ru") + "</b><span>шагов</span></div>" + (ride(st) >= 50 ? "<div><b>" + km(ride(st)) + "</b><span>транспорт</span></div>" : "") + "</div>" : "";
+  const mus = TRK.media.length ? '<button type="button" class="tk-mus" data-a="tkmus" aria-expanded="' + !!TRK.mus + '">Что играло<span>' + TRK.media.length + (TRK.media.length === 60 ? "+" : "") + "</span>" + ic(TRK.mus ? "chevd" : "chevr", 16) + "</button>" + (TRK.mus ? '<div class="tk-ml">' + TRK.media.map(p => "<div><em>" + hm(p.ts) + "</em><b>" + esc(p.title || "—") + "</b><span>" + esc(p.artist || p.app || "") + "</span></div>").join("") + "</div>" : "") : "";
+  const empty = TRK.err ? '<div class="tk-e"><b>Не загрузилось</b><span>' + esc(TRK.err) + '</span><button type="button" class="btn" data-a="trkload">Повторить</button></div>' : !D ? '<div class="tk-e"><span>Загружаю…</span></div>' : !D.pts.length ? '<div class="tk-e">' + tkArt() + "<b>" + (TRK.off ? "За этот день точек нет" : "Сегодня точек ещё нет") + "</b><span>" + (TRK.off ? "Телефон ничего не присылал" : "Появятся, когда начнёшь двигаться") + "</span></div>" : "";
+  const nav = isMobile() ? '<div class="tk-top">' + wk + stat + '<span class="sp"></span>' + mb + "</div>" : '<div class="tk-top"><h1>Трекер</h1>' + wk + '<span class="sp"></span>' + stat + mb + "</div>";
+  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, "") + '<div class="scroll" id="list"><div class="tk">' + nav + menu + (empty ? '<div class="tk-card">' + empty + "</div>" : '<div class="tk-two"><div id="trk-map"></div><div class="tk-card tk-tl" id="tk-tl"><h2>' + trkDayLabel() + "</h2>" + sum + it.map(row).join("") + mus + "</div></div>") + "</div></div></div>" + (setTimeout(trkMapDraw, 0), "");
+}
+const trkDow = () => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + TRK.off); return (d.getDay() + 6) % 7; };
+const tkArt = () => '<svg class="emp-a" viewBox="0 0 160 104" aria-hidden="true"><path d="M22 84c22-4 20-26 42-26s16 24 38 20 12-34 34-38" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/><circle cx="22" cy="84" r="5" fill="currentColor" opacity=".3"/><g class="emp-b"><path d="M136 44s15-13 15-26a15 15 0 0 0-30 0c0 13 15 26 15 26z" fill="var(--acc)"/><circle cx="136" cy="18" r="5.5" fill="#fff"/></g></svg>';
+document.addEventListener("keydown", e => { if (view === "trk" && (e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches(".tk-r[data-a]")) { e.preventDefault(); e.target.click(); } });
+document.addEventListener("change", e => { if (e.target && e.target.id === "tk-date" && e.target.value) { const p = e.target.value.split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2], 12), n = new Date(); n.setHours(12, 0, 0, 0); trkGo(Math.round((d - n) / 864e5)); } });
 // ---- голосовой ввод (Web Speech API, Chrome/Edge/Android Chrome) ----
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let VR = null;
@@ -5676,7 +5723,7 @@ function appHTML() {
     for (let i = items.length - 1; i >= 0; i--) if (hid(items[i])) items.splice(i, 1);
     for (let i = done.length - 1; i >= 0; i--) if (hid(done[i])) done.splice(i, 1); }
   done.sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")));
-  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "today" ? todayMainHTML(viewInfo(), TDD) : view === "day" ? dayMainHTML(viewInfo()) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "pers" ? (PLM ? PLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Личный план»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + dsheetHTML() + ritualHTML() + triageHTML() + mvHTML() + trkHTML() + tmeHTML();
+  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "today" ? todayMainHTML(viewInfo(), TDD) : view === "day" ? dayMainHTML(viewInfo()) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "trk" ? trkMainHTML(viewInfo()) : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "pers" ? (PLM ? PLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Личный план»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + dsheetHTML() + ritualHTML() + triageHTML() + mvHTML() + tmeHTML();
 }
 function renderSoon() { if (down) { want = true; return; } render(); }
 function morphKeep(o, n, keep, nk) {
@@ -5798,7 +5845,7 @@ function menuSlideOpen() {
 function render() {
   want = false;
   if (ui.mv && !ui.mv.busy) { try { mvRead(); } catch (e) {} }   // правки в окне переноса не теряются при фоновых перерисовках
-  if (isLite()) { if (view === "journal" || view === "food" || view === "notes" || view === "know" || view === "health" || view === "goals" || view === "pers" || view === "asr" || view === "wkplan" || view.indexOf("team") === 0) view = "all"; if (ui.trk) ui.trk = false; }
+  if (isLite()) { if (view === "journal" || view === "food" || view === "notes" || view === "know" || view === "health" || view === "goals" || view === "pers" || view === "asr" || view === "wkplan" || view === "trk" || view.indexOf("team") === 0) view = "all"; }
   try { updBadge(); } catch (e) {}
   if (view === "health" && !HLM) loadHealth();
   if (view === "goals" && !GLM) loadGoals();
@@ -5810,7 +5857,7 @@ function render() {
   const ae = document.activeElement, fid = ae && ae.id && app.contains(ae) ? ae.id : null;
   let rs = null; if (ae && ae.classList && ae.classList.contains("rte") && ae.id && app.contains(ae)) { try { rteFlush(); const sl = getSelection(); if (sl.rangeCount) { const r0 = sl.getRangeAt(0); rs = [ae.id, rteCount(ae, r0.startContainer, r0.startOffset), rteCount(ae, r0.endContainer, r0.endOffset), ae.scrollTop]; } } catch (e) {} }   // редактор заметки: сохраняем и позицию курсора
   let fv, fs, fe; if (fid) { fv = ae.value; try { fs = ae.selectionStart; fe = ae.selectionEnd; } catch (e) {} }
-  const sc = {}; ["lscroll", "list", "dscroll", "dayscroll", "wp-gs", "wp-pal", "trk-sh"].forEach(id => { const e = $(id); if (e) sc[id] = e.scrollTop; });
+  const sc = {}; ["lscroll", "list", "dscroll", "dayscroll", "wp-gs", "wp-pal", "tk-tl", "kn-list", "kn-art"].forEach(id => { const e = $(id); if (e) sc[id] = e.scrollTop; });
   today = todayISO();
   if (!selId) lastDetail = null; if (!ui.settings) lastSettings = false;
   if (pendingOpen && S.tasks[pendingOpen]) { selId = pendingOpen; pendingOpen = null; ui.left = false; }
@@ -6012,11 +6059,13 @@ function exportJson() {
 
 /* ----- кнопка «Назад» на телефоне: закрывает верхний слой (меню, карточку, шторку…), а не приложение ----- */
 let hDepth = 0, hSkip = 0, fDown = false;   // fDown: палец на экране — историю не трогаем (Chrome считает записи без жеста «пропускаемыми», и «Назад» выкидывало из приложения после долгого тапа)
-const layerDepth = () => !isMobile() || !S.user ? 0 : (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.trk ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
+const layerDepth = () => !isMobile() || !S.user ? 0 : (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
 function innerLayers() { return innerLayers0() + (ui.settings && !ui.smenu ? 1 : 0); }   // подраздел настроек — свой слой «Назад»
 function innerLayers0() {
   if (view === "goals" && GLM && !ui.left) return GLM.layers();
   if (view === "health" && HLM && !ui.left) return HLM.layers();
+  if (view === "know" && KNM && !ui.left) return KNM.layers();
+  if (view === "trk" && !ui.left) return (TRK.menu ? 1 : 0) + (trkFull() ? 1 : 0);
   if (view === "food" && ui.nu && ui.nu.sheet) return ["grams", "custom", "scan", "quick"].indexOf(ui.nu.sheet) >= 0 ? 2 : 1;
   if (view === "journal" && ui.jr) return (ui.jr.wh ? 1 : 0) + (ui.jr.menu ? 1 : 0) + (ui.jr.sr ? 1 : 0) + (ui.jr.mk ? 1 : 0) + (ui.jr.tg ? 1 : 0) + (ui.jr.hist ? 1 : 0) + (ui.jr.sum ? 1 : 0) + (ui.jr.an ? 1 : 0) + (ui.jr.edit ? 1 : 0) + (ui.jr.mode === "p" ? 1 : 0);
   return 0;
@@ -6025,6 +6074,8 @@ function innerBack() {
   if (ui.settings && !ui.smenu) { ui.smenu = true; ui.msg = ""; return true; }
   if (view === "goals" && GLM && !ui.left && !ui.settings && !ui.pop && !selId && GLM.back()) return true;
   if (view === "health" && HLM && !ui.left && !ui.settings && !ui.pop && !selId && HLM.back()) return true;
+  if (view === "know" && KNM && !ui.left && !ui.settings && !ui.pop && KNM.back()) return true;
+  if (view === "trk" && !ui.left && !ui.settings && !ui.pop) { if (TRK.menu) { TRK.menu = false; return true; } if (trkFull()) { TRK.fsT(); return true; } }
   if (view === "food" && ui.nu && ui.nu.sheet) { const N = ui.nu; if (["grams", "custom", "scan", "quick"].indexOf(N.sheet) >= 0) { nuScanStop(); N.sheet = "pick"; N.f = {}; } else nuClose(); return true; }
   if (view === "journal" && ui.jr) { const J = ui.jr; if (J.wh) J.wh = null; else if (J.menu) J.menu = false; else if (J.sr) J.sr = false; else if (J.mk) J.mk = false; else if (J.tg) J.tg = false; else if (J.sum) J.sum = false; else if (J.an) J.an = false; else if (J.edit) J.edit = null; else if (J.mode === "p") J.mode = "t"; else if (J.hist) J.hist = false; else return false; return true; }
   return false;
@@ -6042,7 +6093,7 @@ function onBack() {
   if (hSkip > 0) { hSkip--; return; }
   if (hDepth > 0) hDepth--;
   if (innerBack()) { render(); return; }
-  if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.trk) ui.trk = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.dsheet) ui.dsheet = null; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
+  if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.dsheet) ui.dsheet = null; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
   else if (selId) { if (fastClose()) return; selId = null; } else if (ui.msearch) { acts.msclose(); return; } else if (!ui.left) { if (menuSlideOpen()) return; ui.left = true; }
   render();
 }
@@ -6149,12 +6200,13 @@ const acts = {
   settings() { ui.settings = true; ui.smenu = true; ui.msg = ""; closePop(); render(); },
   bgclear() { TH.bg = ""; saveTheme(); render(); },
   ritual() { if (isLite()) return; ui.rit = true; ui.left = false; render(); },
-  trk() { ui.trk = true; ui.left = false; TRK.off = 0; TRK.view = null; render(); trkLoad(); },
-  trkclose() { ui.trk = false; render(); },
-  trkovl(a, e) { if (e.target === a) { ui.trk = false; render(); } },
-  trkload() { trkLoad(); },
-  trkprev() { TRK.off--; TRK.view = null; trkLoad(); },
-  trknext() { if (TRK.off < 0) { TRK.off++; TRK.view = null; trkLoad(); } },
+  trk() { goView("trk"); TRK.off = 0; TRK.view = null; render(); },
+  trkload() { TRK.cache = {}; TRK.menu = false; trkLoad(); },
+  trkgo(a) { trkGo(+a.dataset.o); },
+  tkmenu() { TRK.menu = !TRK.menu; render(); },
+  tkmus() { TRK.mus = !TRK.mus; render(); },
+  tkfoc(a) { trkFocus(+a.dataset.i); },
+  tkpl(a) { const q = TRK.places.find(x => String(x.id) === a.dataset.i); TRK.menu = false; render(); setTimeout(() => { if (q && TRK.map) TRK.map.setView([q.lat, q.lon], 16); else if (q) toast("За этот день нет карты"); }, 60); },
   vsum(a) { videoSummary(a.dataset.id); },
   vcopy(a) {
     const t = S.tasks[a.dataset.id]; if (!t) return; const txt = videoText(t);
@@ -6170,9 +6222,9 @@ const acts = {
   },
   async trkname(a) {
     const p = { lat: +a.dataset.lat, lon: +a.dataset.lon }; if (!isFinite(p.lat)) return; const n = (prompt("Как назвать это место? (дом, офис, зал…)") || "").trim().slice(0, 40); if (!n) return;
-    const r = await sb.from("places").insert({ name: n, lat: +p.lat, lon: +p.lon, r: 30 }); if (r.error) { toast("Не сохранилось: " + r.error.message); return; } toast("Место «" + n + "» сохранено"); trkLoad();
+    const r = await sb.from("places").insert({ name: n, lat: +p.lat, lon: +p.lon, r: 30 }); if (r.error) { toast("Не сохранилось: " + r.error.message); return; } toast("Место «" + n + "» сохранено"); TRK.cache = {}; trkLoad();
   },
-  async trkdel(a, e) { e.preventDefault && e.preventDefault(); if (!confirm("Удалить место?")) return; await sb.from("places").delete().eq("id", a.dataset.i); trkLoad(); },
+  async trkdel(a, e) { e.preventDefault && e.preventDefault(); const q = TRK.places.find(x => String(x.id) === a.dataset.i); if (!confirm("Удалить место" + (q ? " «" + q.name + "»" : "") + "?")) return; const r = await sb.from("places").delete().eq("id", a.dataset.i); if (r.error) { toast("Не удалилось: " + r.error.message); return; } TRK.cache = {}; trkLoad(); },
   ritclose() { PR.ritDone = today; savePrefs(); ui.rit = false; render(); },   // закрыл — сегодня больше не лезет
   ritnever() { PR.ritOff = true; PR.ritDone = today; savePrefs(); ui.rit = false; toast("Окно выключено. Вернуть: Настройки → Дела → «Утренний план»"); render(); },
   tmallx(a) { TM.allx[a.dataset.id] = !TM.allx[a.dataset.id]; render(); },
@@ -7808,7 +7860,8 @@ function init() {
   /* Esc, когда курсор не в поле: меню журнала и окна питания (на шаг назад, потом закрыть) */
   function escView() {
     if (ui.pop || ui.settings) return false;
-    if (ui.trk) { const m = $("trk-map"); if (!m || !m.classList.contains("trkfull")) { ui.trk = false; render(); } return true; }   // карта на весь экран сворачивается своим обработчиком
+    if (view === "trk") { if (TRK.menu) { TRK.menu = false; render(); return true; } if (trkFull()) { TRK.fsT(); return true; } }
+    if (view === "know" && KNM && KNM.back()) { render(); return true; }
     if (view === "journal" && ui.jr && ui.jr.menu) { ui.jr.menu = false; render(); return true; }
     if (view === "food" && ui.nu && ui.nu.sheet) { if (["grams", "custom", "scan"].indexOf(ui.nu.sheet) >= 0) acts.nuback(); else nuClose(); return true; }
     return false;
