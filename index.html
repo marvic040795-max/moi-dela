@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "25.12 15:19";
+const BUILD = "25.12 19:50";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -1409,53 +1409,99 @@ const stickOn = () => jget("mytasks_nstick", true);   // уведомления 
 function syncStick() { try { if ("caches" in window) caches.open("moidela-prefs").then(c => c.put("stick", new Response(stickOn() ? "1" : "0"))); } catch (e) {} }
 setTimeout(syncStick, 1500);
 function askNotify() { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} }
-/* ===== крупное окно напоминаний по центру экрана (ПК): очередь, «Готово / Отложить / Открыть», сигнал повторяется раз в минуту, пока не нажмёшь кнопку ===== */
-const BR = { q: [], tm: null, shown: false };
-const brOn = () => jget("mytasks_bigrem", true) !== false && !(window.matchMedia && matchMedia("(max-width:760px)").matches);   // только ПК
-const BRCSS = ".br-ov{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.62);font:16px system-ui,sans-serif;animation:brIn .25s ease}@keyframes brIn{from{opacity:0}to{opacity:1}}.br-c{position:relative;background:#fff;color:#1d2733;border-radius:20px;padding:26px 32px 24px;text-align:center;min-width:320px;max-width:min(540px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4);border-top:8px solid #2a78d6}.br-x{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:#778;font-size:18px;cursor:pointer}.br-x:hover{background:#eef2f7}.br-i{font-size:44px}.br-h{font-size:15px;font-weight:700;color:#2a78d6;letter-spacing:.04em;text-transform:uppercase;margin:6px 0 6px}.br-n{font-size:22px;font-weight:700;word-break:break-word;margin:0 0 4px}.br-t{font-size:16px;color:#556;margin:4px 0 6px}.br-s{font-size:14px;color:#667;margin:0 0 6px;max-height:4.6em;overflow:hidden;word-break:break-word}.br-m{font-size:13px;color:#8a94a6;margin:2px 0 14px}.br-b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}.br-b button{font:inherit;font-weight:600;padding:12px 20px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#1d2733}.br-b button[data-br=done]{background:#2a78d6;border-color:#2a78d6;color:#fff}.br-b button:hover{filter:brightness(.95)}.br-z{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:12px;color:#667;font-size:14px;flex-wrap:wrap}.br-z button{font:inherit;font-weight:600;padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f6f8fb;cursor:pointer;color:#1d2733}@media(prefers-reduced-motion:reduce){.br-ov{animation:none}}";
-const brDocs = () => { const a = [document]; try { const h = window.__brHook; if (h && h.docs) h.docs().forEach(d => { if (d) a.push(d); }); } catch (e) {} return a; };
-function brLive() { BR.q = BR.q.filter(x => { const t = S.tasks[x.id]; return t && !t.done && t.remind_at; }); return BR.q; }
-function brHTML() {
-  const q = brLive(), x = q[0]; if (!x) return ""; const t = S.tasks[x.id], at = new Date(x.at || t.remind_at), tm = isNaN(at) ? "" : pad(at.getHours()) + ":" + pad(at.getMinutes()), ttl = String(t.title || "").replace(/^⏰\s*/, ""), nt = String(t.note || "").trim().slice(0, 160);
-  return '<div class="br-c"><button type="button" class="br-x" data-br="hide" aria-label="Скрыть (Esc)" title="Скрыть (Esc)">✕</button><div class="br-i">🔔</div><div class="br-h">Напоминание' + (tm ? " · " + tm : "") + '</div><div class="br-n">' + esc(ttl) + '</div>' + (nt ? '<div class="br-s">' + esc(nt) + '</div>' : "") + (q.length > 1 ? '<div class="br-m">ещё в очереди: ' + (q.length - 1) + '</div>' : "") +
-    '<div class="br-b"><button type="button" data-br="done">✓ Готово</button><button type="button" data-br="open">Открыть дело</button></div><div class="br-z"><span>Отложить:</span><button type="button" data-br="s5">5 мин</button><button type="button" data-br="s15">15 мин</button><button type="button" data-br="s60">1 час</button></div></div>';
+/* ===== крупное окно (ПК): напоминания, совещания, «переход», отмены встреч. Одно отдельное окно по центру экрана; открыт и в фокусе сам сайт — плашка на странице.
+   Источники BGS (mt — совещание/переход, br — напоминания, bn — сообщение): html() и act(кнопка). Виджет ничего крупного не рисует, только строку (__big.strip). ===== */
+const BR = { q: [] }, BGS = { mt: null, br: null, bn: null }, BW = { w: null, tm: null, k: "" };
+const bgWide = () => !(window.matchMedia && matchMedia("(max-width:760px)").matches);
+const brOn = () => jget("mytasks_bigrem", true) !== false && bgWide();   // только ПК
+const BGI = { bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', next: '<path d="M4 12h14M12.5 6l6 6-6 6"/>', door: '<path d="M6 20.5V4.5h9v16M3.5 20.5h17M12 12.5v.1"/><path d="M15 7h3v13.5"/>' };
+const BRCSS = ".bg-ov{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55);font:15px/1.4 system-ui,sans-serif;animation:bgIn .18s ease}@keyframes bgIn{from{opacity:0}to{opacity:1}}.bg-c{--c:#2a78d6;position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;background:#fff;color:#1d2733;border-radius:18px;padding:24px 28px 22px;width:min(480px,92vw);border-top:6px solid var(--c);box-shadow:0 20px 60px rgba(0,0,0,.35)}.bg-ov.win{background:#fff;animation:none}.bg-ov.win .bg-c{width:100%;height:100%;border-radius:0;box-shadow:none}"
+  + ".bg-h{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:700;color:var(--c);padding-right:36px}.bg-h svg{flex:none}.bg-n{font-size:23px;line-height:1.28;font-weight:700;margin:10px 0 4px;overflow-wrap:anywhere;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.bg-n.sm{font-size:18px;font-weight:600;-webkit-line-clamp:6}.bg-t{font-size:15px;color:#55606e;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bg-m{font-size:13px;color:#667180;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bg-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.bg-b button{font:inherit;font-weight:600;min-height:42px;padding:0 16px;border-radius:11px;border:1px solid #cbd5e1;background:#fff;color:#1d2733;cursor:pointer;transition:background-color .15s,border-color .15s}.bg-b button:hover{background:#f1f5f9}.bg-b button.p{background:var(--c);border-color:var(--c);color:#fff;padding:0 22px}.bg-b button.p:hover{filter:brightness(.94)}.bg-b button.l{border-color:transparent;color:var(--c);margin-left:auto;padding:0 8px}.bg-b button:focus-visible,.bg-x:focus-visible{outline:3px solid color-mix(in srgb,var(--c) 45%,transparent);outline-offset:2px}.bg-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:#667180;cursor:pointer;display:flex;align-items:center;justify-content:center}.bg-x:hover{background:#eef2f7}@media(prefers-reduced-motion:reduce){.bg-ov{animation:none}}";
+/* карточка: o = {i значок, c цвет, h заголовок, n название, t пояснение, m мелкая строка, sm мельче, b [[действие, подпись, класс]]} */
+function bgCard(o) {
+  return '<div class="bg-c" style="--c:' + (o.c || "#2a78d6") + '"><button type="button" class="bg-x" data-bg="hide" aria-label="Закрыть (Esc)" title="Закрыть (Esc)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button><div class="bg-h"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (BGI[o.i] || BGI.bell) + "</svg><span>" + esc(o.h) + '</span></div><div class="bg-n' + (o.sm ? " sm" : "") + '">' + esc(o.n) + "</div>" + (o.t ? '<div class="bg-t">' + esc(o.t) + "</div>" : "") + (o.m ? '<div class="bg-m" title="' + esc(o.m) + '">' + esc(o.m) + "</div>" : "") +
+    '<div class="bg-b">' + o.b.map(b => '<button type="button" data-bg="' + b[0] + '" class="' + (b[2] || "") + '">' + esc(b[1]) + "</button>").join("") + "</div></div>";
 }
-function brClose() { brDocs().forEach(d => { try { const o = d.getElementById("br-ov"); if (o) o.remove(); } catch (e) {} }); try { if (window.__brHook && window.__brHook.shrink) window.__brHook.shrink(); } catch (e) {} BR.shown = false; clearInterval(BR.tm); BR.tm = null; }
-function brDraw() {
-  const h = brHTML(); if (!h) { brClose(); return; }
-  brDocs().forEach(d => { try { let o = d.getElementById("br-ov"); if (!o) { if (!d.getElementById("br-css")) { const st = d.createElement("style"); st.id = "br-css"; st.textContent = BRCSS; (d.head || d.documentElement).appendChild(st); } o = d.createElement("div"); o.id = "br-ov"; o.className = "br-ov"; o.setAttribute("role", "alertdialog"); o.setAttribute("aria-label", "Напоминание"); d.body.appendChild(o);
-    o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-br]"); if (b) brAct(b.dataset.br); });
-    d.addEventListener("keydown", ev => { if (ev.key === "Escape" && d.getElementById("br-ov")) { ev.preventDefault(); ev.stopImmediatePropagation(); brAct("hide"); } }, true); }
-    if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } } catch (e) {} });
-  if (!BR.shown) { BR.shown = true; try { if (window.__brHook && window.__brHook.grow) window.__brHook.grow(); } catch (e) {} try { window.focus(); } catch (e) {} }
-  if (!BR.tm) BR.tm = setInterval(() => { if (!brLive().length) { brClose(); return; } snd("remind"); brDraw();
-    try { if (document.hidden && "Notification" in window && Notification.permission === "granted") { const t = S.tasks[BR.q[0].id]; new Notification("Напоминание", { body: String(t.title || "").replace(/^⏰\s*/, ""), tag: "br-" + t.id, renotify: true, requireInteraction: true }); } } catch (e) {} }, 60000);
+function bgCur() { for (const k of ["mt", "br", "bn"]) { const s = BGS[k]; if (!s) continue; let h = ""; try { h = s.html(); } catch (e) {} if (h) return { k, s, h }; } return null; }
+const bgPop = () => { try { return BW.w && !BW.w.closed ? BW.w : null; } catch (e) { return null; } };
+const bgWid = () => { try { window.__brHook && window.__brHook.draw(); } catch (e) {} };   // строка в виджете
+function bgShut() { const w = bgPop(); BW.w = null; try { if (w) w.close(); } catch (e) {} }
+function bgAct(a) { const c = bgCur(); if (!c) { bgDraw(); return; } c.s.act(a); bgDraw(); }
+function bgBind(d, win) {
+  let o = d.getElementById("bg-ov"); if (o) return o;
+  if (!d.getElementById("bg-css")) { const st = d.createElement("style"); st.id = "bg-css"; st.textContent = BRCSS; (d.head || d.documentElement).appendChild(st); }
+  o = d.createElement("div"); o.id = "bg-ov"; o.className = "bg-ov" + (win ? " win" : ""); o.setAttribute("role", "alertdialog"); o.setAttribute("aria-label", "Напоминание"); d.body.appendChild(o);
+  o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-bg]"); if (b) bgAct(b.dataset.bg); });
+  if (!d.__bgk) { d.__bgk = 1; d.addEventListener("keydown", ev => { if (ev.key === "Escape" && d.getElementById("bg-ov")) { ev.preventDefault(); ev.stopImmediatePropagation(); bgAct("hide"); } }, true); }
+  return o;
 }
-function brAct(a) {
-  const x = brLive()[0]; if (!x) { brClose(); return; }
-  const id = x.id, drop = () => { BR.q = BR.q.filter(y => y.id !== id); ui.alerts = ui.alerts.filter(y => y.id !== id); const b = $("bellbadge"); if (b) { b.textContent = ui.alerts.length; if (!ui.alerts.length) b.style.display = ""; } };
-  if (a === "done") { toggleDone(id); drop(); render(); }
-  else if (/^s\d+$/.test(a)) { const m = +a.slice(1); upd(id, { remind_at: new Date(Date.now() + m * 60000).toISOString() }); drop(); toast("Отложено на " + (m >= 60 ? m / 60 + " ч" : m + " мин")); render(); }
-  else if (a === "open") { drop(); selId = id; ui.left = false; render(); }
-  else if (a === "hide") { drop(); }
-  brDraw();
+function bgDraw() {
+  const c = bgCur();
+  if (!c) { const o = document.getElementById("bg-ov"); if (o) o.remove(); bgShut(); clearInterval(BW.tm); BW.tm = null; bgWid(); return; }
+  const w = bgPop(); [document, w && w.document].forEach(d => { if (!d) return; try { const o = bgBind(d, d !== document); if (o.dataset.h !== c.h) { o.innerHTML = c.h; o.dataset.h = c.h; } } catch (e) {} });
+  if (!BW.tm) BW.tm = setInterval(bgTick, 700); bgWid();
 }
-function brAdd(t) { if (!brOn()) return false; if (!BR.q.some(x => x.id === t.id)) BR.q.push({ id: t.id, at: t.remind_at }); brDraw(); return true; }
-window.__bigNote = function (head, text, openFn) {   // крупное информационное окно (ПК): «Понял» / «Открыть план»
+/* окно по центру: заново открытое встаёт поверх других программ (уже открытое браузер вперёд не выводит) */
+function bgRaise(force) {
+  bgDraw(); if (!bgCur() || !bgWide()) return;
+  if (!force && document.visibilityState === "visible" && document.hasFocus()) return;   // сайт перед глазами — хватит плашки на странице
+  let pw = null; try { pw = window.__brHook && window.__brHook.win(); } catch (e) {}
+  const sc = (pw && pw.screen) || window.screen, W = 500, H = 340, fe = "popup,width=" + W + ",height=" + H + ",left=" + Math.round((sc.availLeft || 0) + (sc.availWidth - W) / 2) + ",top=" + Math.round((sc.availTop || 0) + (sc.availHeight - H) / 2);
+  bgShut(); let p = null; const nm = "mdbig" + Date.now();
+  try { if (pw) p = pw.open("", nm, fe); } catch (e) {} if (!p) try { p = window.open("", nm, fe); } catch (e) {}
+  if (!p) { if (!bgRaise.w) { bgRaise.w = 1; toast("Chrome не дал открыть окно по центру. Разреши сайту всплывающие окна: значок в правой части адресной строки, «Всегда разрешать»", { ms: 30000 }); } return; }
+  BW.w = p; try { p.document.title = "Мои дела: напоминание"; p.document.documentElement.lang = "ru"; p.document.body.style.margin = "0"; p.focus(); } catch (e) {} bgDraw();
+}
+function bgTick() {
+  if (BW.w && !bgPop()) { BW.w = null; const c = bgCur(); if (c) { c.s.act("close"); bgDraw(); } return; }   // закрыл само окно крестиком
+  const now = Date.now(), due = brLive().filter(x => !x.rep && now - x.t0 >= BRREP);
+  if (due.length) { due.forEach(x => { x.rep = 1; }); snd("remind"); due.forEach(x => brTray(x.id)); if (bgCur().k === "br") { bgRaise(); return; } }   // единственный повтор
+  bgDraw();
+}
+window.addEventListener("pagehide", bgShut);
+window.__big = { set(k, s) { BGS[k] = s; }, draw: bgDraw, raise: bgRaise, card: bgCard, wide: bgWide, strip() { const c = bgCur(); return c && c.s.strip ? c.s.strip() : null; } };
+const BRREP = 5 * 60000;   // без ответа — один повтор через 5 минут, потом тишина
+function brLive() { const now = Date.now(); BR.q = BR.q.filter(x => { const t = S.tasks[x.id]; return t && !t.done && t.remind_at && (t.remind_rep || t.remind_at === x.at || !(Date.parse(t.remind_at) > now)); }); return BR.q; }
+const brName = t => String(t.title || "").replace(/^⏰\s*/, "");
+/* одно уведомление Windows на напоминание: метка та же, что у пуша с сервера, поэтому они заменяют друг друга, а не копятся */
+function brTray(id) {
+  const t = S.tasks[id]; if (!t || (document.visibilityState === "visible" && document.hasFocus())) return;
+  try { if (!("Notification" in window) || Notification.permission !== "granted") return; const o = { body: brName(t), tag: id, renotify: true, requireInteraction: stickOn(), icon: "icon-192.png", data: { id } };
+    const own = () => { try { const n = new Notification("Напоминание", o); n.onclick = () => { window.focus(); n.close(); selId = id; render(); }; } catch (e) {} };
+    (navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null)).then(r => r ? r.showNotification("Напоминание", o) : own()).catch(own); } catch (e) {}
+}
+function brUntray(id) {   // ответил — уведомление из трея убираем (пуш с сервера может прийти чуть позже)
+  [0, 20000, 70000].forEach(ms => setTimeout(() => { try { if (navigator.serviceWorker && !BR.q.some(x => x.id === id)) navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications({ tag: id }).then(l => l.forEach(n => n.close()))).catch(() => {}); } catch (e) {} }, ms));
+}
+BGS.br = {
+  html() {
+    const q = brLive(), x = q[0]; if (!x) return ""; const t = S.tasks[x.id], at = new Date(x.at || t.remind_at), oth = q.slice(1).map(y => brName(S.tasks[y.id]));
+    return bgCard({ i: "bell", h: "Напоминание" + (isNaN(at) ? "" : ", " + pad(at.getHours()) + ":" + pad(at.getMinutes())), n: brName(t), t: String(t.note || "").trim().slice(0, 160), m: oth.length ? "Ещё " + oth.length + ": " + oth.join(", ") : "", b: [["done", "Готово", "p"], ["s15", "+15 мин"], ["s60", "+1 час"], ["open", "Открыть дело", "l"]] });
+  },
+  strip() { const q = brLive(); return q.length ? { t: brName(S.tasks[q[0].id]), n: q.length } : null; },
+  act(a) {
+    const x = brLive()[0]; if (!x) return; const id = x.id;
+    if (a === "close") { const ids = BR.q.map(y => y.id); BR.q = []; ids.forEach(brUntray); return; }   // закрыл окно целиком: остаются в колокольчике
+    BR.q = BR.q.filter(y => y.id !== id); brUntray(id); if (a === "hide") return;
+    ui.alerts = ui.alerts.filter(y => y.id !== id);
+    if (a === "done") toggleDone(id);
+    else if (/^s\d+$/.test(a)) { const m = +a.slice(1); upd(id, { remind_at: new Date(Date.now() + m * 60000).toISOString() }); toast("Отложено на " + (m >= 60 ? m / 60 + " ч" : m + " мин")); }
+    else if (a === "open") { selId = id; ui.left = false; try { window.focus(); } catch (e) {} }
+    render();
+  }
+};
+function brAdd(t) { if (!brOn()) return false; if (!BR.q.some(x => x.id === t.id)) BR.q.push({ id: t.id, at: t.remind_at, t0: Date.now(), rep: 0 }); clearTimeout(brAdd.t); brAdd.t = setTimeout(bgRaise, 60); return true; }   // несколько напоминаний сразу — одно окно
+window.__bigNote = function (head, text, openFn) {   // сообщение (отмена встречи): «Понял» / «Открыть план»
   if (!brOn()) return false;
-  brDocs().forEach(d => { try { const old = d.getElementById("bn-ov"); if (old) old.remove(); if (!d.getElementById("br-css")) { const st = d.createElement("style"); st.id = "br-css"; st.textContent = BRCSS; (d.head || d.documentElement).appendChild(st); }
-    const o = d.createElement("div"); o.id = "bn-ov"; o.className = "br-ov"; o.setAttribute("role", "alertdialog");
-    o.innerHTML = '<div class="br-c" style="border-top-color:#e8590c"><button type="button" class="br-x" data-bn="ok" aria-label="Закрыть">✕</button><div class="br-i">🗓</div><div class="br-h" style="color:#c2410c">' + esc(head) + '</div><div class="br-n" style="font-size:18px;white-space:pre-line">' + esc(text) + '</div><div class="br-b"><button type="button" data-bn="ok" style="background:#e8590c;border-color:#e8590c;color:#fff">Понял</button>' + (openFn ? '<button type="button" data-bn="open">Открыть план</button>' : "") + '</div></div>';
-    o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-bn]"); if (!b) return; brDocs().forEach(x => { try { const q = x.getElementById("bn-ov"); if (q) q.remove(); } catch (e) {} }); if (b.dataset.bn === "open" && openFn) { try { window.focus(); } catch (e) {} openFn(); } });
-    d.body.appendChild(o); } catch (e) {} });
-  try { window.focus(); } catch (e) {} snd("remind"); return true;
+  BGS.bn = { html: () => bgCard({ i: "cal", c: "#c2410c", h: head, n: text, sm: 1, b: [["hide", "Понял", "p"]].concat(openFn ? [["open", "Открыть план"]] : []) }), strip: () => ({ t: head, n: 1 }), act(a) { BGS.bn = null; if (a === "open" && openFn) { try { window.focus(); } catch (e) {} openFn(); } } };
+  bgRaise(); snd("remind"); return true;
 };
 function fireReminder(t) {
   ui.alerts.unshift({ id: t.id, title: t.title, at: t.remind_at }); snd("remind");
   if (!brAdd(t)) toast("🔔 " + t.title, { ms: 20000, buttons: [["Открыть", () => { selId = t.id; render(); }], ["Выполнено", () => { toggleDone(t.id); render(); }]] });
-  try { if (!pushOn() && "Notification" in window && Notification.permission === "granted") { const n = new Notification("Напоминание", { body: t.title, tag: "br-" + t.id, requireInteraction: stickOn() }); n.onclick = () => { window.focus(); n.close(); selId = t.id; render(); }; } } catch (e) {}
+  if (!pushOn()) brTray(t.id);   // пуши включены — уведомление пришлёт сервер
   const b = $("bellbadge"); if (b) { b.textContent = ui.alerts.length; b.style.display = "flex"; }
-  try { if (document.visibilityState === "visible" && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.getNotifications().then(ns => ns.forEach(n => { if (n.data && n.data.id === t.id) n.close(); }))); } catch (e) {}   // в приложении всплывашка своя — дубль из шторки убираем
+  try { if (document.visibilityState === "visible" && document.hasFocus() && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.getNotifications().then(ns => ns.forEach(n => { if (n.data && n.data.id === t.id) n.close(); }))); } catch (e) {}   // сайт перед глазами — дубль из трея убираем
 }
 function applyLoud() {}   // кнопку «Громко» убрали (есть Telegram-дубль; будильники — вручную в «Часах»)
 function alarmUrl(t, d) {   // будильник в «Часах» Android без лишних экранов
@@ -4981,7 +5027,8 @@ function settingsHTML() {
     G("Уведомления",
       R("В браузере", "Разрешить показывать оповещения", BT("notify", "🔔 Разрешить")) +
       R("Как показывать", stickOn() ? "Висят на экране, пока не нажмёшь (откроется задача)" : "Тихо, в трее: исчезают сами", BT("nstick", stickOn() ? "📌 Висят" : "🔕 В трее")) +
-      R("Крупное окно", jget("mytasks_bigrem", true) !== false ? "Напоминания — большим окном по центру экрана с кнопками «Готово / Отложить», сигнал повторяется (только ПК)" : "Выключено: напоминания — маленькой всплывашкой", SW("bigrem", jget("mytasks_bigrem", true) !== false)) +
+      R("Крупное окно", jget("mytasks_bigrem", true) !== false ? "Напоминания, совещания и смена дела: отдельное окно по центру экрана. Один сигнал, без ответа ещё один через 5 минут. Только на компьютере" : "Выключено: напоминания — маленькой всплывашкой", SW("bigrem", jget("mytasks_bigrem", true) !== false)) +
+      (jget("mytasks_bigrem", true) !== false && bgWide() ? R("Проверка окна", "Нажми и сразу переключись в другую программу: окно появится через 6 секунд", BT("bigtest", "Проверить")) : "") +
       R("Пуши в фоне", pushOn() ? "Включены: приходят и при закрытой вкладке" : "Выключены", SW("pushtog", pushOn())) +
       R("Проверка пушей", "Диагностика доставки", BT("pushdiag", "🩺 Проверить"))) +
     G("Пуш «После обеда»", (LNC.loaded ? "" : (lncLoad(), "")) +
@@ -6127,7 +6174,8 @@ const acts = {
   grid(a) { PR.grid[view] = a.dataset.v === "1"; savePrefs(); render(); },
   sugg() { ui.sugg = !ui.sugg; render(); },
   qaopen() { ui.qaText = ""; ui.qa = { due: null, remind_at: null, repeat_rule: null, my: false, starred: view === "starred" }; closePop(); render(); const i = $("qa-input"); if (i) i.focus(); },
-  bigrem() { jset("mytasks_bigrem", jget("mytasks_bigrem", true) === false); if (jget("mytasks_bigrem", true) === false) { BR.q = []; brClose(); } toast(jget("mytasks_bigrem", true) !== false ? "Напоминания будут крупным окном" : "Напоминания будут маленькой всплывашкой"); render(); },
+  bigtest() { toast("Переключись в другую программу. Окно появится через 6 секунд", { ms: 6000 }); setTimeout(() => { bgRaise.w = 0; window.__bigNote("Проверка окна", "Так будут выглядеть напоминания", null); }, 6000); },
+  bigrem() { jset("mytasks_bigrem", jget("mytasks_bigrem", true) === false); if (jget("mytasks_bigrem", true) === false) { BR.q = []; bgDraw(); } toast(jget("mytasks_bigrem", true) !== false ? "Напоминания будут крупным окном" : "Напоминания будут маленькой всплывашкой"); render(); },
   nstick() { jset("mytasks_nstick", !stickOn()); syncStick(); toast(stickOn() ? "Уведомления будут висеть, пока не нажмёшь" : "Уведомления будут исчезать сами"); render(); },
   openadd() { jset("mytasks_openadd", !jget("mytasks_openadd", false)); toast(jget("mytasks_openadd", false) ? "При запуске приложения сразу откроется «Новая задача» (удобно для голосовой команды «Открой Мои дела»)" : "Выключено"); render(); },
   meetset() { location.href = "moidela://meet"; setTimeout(() => toast("Нужна свежая версия APK из релиза apk-latest"), 1500); },
@@ -8104,7 +8152,7 @@ Object.assign(acts, {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }

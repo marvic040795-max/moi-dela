@@ -133,7 +133,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_journal" />
         </receiver>
-        <activity android:name=".JournalActivity" android:exported="true" android:label="Журнал"
+        <activity android:name=".JournalActivity" android:exported="true" android:launchMode="singleTop" android:label="Журнал"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:windowSoftInputMode="adjustResize" android:excludeFromRecents="true" />
         <service android:name=".ListService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
         <activity android:name=".ListConfig" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:excludeFromRecents="true">

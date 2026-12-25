@@ -176,6 +176,9 @@ public class PingReceiver extends BroadcastReceiver {
         long now = System.currentTimeMillis();
         if (!force) {
             if (!sp.getBoolean("pg_on", false)) { dbg(c, "пропуск: выключено"); return; }
+            Calendar cn = Calendar.getInstance(); cn.setTimeInMillis(now);
+            int[] wn = win(sp, cn); int mn = cn.get(Calendar.HOUR_OF_DAY) * 60 + cn.get(Calendar.MINUTE);
+            if (mn < wn[0] || mn > wn[1] + 25) { dbg(c, "пропуск: вне окна " + mm(wn[0]) + "–" + mm(wn[1]) + " (" + why + ")"); return; }   // вне заданных часов не спрашиваем никогда
             long ts = sp.getLong("jt_start", 0);
             if (ts > 0 && now - ts < 3 * 3600e3) { dbg(c, "пропуск: идёт ручной таймер с " + hm(ts)); return; }   // забытый старый таймер (>3 ч) не блокирует вопросы
             long last = sp.getLong("jt_last", 0);
@@ -244,6 +247,11 @@ public class PingReceiver extends BroadcastReceiver {
         SharedPreferences sp = Store.p(c);
         String t = sp.getString("jl_title", ""), ct = sp.getString("jl_cat", "");
         long end = System.currentTimeMillis(), st = since(sp, end);
+        try {   // последняя запись могла быть сделана на ПК — не накладываться на неё (мы здесь не в главном потоке)
+            String r = Net.get(Store.api(c, "jrc", ""));
+            long l = r == null ? 0 : new JSONObject(r).optLong("last", 0);
+            if (l > st && l < end && sameDay(l, end)) st = l;
+        } catch (Exception e) { /* нет связи — считаем по телефону */ }
         if (t.length() == 0 || end - st < 30000) { cancel(c); return; }
         JQueue.add(c, t, st, end, ct, "");
         sp.edit().putLong("jt_last", end).apply();

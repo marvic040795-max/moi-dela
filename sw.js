@@ -1,5 +1,5 @@
 // Версию поднимай при каждом обновлении оболочки (иконки/манифест). index.html отдаётся из кэша мгновенно и обновляется в фоне.
-const CACHE = "moidela-shell-v516";
+const CACHE = "moidela-shell-v517";
 const SHELL = ["./", "./index.html", "./tz.js", "./webshooter.png", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png", "./manifest-journal.json", "./manifest-food.json", "./manifest-tasks.json", "./notes.js", "./knowledge.js", "./knowledge-data.js", "./health.js", "./goals.js", "./personal.js", "./weekplan.js", "./jrsearch.js", "./vendor/xlsx.mini.js", "./icon-journal-192.png", "./icon-food-192.png", "./icon-tasks-192.png", "./foods.json?v=4"];
 
 self.addEventListener("install", e => {
@@ -58,8 +58,8 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data.json(); } catch (_) { d = { title: "Напоминание", body: e.data ? e.data.text() : "" }; }
   // Chrome требует показать уведомление на КАЖДЫЙ пуш; иначе он сам рисует заглушку «tap to copy the url for this app». Поэтому показываем всегда.
-  e.waitUntil(caches.open("moidela-prefs").then(c => c.match("stick")).then(r => r ? r.text() : "1").catch(() => "1").then(st => self.registration.showNotification(d.title || "Напоминание", {
-    body: d.body || "", tag: d.tag || d.id || "moidela", renotify: true, requireInteraction: st !== "0", silent: false,
+  e.waitUntil(caches.open("moidela-prefs").then(c => c.match("stick")).then(r => r ? r.text() : "1").catch(() => "1").then(st => self.registration.getNotifications({ tag: d.tag || d.id || "moidela" }).catch(() => []).then(ol => ({ st, dup: ol.some(n => Date.now() - (n.timestamp || 0) < 180000) }))).then(({ st, dup }) => self.registration.showNotification(d.title || "Напоминание", {
+    body: d.body || "", tag: d.tag || d.id || "moidela", renotify: !dup, requireInteraction: st !== "0", silent: dup,   // то же самое уже показал сайт — заменяем молча
     icon: "icon-192.png", badge: "icon-192.png", vibrate: [250, 100, 250, 100, 250], data: { ng: d.ng || 0, id: d.id || null, u: d.u || null, sig: d.sig || null, t: d.title || "" },
     actions: d.sig && d.u ? [{ action: "done", title: "✅ Готово" }, { action: "snooze", title: "⏰ +1 час" }, { action: "tom", title: "🌙 Завтра" }] : []   // кнопки прямо в шторке
   })));

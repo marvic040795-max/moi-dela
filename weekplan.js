@@ -1359,6 +1359,7 @@ window.WKP_INIT = function (X) {
   document.addEventListener("input", ev => { if (viewOn() && ev.target.id === "wpa-q") { AN.q = ev.target.value; const [a, b] = anRange(AN.p, AN.sh), el = document.getElementById("wpa-rec"); if (el) el.innerHTML = anRec(anRows(a, b)); return; } });
   /* ===== Виджет «Сейчас по плану»: плавающее окошко (Document Picture-in-Picture) + напоминания о слотах ===== */
   const WG = Object.assign({ on: false, want: false, ns: true, pre: 5, ne: 5, snd: true, spk: false, idle: "free", ask: 15, cm: false, trm: 5, gp: 1010, ev: 1020, ids: 10 }, (() => { try { return JSON.parse(localStorage.getItem("mytasks_wpwg") || "{}") || {}; } catch (e) { return {}; } })());
+  if (!WG.v2) { WG.v2 = 1; WG.ns = false; if (!+WG.trm && (+WG.ne || +WG.pre)) WG.trm = 5; }   // v517: одно предупреждение о смене дела вместо четырёх
   const wgSave = () => { try { localStorage.setItem("mytasks_wpwg", JSON.stringify(WG)); } catch (e) {} };
   let WGW = null, WGH = "";
   const wgOpened = () => !!(WGW && !WGW.closed);
@@ -1421,11 +1422,12 @@ window.WKP_INIT = function (X) {
   const wgHM = ms => { const d = new Date(ms); return hh(d.getHours() * 60 + d.getMinutes()); };
   const wgClk = ms => { const q = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(q / 3600), m = Math.floor(q % 3600 / 60); return (h ? h + ":" + pad2(m) : m) + ":" + pad2(q % 60); };
   /* ---- «то же» / полоска дня / новое дело / офлайн-индикатор ---- */
-  const wgLast = () => { let b = null; const td = todayISO(); for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.title || !l.end_at || dayOf(l.end_at) !== td) continue; if (!b || l.end_at > b.end_at) b = l; } return b; };
+  const wgLast = () => { let b = null; const td = todayISO(); for (const id in S.time_log) { const l = S.time_log[id]; if (l.kind === "p" || !wkLog(l) || !l.title || !l.end_at || dayOf(l.end_at) !== td || (l.wcat && (catGroup(l.wcat) === "Обед" || isAbs(l.wcat)))) continue; if (!b || l.end_at > b.end_at) b = l; } return b; };
   function wgSame() {
     const l = wgLast(), m = wgMarkMs(), n = Date.now();
     if (!l) { toast("Сегодня ещё нет записей — внеси первую через «Засечку»"); return; }
     if (n - m < 60000) { toast("С прошлой записи прошло меньше минуты"); return; }
+    if (wgFLunch({ start: m, end: n, day: "" })) { wgForm(true); toast("В этом отрезке обед — проверь и запиши"); return; }
     addLog({ title: l.title, note: "", start_at: new Date(m).toISOString(), end_at: new Date(n).toISOString(), wcat: l.wcat || null, task_id: l.task_id || null });
     wgMarkSet(n); toast("Записано то же: " + l.title + " · " + wgDur(Math.round((n - m) / 60000))); render(); wgDraw();
   }
@@ -1502,7 +1504,7 @@ window.WKP_INIT = function (X) {
     /* свежесть: чем позже внесена такая запись, тем выше (недавно вносил — скорее всего продолжаешь то же дело): до +12 сразу после записи, спад за ~6 ч, дальше мелкая добавка за дни */
     const rec = e => { if (!e.ts) return 0; const h = Math.max(0, Date.now() - e.ts) / 3600000, d = h / 24; return 12 * Math.exp(-h / 6) + (d <= 3 ? 2 : d <= 14 ? 1 : d <= 30 ? 0.5 : 0); };
     const sc = e => { let ok = 0; for (const w of words) if (e.w.some(x => x.startsWith(w))) ok++; else if (e.k.indexOf(w) >= 0) ok += 0.5; else return -1; return ok + (e.pl ? 20 : 0) + Math.min(3, Math.log2(e.n + 1)) + rec(e); };
-    plan.concat(wgHist()).forEach(e => { const v = words.length ? sc(e) : (e.pl ? 5 : e.last >= addDays(today, -14) ? rec(e) + Math.min(2, e.n * 0.05) : -1); if (v >= 0 && !seen[e.k]) { seen[e.k] = 1; out.push({ e, v }); } });
+    plan.concat(wgHist()).forEach(e => { const v = words.length ? sc(e) : (e.pl ? 5 : e.last >= addDays(today, -14) && catGroup(e.cat || "") !== "Обед" ? rec(e) + Math.min(2, e.n * 0.05) : -1); if (v >= 0 && !seen[e.k]) { seen[e.k] = 1; out.push({ e, v }); } });
     return out.sort((a, b) => b.v - a.v).slice(0, 10).map(x => x.e);
   }
   const wgMs = (min, day) => new Date(isoAt(day || todayISO(), min)).getTime();
@@ -1583,7 +1585,7 @@ window.WKP_INIT = function (X) {
     const s0 = f.sg[f.si]; if (f.catAuto) d.getElementById("wf-c").value = d.getElementById("wf-d").value.trim() && s0 && s0.cat ? s0.cat : "";
   }
   function wgPick(i) { const d = WGW.document, f = WGF, e = f && f.sg[i]; if (!e) return; d.getElementById("wf-d").value = e.t; f.tid = e.tid || null; f.pk = { t: e.t, cat: e.cat || "", tid: e.tid || null }; if (e.cat) { d.getElementById("wf-c").value = e.cat; f.catAuto = false; } f.si = i; wgSugDraw(); d.getElementById("wf-d").focus(); }
-  function wgResolve(v) { v = String(v || "").trim(); if (!v) return null; const q = v.toLowerCase(), all = [], cd = catDict(); Object.keys(cd).forEach(k => { if (k !== "Обед") cd[k].forEach(c => all.push(c)); });
+  function wgResolve(v) { v = String(v || "").trim(); if (!v) return null; if (/^обед/i.test(v)) return wgLunchCat(); const q = v.toLowerCase(), all = [], cd = catDict(); Object.keys(cd).forEach(k => { if (k !== "Обед") cd[k].forEach(c => all.push(c)); });
     const hit = all.filter(c => c.toLowerCase() === q), m = hit.length ? hit : all.filter(c => c.toLowerCase().startsWith(q)), m2 = m.length ? m : all.filter(c => c.toLowerCase().indexOf(q) >= 0); return m2.length === 1 ? m2[0] : (m2.length ? m2 : null); }
   /* таймер «внесение отчётов» (за день, пауза/старт) */
   const wgRep = () => { try { const o = JSON.parse(localStorage.getItem("mytasks_wprep") || "null"); if (o && o.d === todayISO()) return o; } catch (e) {} return { d: todayISO(), ms: 0, t0: 0 }; };
@@ -1621,10 +1623,17 @@ window.WKP_INIT = function (X) {
     items.sort((x, y) => y[0] - x[0]); if (!items.length) h += '<div class="he">Записей пока нет.</div>';
     return h + items.map(x => x[1]).join("") + "</div>";
   }
-  function wgEditSave() { const d = WGW.document, l = WGE && S.time_log[WGE.id]; if (!l) { WGE = null; return; } const er = d.getElementById("we-er"), a = wgTm(d.getElementById("we-s").value), b = wgTm(d.getElementById("we-e").value), cv = d.getElementById("we-c").value.trim(), r = cv ? wgResolve(cv) : "";
+  function wgEditSave() { const d = WGW.document, l = WGE && S.time_log[WGE.id]; if (!l) { WGE = null; return; } const er = d.getElementById("we-er"), a = wgTm(d.getElementById("we-s").value), b = wgTm(d.getElementById("we-e").value), cv = d.getElementById("we-c").value.trim(), r = !cv ? "" : cv === (l.wcat || "") ? cv : wgResolve(cv);
     if (a == null || b == null || b <= a) { er.textContent = "Время: например 9:30 и 10:15, конец позже начала"; return; }
     if (cv && (!r || Array.isArray(r))) { er.textContent = r ? "Уточни: " + r.slice(0, 3).join(", ") : "Категория не из справочника"; return; }
-    const day = dayOf(l.start_at), mk = m => isoAt(day, m); updLog(l.id, { start_at: mk(a), end_at: mk(b), title: d.getElementById("we-t").value.trim(), wcat: r || null }); WGE = null; WGH = ""; toast("Запись исправлена"); render(); wgDraw(); }
+    const day = dayOf(l.start_at), mk = m => isoAt(day, m), oa = Date.parse(l.start_at), ob = Date.parse(l.end_at), mk0 = day === todayISO() ? wgMarkMs() : 0; updLog(l.id, { start_at: mk(a), end_at: mk(b), title: d.getElementById("we-t").value.trim(), wcat: r || null }); WGE = null; WGH = ""; render();
+    const na = Date.parse(mk(a)), nb = Date.parse(mk(b));
+    if (mk0 && Math.abs(mk0 - ob) < 60000 && nb < ob) wgMarkSet(nb);   // правил конец последней записи — отсчёт идёт с нового конца
+    const freed = [[oa, Math.min(ob, na)], [Math.max(oa, nb), ob]], gaps = wgDayInfo(day).gaps; let hole = null;
+    freed.forEach(f => gaps.forEach(g => { const x = Math.max(f[0], g[0]), y = Math.min(f[1], g[1]); if (!hole && y - x >= 120000) hole = [x, y]; }));
+    wgDraw();
+    if (hole) { toast("Освободилось " + wgHM(hole[0]) + "–" + wgHM(hole[1]) + ". Впиши, что делал, или нажми «Отмена»", { ms: 7000 }); wgForm(true, { a: hole[0], b: hole[1], day }); }
+    else toast("Запись исправлена"); }
   const wgH = () => (WG.cm ? 134 : 600);
   /* F8 (скрытая, нужна скрипту AHK tools/zasechka.ahk) = «● Засечка», когда курсор не в поле ввода */
   function wgHotkey(ev) {
@@ -1637,13 +1646,13 @@ window.WKP_INIT = function (X) {
   function wgCompact(st) { const c = st.cur, x = st.nxt, m = wgMarkMs(), el = m ? Math.floor((Date.now() - m) / 60000) : 0, late = m && WG.ask && !wgWk() && new Date().getHours() < 17 && el >= WG.ask;
     const nm = c ? tName(c.t) : "Свободно: нет слота", col = c ? colorOf(c.t) : "var(--sub)", rem = c ? "осталось " + wgDur(c.e - st.n) : (x ? "через " + wgDur(x.s - st.n) : "");
     const nxt = x ? "Дальше: " + hh(x.s) + " " + tName(x.t) : "Дальше задач нет";
-    return '<div class="cp"><div class="r1"><i style="background:' + col + '"></i><b title="' + esc(nm) + '">' + esc(nm) + '</b>' + (c && hwOf(c.t) ? '<button data-g="hwc" title="Как делать — открыть подсказку">📎</button>' : "") + '<button data-g="set" title="Настройки и оформление">⚙</button><button data-g="cm" title="Развернуть">⤢</button></div><div class="r3" title="' + esc(nxt) + '">' + esc(nxt) + '</div><div class="r2' + (late ? " late" : "") + '"><span>' + esc(rem) + (m ? (rem ? " · " : "") + (wgOff() ? "рабочий день закончен" : '⏱ <b class="clk">' + wgClk(Date.now() - m) + "</b>") : "") + '</span><span class="rg"><button data-g="same" title="То же, что в прошлой записи">↻</button><button data-g="mark" title="Засечка">● Засечка</button>'+"</span></div>"+wgStrip(todayISO())+wgBudHTML(todayISO(), true)+"</div>"; }
+    return '<div class="cp"><div class="r1"><i style="background:' + col + '"></i><b title="' + esc(nm) + '">' + esc(nm) + '</b>' + (c && hwOf(c.t) ? '<button data-g="hwc" title="Как делать — открыть подсказку">📎</button>' : "") + '<button data-g="set" title="Настройки и оформление">⚙</button><button data-g="cm" title="Развернуть">⤢</button></div>' + (wgAlert() || '<div class="r3" title="' + esc(nxt) + '">' + esc(nxt) + '</div>') + '<div class="r2' + (late ? " late" : "") + '"><span>' + esc(rem) + (m ? (rem ? " · " : "") + (wgOff() ? "рабочий день закончен" : '⏱ <b class="clk">' + wgClk(Date.now() - m) + "</b>") : "") + '</span><span class="rg"><button data-g="same" title="То же, что в прошлой записи">↻</button><button data-g="mark" title="Засечка">● Засечка</button>'+"</span></div>"+wgStrip(todayISO())+wgBudHTML(todayISO(), true)+"</div>"; }
   /* свой выпадающий список категорий (datalist в окне «картинка в картинке» не открывается): набираешь начало — подбирается, ↑↓ Enter/Tab/клик */
   const WGC = { i: -1, items: [], inp: null };
   const wgCatIds = { "wf-c": 1, "we-c": 1 };
   function wgCsHide() { try { const b = WGW.document.getElementById("wg-cs"); if (b) b.remove(); } catch (e) {} WGC.items = []; WGC.inp = null; WGC.i = -1; }
   function wgCsDraw(inp, keepI) {
-    const d = WGW.document; let box = d.getElementById("wg-cs"); const q = wnrm(inp.value), cd = catDict(), all = []; Object.keys(cd).filter(k => k !== "Обед").forEach(g => cd[g].forEach(c => all.push({ c, g })));
+    const d = WGW.document; let box = d.getElementById("wg-cs"); const q = wnrm(inp.value), cd = catDict(), all = []; Object.keys(cd).forEach(g => cd[g].forEach(c => all.push({ c, g })));
     let m = q ? all.filter(x => wnrm(x.c).split(" ").some(w => w.indexOf(q) === 0) || wnrm(x.c).indexOf(q) === 0) : all; if (q) m = m.concat(all.filter(x => m.indexOf(x) < 0 && wnrm(x.c).indexOf(q) >= 0));
     if (m.length === 1 && wnrm(m[0].c) === q) m = [];
     if (!m.length) { wgCsHide(); return; }
@@ -1733,7 +1742,7 @@ window.WKP_INIT = function (X) {
     if (WGF || WGE) return;
     if (!wgOpened()) { WGW = null; return; }
     try { const ae = WGW.document.activeElement; if (ae && ae.id === "wg-nt") return; } catch (e) {}
-    const root = WGW.document.getElementById("wg"); if (!root) return; const st0 = wgState(), dy = wgDay(), h = WG.cm ? wgCompact(st0) + wgOffline() : wgDayBar() + wgOffline() + (wgPast() ? "" : wgBody(st0) + wgTimer()) + wgBudHTML(dy) + wgListHTML(dy) + wgNewBox();
+    const root = WGW.document.getElementById("wg"); if (!root) return; const st0 = wgState(), dy = wgDay(), h = WG.cm ? wgCompact(st0) + wgOffline() : wgAlert() + wgDayBar() + wgOffline() + (wgPast() ? "" : wgBody(st0) + wgTimer()) + wgBudHTML(dy) + wgListHTML(dy) + wgNewBox();
     if (h !== WGH) { WGH = h; root.innerHTML = h; wgAnim(root); }
     try { root.style.overflow = (WG.cm && !WGF) ? "hidden" : ""; WGW.document.body.style.overflow = (WG.cm && !WGF) ? "hidden" : ""; } catch (e) {}
     if (WG.cm && !WGF) wgFit();
@@ -1800,7 +1809,7 @@ window.WKP_INIT = function (X) {
       + sel("ev", [[0, "выкл"], [1020, "17:00"], [1050, "17:30"], [1110, "18:30"]], "Итог дня — в")
       + sel("ids", [[0, "выкл"], [5, "5 мин"], [10, "10 мин"], [15, "15 мин"], [30, "30 мин"]], "Простой: спросить, если не было")
       + sel("gp", [[0, "выкл"], [990, "16:30"], [1010, "16:50"], [1050, "17:30"], [1110, "18:30"]], "О пропусках за день — в")
-      + '<div class="at">ЕЩЁ</div>' + ck("ns", "В начале слота: «Сейчас: …»") + sel("pre", mins([3, 5, 10, 15]), "О следующей — за") + sel("ne", mins([3, 5, 10, 15]), "«Пора заканчивать» — за") + sel("trm", mins([3, 5, 10]), "Крупное окно «переход» — за")
+      + '<div class="at">ЕЩЁ</div>' + sel("trm", mins([3, 5, 10]), "Предупредить о смене дела за") + ck("ns", "Ещё раз, когда дело началось")
       + sel("idle", [["free", "«Свободно до …»"], ["next", "Следующая задача"], ["none", "Ничего"]], "Если слота нет")
       + '<div class="ar" style="margin-top:10px"><button type="button" data-ap="xl" title="Журнал за неделю или день строками для Excel">⧉ Факт для Excel</button><button type="button" data-ap="test">Проверить уведомление</button></div>';
   }
@@ -1839,9 +1848,10 @@ window.WKP_INIT = function (X) {
       + "#wg .db1{display:flex;gap:4px;margin-bottom:4px}#wg .db1 button{font:inherit;font-size:12.5px;padding:3px 9px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);cursor:pointer}#wg .db1 .dl{flex:1;color:var(--sub)}#wg .db1 button:disabled{opacity:.35;cursor:default}.mdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e0902b;vertical-align:middle}#wg .db{align-items:center}"
       + ".tr{display:flex;align-items:center;gap:8px}.tr .ti{flex:1;min-width:0}.tr .tg{margin-left:auto;flex:none}.tg{font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);margin-left:4px;white-space:nowrap}"
       + "#wg .ad{margin:2px 0 4px}#wg .ab{font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px dashed var(--ln);background:transparent;color:var(--acc);cursor:pointer}#wg .ab:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}#wg .tk{flex-direction:column;align-items:stretch;gap:8px}#wg .tk .tt{display:flex;align-items:center;gap:10px}#wg .tk .tl{flex-direction:row;align-items:baseline;gap:8px}#wg .tk .tl b{font-size:24px;line-height:1}#wg .tk .tl em{font-size:12px}#wg .lt{font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;background:#c98500;color:#fff;white-space:nowrap}#wg .tk .tb{display:flex;gap:6px}#wg .tk .tb button{background:transparent;border-color:var(--ln);color:var(--tx)}#wg .tk .tb .mk{flex:none;font-size:13px;font-weight:600;padding:5px 12px;background:var(--acc);border-color:var(--acc);color:#fff}#wg .tk .tb .mk kbd{font:inherit;font-size:11px;opacity:.75;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px}#wg .tk .tb .ic{width:30px;padding:5px 0;text-align:center;font-size:13px}#wg .tk .tb .ic:first-of-type{margin-left:auto}#wg{padding:9px 12px;gap:2px}#wg .db1{margin-bottom:2px}#wg .tk{gap:6px;margin-top:4px;padding-top:5px}#wg .bd{margin:4px 0 0}#wg .hl{margin-top:4px;padding-top:4px}#wg .tk .tb button[data-g=done]{color:#2f9e5f;border-color:#2f9e5f;background:transparent}#wg .tk.late .tb button{background:transparent}#wg .tk.late .tb .mk{background:var(--acc)}"
-      + "#wg .bd{border:0;padding:2px 0;margin:6px 0 2px}#wg .bd .bt{font-size:12.5px}#wg .bd .bt span{color:var(--sub)}#wg .bd .bw{font-size:11.5px;margin-top:2px}#wg .hl{margin-top:6px}#wg .hl .hh{font-size:12.5px;align-items:center}#wg .hl .hh span{margin-left:auto}#wg .hl .hh .pl{display:flex;align-items:center;justify-content:center;min-width:0;width:26px;height:26px;padding:0;border-radius:8px;border:1px solid var(--ln);background:transparent;color:var(--acc);font-size:15px;line-height:1;cursor:pointer;flex:none}#wg .hl .hh .pl:hover{border-color:var(--acc)}#wg .hl .hh b{font-size:13.5px}#wg .hl .hh span b{color:var(--tx)}#wg .bb.dp{height:5px;margin:3px 0 4px}#wg .hl .gp,#wg .hl .hr{margin:1px 0}#wg .hw{margin:3px 0}#wg .hw>button{border:0;background:none;color:var(--acc);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 0}#wg .hwb{max-height:230px;overflow:auto;font-size:13px;line-height:1.4;background:color-mix(in srgb,var(--tx) 6%,transparent);border-radius:8px;padding:8px;margin-top:3px}#wg .hwm{display:flex;gap:6px;margin-top:6px}#wg .hwm img{flex:1;min-width:0;max-width:100%;max-height:96px;object-fit:cover;border-radius:6px;cursor:zoom-in;border:1px solid var(--ln)}</style>";
+      + "#wg .al{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;min-height:30px;padding:4px 9px;margin:0 0 4px;border:0;border-radius:8px;background:#b45309;color:#fff;font:inherit;font-size:13px;text-align:left;cursor:pointer;flex:none}#wg .cp .al{margin:0}#wg .al svg{flex:none}#wg .al b{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wg .al em{font-style:normal}#wg .al span{flex:none;text-decoration:underline;text-underline-offset:2px}#wg .bd{border:0;padding:2px 0;margin:6px 0 2px}#wg .bd .bt{font-size:12.5px}#wg .bd .bt span{color:var(--sub)}#wg .bd .bw{font-size:11.5px;margin-top:2px}#wg .hl{margin-top:6px}#wg .hl .hh{font-size:12.5px;align-items:center}#wg .hl .hh span{margin-left:auto}#wg .hl .hh .pl{display:flex;align-items:center;justify-content:center;min-width:0;width:26px;height:26px;padding:0;border-radius:8px;border:1px solid var(--ln);background:transparent;color:var(--acc);font-size:15px;line-height:1;cursor:pointer;flex:none}#wg .hl .hh .pl:hover{border-color:var(--acc)}#wg .hl .hh b{font-size:13.5px}#wg .hl .hh span b{color:var(--tx)}#wg .bb.dp{height:5px;margin:3px 0 4px}#wg .hl .gp,#wg .hl .hr{margin:1px 0}#wg .hw{margin:3px 0}#wg .hw>button{border:0;background:none;color:var(--acc);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 0}#wg .hwb{max-height:230px;overflow:auto;font-size:13px;line-height:1.4;background:color-mix(in srgb,var(--tx) 6%,transparent);border-radius:8px;padding:8px;margin-top:3px}#wg .hwm{display:flex;gap:6px;margin-top:6px}#wg .hwm img{flex:1;min-width:0;max-width:100%;max-height:96px;object-fit:cover;border-radius:6px;cursor:zoom-in;border:1px solid var(--ln)}</style>";
     wgApStyle(d); d.title = "Сейчас по плану"; d.body.innerHTML = '<div id="wg"></div>'; WGH = "";
     d.getElementById("wg").addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; const g0 = b.dataset.g;
+      if (g0 === "alert") { window.__big.raise(true); return; }
       if (g0 === "how") { HW.o = !HW.o; WGH = ""; wgDraw(); return; }
       if (g0 === "hwc") { HW.o = true; WG.cm = false; wgSave(); wgResize(wgH()); WGH = ""; wgDraw(); return; }
       if (g0 === "hwimg") { const c = wgState().cur, h = c && hwOf(c.t), im = h && h.im && h.im[+b.dataset.i]; if (im) wgHwBig(WGW.document, im); return; }
@@ -1901,38 +1911,29 @@ window.WKP_INIT = function (X) {
   /* крупное окно «переход»: за N мин до конца текущей плановой задачи (и начала следующей); совещания/отсутствие — своей плашкой */
   function mtTr(n) {
     const lead = +WG.trm; if (!lead) return null; const st = wgState(), c = st.cur, x = st.nxt, isM = t => { const cm = catMain(t); return !!(cm && /совещан|отсутств/i.test(cm.name)); }, cc = c && !isM(c.t) ? c : null, xx = x && !isM(x.t) ? x : null;
+    if (cc && x && isM(x.t) && x.s - cc.e <= 15 && mtLead() >= lead) return null;   // дальше совещание — о нём отдельное окно, второй сигнал не нужен
     if (cc && cc.e - n <= lead && cc.e - cc.s > lead) { const nx = xx && xx.s - cc.e <= 15 ? xx : null; return { k: "tr" + cc.t.id + ">" + (nx ? nx.t.id : "") + "@" + cc.e, s: cc.e, a: tName(cc.t), b: nx ? tName(nx.t) : "", bs: nx ? nx.s : 0, left: cc.e - n, tr: 1 }; }
-    if (!c && xx && xx.s - n <= lead) return { k: "tr>" + xx.t.id + "@" + xx.s, s: xx.s, a: "", b: tName(xx.t), bs: xx.s, left: xx.s - n, tr: 1 };
+    if (!cc && xx && xx.s - n <= lead && xx.s >= n) return { k: "tr>" + xx.t.id + "@" + xx.s, s: xx.s, a: "", b: tName(xx.t), bs: xx.s, left: xx.s - n, tr: 1 };
     return null;
   }
   function mtHTML(m, n) {
-    if (m.tr) { const L = wgDur(Math.max(1, m.left)), ttl = m.a && m.b ? "Через " + L + " переход" : m.a ? "Через " + L + " конец задачи" : "Через " + L + " начало задачи", nm = m.a && m.b ? m.a + " → " + m.b : (m.a || m.b), tm = m.a && m.b ? "до " + hh(m.s) + (m.bs && m.bs !== m.s ? ", следующая с " + hh(m.bs) : "") : (m.a ? "до " + hh(m.s) : "с " + hh(m.s));
-      return '<div class="mt-c"><div class="mt-i">⏭</div><div class="mt-h">' + esc(ttl) + '</div><div class="mt-n">' + esc(nm) + '</div><div class="mt-t">' + esc(tm) + '</div><div class="mt-b"><button type="button" data-mt="ok">Понял</button></div></div>'; }
-    return mtHTML0(m, n); }
-  function mtHTML0(m, n) { const left = m.s - n, ab = isAbsT(m.t), ww = ab ? "Отсутствие" : "Совещание", ttl = left > 0 ? ww + " через " + wgDur(left) : ww + " уже идёт", nm = tName(m.t); return '<div class="mt-c"><div class="mt-i">' + (ab ? "🚪" : "🗓") + '</div><div class="mt-h">' + esc(ttl) + '</div><div class="mt-n">' + esc(nm) + '</div><div class="mt-t">' + hh(m.s) + "–" + hh(m.e) + '</div><div class="mt-b"><button type="button" data-mt="ok">Понял</button><button type="button" data-mt="snz">Напомнить через 5 мин</button></div></div>'; }
-  const MTCSS = ".mt-ov{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.62);font:16px system-ui,sans-serif;animation:mtIn .25s ease}@keyframes mtIn{from{opacity:0}to{opacity:1}}.mt-c{background:#fff;color:#1d2733;border-radius:20px;padding:26px 32px;text-align:center;min-width:300px;max-width:min(520px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4);border-top:8px solid #e8590c}.mt-i{font-size:44px}.mt-h{font-size:22px;font-weight:700;margin:6px 0 10px;color:#c2410c}.mt-n{font-size:20px;font-weight:600;word-break:break-word}.mt-t{font-size:16px;color:#556;margin:6px 0 18px}.mt-b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.mt-b button{font:inherit;font-weight:600;padding:12px 22px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#1d2733}.mt-b button[data-mt=ok]{background:#e8590c;border-color:#e8590c;color:#fff}.mt-b button:hover{filter:brightness(.95)}@media(prefers-reduced-motion:reduce){.mt-ov{animation:none}}";
-  window.__brHook = { docs: () => { try { return typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.document ? [WGW.document] : []; } catch (e) { return []; } },
-    grow: () => { try { if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo && !MT.wsz) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 440), Math.max(MT.wsz[1], 420)); } } catch (e) {} },
-    shrink: () => { try { if (!MT.shown && MT.wsz && WGW && !WGW.closed) { WGW.resizeTo(MT.wsz[0], MT.wsz[1]); MT.wsz = null; } } catch (e) {} } };
-  function mtDocs() { const a = [document], pop = MT.pop && !MT.pop.closed ? MT.pop : null; try { if (pop) a.push(pop.document); else if (typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.document) a.push(WGW.document); } catch (e) {} return a; }
-  /* «переход»: отдельное окно по центру экрана (Document PiP двигать нельзя, а страница сайта может быть закрыта другими окнами) */
-  function mtPop() {
-    if (MT.pop && !MT.pop.closed) return true; MT.pop = null; if (!wgIsPip()) return false;
-    const sc = WGW.screen || screen, w = 480, h = 400, fe = "popup,width=" + w + ",height=" + h + ",left=" + Math.round((sc.availLeft || 0) + (sc.availWidth - w) / 2) + ",top=" + Math.round((sc.availTop || 0) + (sc.availHeight - h) / 2);
-    let pop = null; try { pop = WGW.open("", "wpwg_tr", fe); } catch (e) {} if (!pop) try { pop = window.open("", "wpwg_tr", fe); } catch (e) {}
-    if (!pop) { if (!mtPop.w) { mtPop.w = 1; toast("Чтобы окно «переход» появлялось по центру экрана, разреши сайту всплывающие окна"); } return false; }
-    try { pop.document.title = "Переход"; pop.document.body.style.margin = "0"; pop.focus(); } catch (e) {} MT.pop = pop; return true;
-  }
-  function mtHide(snooze) { const m = MT.shown; if (!m) return; if (snooze) MT.snz[m.k] = Date.now() + 5 * 60000; else wgOnce("mtd" + m.k); mtDocs().forEach(d => { const o = d.getElementById("mt-ov"); if (o) o.remove(); }); try { if (MT.pop && !MT.pop.closed) MT.pop.close(); } catch (e) {} MT.pop = null; try { if (MT.wsz && WGW && !WGW.closed) WGW.resizeTo(MT.wsz[0], MT.wsz[1]); } catch (e) {} MT.wsz = null; MT.shown = null; }
+    if (m.tr) { const L = wgDur(Math.max(1, m.left)), two = m.a && m.b;
+      return window.__big.card({ i: "next", c: "#7048b8", h: "Через " + L + (m.a ? " заканчивай" : " начинай"), n: two ? m.b : (m.b || m.a), t: two ? "Сейчас: " + m.a + ", до " + hh(m.s) + (m.bs && m.bs !== m.s ? ". Следующее с " + hh(m.bs) : "") : m.a ? "До " + hh(m.s) + ", дальше свободно" : "Начало в " + hh(m.s), b: [["hide", "Понял", "p"]] }); }
+    const left = m.s - n, ab = isAbsT(m.t), ww = ab ? "Отсутствие" : "Совещание"; let rm = ""; try { rm = roomFor(m.t) || ""; } catch (e) {}
+    return window.__big.card({ i: ab ? "door" : "cal", c: "#c2410c", h: left > 0 ? ww + " через " + wgDur(left) : ww + " уже идёт", n: tName(m.t), t: hh(m.s) + "–" + hh(m.e) + (typeof rm === "string" && rm ? ", " + rm : ""), b: [["hide", "Понял", "p"], ["snz", "Напомнить через 5 мин"]] }); }
+  window.__brHook = { win: () => { try { return WGPIP && !WGPIP.closed ? WGPIP : wgOpened() ? WGW : null; } catch (e) { return null; } }, draw: () => { try { const s = wgAlert(); if (s !== WGAL) { WGAL = s; wgDraw(); } } catch (e) {} } };
+  /* в виджете — только строка «ждёт ответа», клик открывает окно по центру */
+  let WGAL = "";
+  function wgAlert() { let q = null; try { q = window.__big && window.__big.wide() ? window.__big.strip() : null; } catch (e) {} if (!q) return "";
+    return '<button type="button" class="al" data-g="alert" title="Открыть окно напоминания"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><b>' + esc(q.t) + "</b>" + (q.n > 1 ? "<em>+" + (q.n - 1) + "</em>" : "") + "<span>Открыть</span></button>"; }
+  function mtHide(snooze) { const m = MT.shown; if (!m) return; if (snooze) MT.snz[m.k] = Date.now() + 5 * 60000; else wgOnce("mtd" + m.k); MT.shown = null; window.__big.draw(); }
+  window.__big.set("mt", { html: () => MT.shown ? mtHTML(MT.shown, wgNow()) : "", act: a => mtHide(a === "snz"), strip: () => { const m = MT.shown; return m ? { t: m.tr ? "Через " + wgDur(Math.max(1, m.left)) + ": " + (m.b || "конец дела") : hh(m.s) + " " + tName(m.t), n: 1 } : null; } });
   function mtShow(m, n) {
-    const first = !MT.shown || MT.shown.k !== m.k; MT.shown = m; if (first && m.tr) mtPop();
-    mtDocs().forEach(d => { let o = d.getElementById("mt-ov"); if (!o) { if (!d.getElementById("mt-css")) { const st = d.createElement("style"); st.id = "mt-css"; st.textContent = MTCSS; (d.head || d.documentElement).appendChild(st); } o = d.createElement("div"); o.id = "mt-ov"; o.className = "mt-ov"; o.setAttribute("role", "alertdialog"); o.setAttribute("aria-label", "Совещание"); d.body.appendChild(o);
-      o.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-mt]"); if (b) mtHide(b.dataset.mt === "snz"); }); }
-      const h = mtHTML(m, n); if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } });
-    if (first) { try { if (!(MT.pop && !MT.pop.closed) && typeof WGW !== "undefined" && WGW && !WGW.closed && WGW.resizeTo) { MT.wsz = [WGW.outerWidth, WGW.outerHeight]; WGW.resizeTo(Math.max(MT.wsz[0], 420), Math.max(MT.wsz[1], 360)); WGW.focus && WGW.focus(); } } catch (e) {} try { window.focus(); } catch (e) {}
-      if (m.tr) wgNotify("⏭ Через " + wgDur(Math.max(1, m.left)) + (m.a && m.b ? " переход" : m.a ? " конец задачи" : " начало задачи"), (m.a && m.b ? m.a + " → " + m.b : (m.a || m.b)) + " · нажми, чтобы открыть", "wg-tr", { wga: 0 }); else
-      wgNotify((isAbsT(m.t) ? "🚪 Отсутствие через " : "🗓 Совещание через ") + wgDur(Math.max(1, m.s - n)) + ": " + tName(m.t), hh(m.s) + "–" + hh(m.e) + " · нажми, чтобы открыть", "wg-mt", { wga: 0 });
-      let k = 0; const bp = () => { wgBeep(); if (++k < 3 && MT.shown === m) setTimeout(bp, 700); }; bp(); }
+    const first = !MT.shown || MT.shown.k !== m.k; MT.shown = m; if (!first) { window.__big.draw(); return; }
+    window.__big.raise();
+    if (m.tr) { wgNotify("Через " + wgDur(Math.max(1, m.left)) + (m.b ? ": " + m.b : " конец дела"), m.a ? "Сейчас: " + m.a + ", до " + hh(m.s) : "Начало в " + hh(m.s), "wg-tr", { wga: 0 }); return; }
+    wgNotify((isAbsT(m.t) ? "Отсутствие" : "Совещание") + (m.s > n ? " через " + wgDur(m.s - n) : " уже идёт") + ": " + tName(m.t), hh(m.s) + "–" + hh(m.e), "meet-" + m.t.id, { wga: 0 });
+    let k = 1; const bp = () => { if (!WG.snd || MT.shown !== m) return; wgBeep(); if (++k < 3) setTimeout(bp, 700); }; setTimeout(bp, 700);
   }
   function mtTick() {
     if (!mtOnCfg()) { if (MT.shown) mtHide(true); return; }
@@ -1959,8 +1960,7 @@ window.WKP_INIT = function (X) {
     if (WG.ask && !WGF && !wgWk() && new Date().getHours() < 17) { const m = wgMarkMs(); if (m) { const base = Math.max(m, WG.lastAsk || 0), wait = WG.lastAsk && WG.lastAsk > m ? Math.max(5, Math.round(WG.ask / 3)) : WG.ask; if (!WGIDLE && Date.now() - base >= wait * 60000) { WG.lastAsk = Date.now(); wgNotify("Что делал?", "Прошло " + wgDur((Date.now() - m) / 60000) + " с " + wgHM(m) + ". Нажми — откроется «Засечка».", "wg-a", { wga: 1 }); } } }
     if (c) { const k = c.t.id + "@" + c.t.plan_start;
       if (WG.ns && n - c.s < 5 && wgOnce("s" + k)) wgNotify("Сейчас: " + tName(c.t), hh(c.s) + "–" + hh(c.e) + " · " + wgDur(c.e - c.s), "wg-s");
-      if (WG.ne && c.e - n <= WG.ne && c.e - c.s > WG.ne && wgOnce("e" + k)) wgNotify("Пора заканчивать: " + tName(c.t), "Осталось " + wgDur(c.e - n) + " (до " + hh(c.e) + ")", "wg-e"); }
-    if (WG.pre && x && x.s - n <= WG.pre && wgOnce("p" + x.t.id + "@" + x.t.plan_start)) wgNotify("Через " + wgDur(Math.max(1, x.s - n)) + ": " + tName(x.t), hh(x.s) + "–" + hh(x.e), "wg-p");
+    }
   }
   setInterval(() => { [WGW, WGPIP].forEach(w => { try { if (!w || w.closed) return; const d = w.document, m = wgMarkMs(); if (m) d.querySelectorAll(".clk").forEach(e => { e.textContent = wgClk(Date.now() - m); }); if (WGF) { const e = d.getElementById("wf-ft"); if (e) e.textContent = wgFtTxt(); } } catch (e) {} }); }, 1000);
   setInterval(wgTick, 10000); setTimeout(wgTick, 3000);
@@ -2324,9 +2324,9 @@ window.WKP_INIT = function (X) {
   /* автоподхват встреч для утверждённых недель: свободное окно — просто занимаем (задача «Совещание» + слот ревизии), пересечение с делом плана — предупреждение, править в мастере */
   let B24RUN = false;
   function b24Note(head, text, day) {   // отмена/перенос встречи: тост + системное уведомление + крупное окно (ПК)
-    toast("🗓 " + head + ": " + text.replace(/\n/g, " "), { ms: 20000 });
     try { wgNotify("🗓 " + head, text.replace(/\n/g, " · "), "wg-b24x", {}); } catch (e) {}
-    try { if (window.__bigNote) window.__bigNote(head, text, () => { try { if (day) { W.mon = wkMon(day); } X.goView ? X.goView("wkplan") : 0; render(); } catch (e) {} }); } catch (e) {}
+    let big = false; try { big = !!window.__bigNote && window.__bigNote(head, text, () => { try { if (day) { W.mon = wkMon(day); } X.goView ? X.goView("wkplan") : 0; render(); } catch (e) {} }); } catch (e) {}
+    if (!big) toast("🗓 " + head + ": " + text.replace(/\n/g, " "), { ms: 20000 });
   }
   async function b24Auto() {
     if (B24RUN || !S.user || !sb() || document.visibilityState !== "visible") return; B24RUN = true;

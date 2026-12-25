@@ -1,7 +1,6 @@
 package com.moidela.app;
 
 import android.app.Activity;
-import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -76,9 +75,10 @@ public class JournalActivity extends Activity {
 
     // ── состояние ──
     long start, endT;          // отрезок записи
-    boolean timer, startPicked;
+    boolean timer, startPicked, endPicked;
     LinearLayout list, chips;
-    TextView rngTv, stB, enB, sumL, sumR, saveB;
+    TextView rngTv, sumL, sumR, saveB;
+    EditText stB, enB;
     ScrollView body;
     final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     final ArrayList<Item> items = new ArrayList<>();
@@ -145,13 +145,14 @@ public class JournalActivity extends Activity {
 
         // шапка: заголовок и отрезок
         LinearLayout hd = new LinearLayout(this); hd.setOrientation(LinearLayout.VERTICAL); hd.setPadding(dp(20), dp(18), dp(20), dp(8));
-        hd.addView(tv("Что делал?", 14, cMut, false));
-        LinearLayout rr = new LinearLayout(this); rr.setGravity(Gravity.CENTER_VERTICAL); rr.setPadding(0, dp(2), 0, 0);
-        stB = pill(""); enB = pill(""); stB.setTextSize(26); enB.setTextSize(26); stB.setBackground(null); enB.setBackground(null); stB.setPadding(0, 0, 0, 0); enB.setPadding(0, 0, 0, 0);
-        stB.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickTime(true); } });
-        enB.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickTime(false); } });
-        rr.addView(stB); TextView ar = tv("  →  ", 24, cMut, false); rr.addView(ar); rr.addView(enB);
-        rngTv = tv("", 13, cMut, false); rngTv.setPadding(dp(8), 0, 0, 0); rr.addView(rngTv);
+        rngTv = tv("Что делал?", 14, cMut, false);
+        hd.addView(rngTv);
+        // начало и конец отрезка: поля, время вписывается цифрами (1630 = 16:30)
+        LinearLayout rr = new LinearLayout(this); rr.setGravity(Gravity.BOTTOM); rr.setPadding(0, dp(8), 0, 0);
+        stB = timeField(true); enB = timeField(false);
+        rr.addView(timeBox("Начало", stB), new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams eb = new LinearLayout.LayoutParams(0, -2, 1); eb.leftMargin = dp(10);
+        rr.addView(timeBox("Конец", enB), eb);
         hd.addView(rr);
         if (timer) {
             TextView drop = tv("Шёл таймер журнала · сбросить", 13, cMut, false); drop.setPadding(0, dp(8), 0, 0);
@@ -222,7 +223,18 @@ public class JournalActivity extends Activity {
         } }).start();
     }
 
-    @Override protected void onResume() { super.onResume(); visible = true; }
+    @Override protected void onResume() {
+        super.onResume(); visible = true;
+        // окно долго лежало в фоне — конец отрезка подтягиваем к «сейчас», если его не правили руками
+        if (stB == null) return;
+        if (!endPicked) endT = Math.max(endT, System.currentTimeMillis() / 60000 * 60000);
+        if (!startPicked && !timer) {   // пока окно лежало, могли записать «То же» или прошёл день
+            long l = Store.p(this).getLong("jt_last", 0);
+            if (l > start && l < endT && sameDay(l, endT)) start = l;
+            else if (endT - start > 12 * 3600e3) { start = 0; pickStart(l); }
+        }
+        showRange();
+    }
     @Override protected void onPause() { super.onPause(); visible = false; }
     @Override public void onBackPressed() {
         for (Item it : items) if (it.drop.getVisibility() == View.VISIBLE) { it.drop.setVisibility(View.GONE); it.tag.clearFocus(); return; }
@@ -247,28 +259,66 @@ public class JournalActivity extends Activity {
     }
     static String hmm(long ms) { long m = Math.max(0, Math.round(ms / 60000.0)); return m < 60 ? m + " мин" : (m / 60) + ":" + String.format(Locale.ROOT, "%02d", m % 60); }
     void showRange() {
-        stB.setText(hm(start)); enB.setText(hm(endT));
-        rngTv.setText("· " + dur(endT - start));
+        if (!stB.hasFocus()) stB.setText(hm(start));
+        if (!enB.hasFocus()) enB.setText(hm(endT));
+        boolean bad = endT - start < 60000L;
+        rngTv.setText(bad ? "Конец должен быть позже начала" : "Что делал? · " + dur(endT - start));
+        rngTv.setTextColor(bad ? 0xFFDC2626 : cMut);
         split();
     }
-    long resolve(int h, int m) {
-        java.util.Calendar c = java.util.Calendar.getInstance(); c.setTimeInMillis(endT);
-        long ref = System.currentTimeMillis();
-        c.setTimeInMillis(ref);
+    EditText timeField(final boolean isStart) {
+        final EditText f = new EditText(this);
+        f.setTextSize(24); f.setTextColor(cTx); f.setTypeface(Typeface.DEFAULT_BOLD); f.setSingleLine(); f.setGravity(Gravity.CENTER);
+        f.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
+        f.setImeOptions(EditorInfo.IME_ACTION_DONE); f.setSelectAllOnFocus(true);
+        f.setBackground(rrs(cFld, 14, cBd2, 2)); f.setPadding(dp(8), dp(8), dp(8), dp(8));
+        f.setContentDescription(isStart ? "Начало отрезка" : "Конец отрезка");
+        f.setOnFocusChangeListener(new View.OnFocusChangeListener() { public void onFocusChange(View v, boolean on) { if (!on) applyTime(isStart); } });
+        f.setOnEditorActionListener(new TextView.OnEditorActionListener() { public boolean onEditorAction(TextView v, int a, KeyEvent ev) { applyTime(isStart); items.get(0).title.requestFocus(); return true; } });
+        return f;
+    }
+    View timeBox(String label, EditText f) {
+        LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL);
+        TextView l = tv(label, 12.5f, cMut, false); l.setPadding(dp(4), 0, 0, dp(3));
+        b.addView(l); b.addView(f, new LinearLayout.LayoutParams(-1, -2));
+        return b;
+    }
+    /** вписанное время → отрезок; непонятное или ещё не наступившее — вернуть прежнее и сказать почему */
+    boolean applyTime(boolean isStart) {
+        EditText f = isStart ? stB : enB;
+        long old = isStart ? start : endT;
+        String typed = f.getText().toString().trim();
+        if (typed.equals(hm(old))) return true;
+        long t = parseTime(typed, isStart ? endT : start, isStart);
+        if (t <= 0) {
+            Toast.makeText(this, t == 0 ? "Время вписывается так: 1630 или 16:30" : "Это время ещё не наступило", Toast.LENGTH_SHORT).show();
+            f.setText(hm(old)); return false;
+        }
+        if (isStart) { start = t; startPicked = true; } else { endT = t; endPicked = true; }
+        f.setText(hm(t));
+        showRange();
+        return true;
+    }
+    /** «9», «930», «16:30», «16.30» → мс. 0 = непонятно, -1 = в будущем. Вчерашний день берётся, только если отрезок переходит через полночь */
+    long parseTime(String v, long other, boolean isStart) {
+        v = v.replaceAll("[.,\\- ]+", ":");
+        int h, m;
+        try {
+            if (v.matches("\\d{1,2}:\\d{2}")) { String[] x = v.split(":"); h = Integer.parseInt(x[0]); m = Integer.parseInt(x[1]); }
+            else if (v.matches("\\d{1,2}")) { h = Integer.parseInt(v); m = 0; }
+            else if (v.matches("\\d{3,4}")) { h = Integer.parseInt(v.substring(0, v.length() - 2)); m = Integer.parseInt(v.substring(v.length() - 2)); }
+            else return 0;
+        } catch (Throwable e) { return 0; }
+        if (h > 23 || m > 59) return 0;
+        long now = System.currentTimeMillis();
+        java.util.Calendar c = java.util.Calendar.getInstance(); c.setTimeInMillis(now);
         c.set(java.util.Calendar.HOUR_OF_DAY, h); c.set(java.util.Calendar.MINUTE, m); c.set(java.util.Calendar.SECOND, 0); c.set(java.util.Calendar.MILLISECOND, 0);
-        if (c.getTimeInMillis() > ref + 60000) c.add(java.util.Calendar.DAY_OF_YEAR, -1);
-        return c.getTimeInMillis();
+        long t = c.getTimeInMillis();
+        if (t <= now + 60000) return t;
+        c.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        long y = c.getTimeInMillis();
+        return (isStart ? other - y : now - y) <= 12 * 3600e3 ? y : -1;
     }
-    void pickTime(final boolean isStart) {
-        java.util.Calendar c = java.util.Calendar.getInstance(); c.setTimeInMillis(isStart ? start : endT);
-        new TimePickerDialog(this, new TimePickerDialog.OnTimeSetListener() { public void onTimeSet(android.widget.TimePicker v, int h, int m) {
-            long t = resolve(h, m);
-            if (isStart ? t >= endT : t <= start) { Toast.makeText(JournalActivity.this, "Начало должно быть раньше конца", Toast.LENGTH_SHORT).show(); return; }
-            if (isStart) { start = t; startPicked = true; } else endT = t;
-            showRange();
-        } }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), true).show();
-    }
-
     // ── справочники ──
     void loadCache() {
         SharedPreferences sp = Store.p(this);
@@ -598,6 +648,9 @@ public class JournalActivity extends Activity {
     void toastFinish(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); JournalWidget.refreshAll(getApplicationContext()); closeNow(); }
 
     void save() {
+        if (stB.hasFocus() && !applyTime(true)) return;
+        if (enB.hasFocus() && !applyTime(false)) return;
+        if (endT - start < 60000L) { Toast.makeText(this, "Конец должен быть позже начала", Toast.LENGTH_SHORT).show(); return; }
         ArrayList<Item> f = new ArrayList<>();
         for (Item it : items) if (it.filled()) f.add(it);
         if (f.isEmpty()) { Toast.makeText(this, "Напиши, что делал", Toast.LENGTH_SHORT).show(); items.get(0).title.requestFocus(); return; }
@@ -619,7 +672,7 @@ public class JournalActivity extends Activity {
             pushRecent(c, t, tg); learn(c, t, tg);
             lastT = t; lastC = tg;
         }
-        Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", endEff).putString("jl_title", lastT).putString("jl_cat", lastC).apply();
+        Store.p(c).edit().remove("jt_start").remove("jt_title").putLong("jt_last", Math.max(endEff, Store.p(c).getLong("jt_last", 0) > System.currentTimeMillis() ? 0 : Store.p(c).getLong("jt_last", 0))).putString("jl_title", lastT).putString("jl_cat", lastC).apply();
         PingReceiver.cancel(c);
         JournalWidget.refreshAll(c);
         final int nn = f.size();
