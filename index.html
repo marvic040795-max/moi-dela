@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "24.12 22:02";
+const BUILD = "25.12 06:46";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -91,7 +91,7 @@ const MONS = ["янв.", "февр.", "мар.", "апр.", "мая", "июн.",
 const dateLong = d => WDS[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
 const nextMonday = () => addDays(today, ((8 - parseISO(today).getDay()) % 7) || 7);
 const fmtShort = iso => { const d = new Date(iso); return WDS[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]; };
-const fmtEst = m => m >= 480 && m % 480 === 0 ? (m / 480) + " дн" : m >= 60 ? (Math.round(m / 6) / 10) + " ч" : m + " м";
+const fmtEst = m => m >= 480 && m % 480 === 0 ? (m / 480) + " дн" : m >= 60 ? String(Math.round(m / 6) / 10).replace(".", ",") + " ч" : m + " мин";
 const localDate = iso => iso ? isoLocal(new Date(iso)) : "";
 const toLocalInput = iso => { const d = new Date(iso); return isoLocal(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 const atTime = (isoDate, h) => { const d = parseISO(isoDate); d.setHours(h, 0, 0, 0); return d.toISOString(); };
@@ -555,6 +555,7 @@ const IC = {
   plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
   disk: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
   keyb: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
+  bolt: '<path d="M13 3L5 13.500h6L10.500 21 19 10h-6.200z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"/>',
   dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
@@ -1071,15 +1072,16 @@ const draftOf = id => id === "__qa" ? ui.qa : id === "__dd" ? ui.dd : null;
 function addBarHTML() {
   const q = ui.dd || (ui.dd = newDD()), di = dueInfo({ due: q.due, done: false });
   const chip = (svg, label, attrs, on, title) => '<button type="button" class="achip' + (on ? " on" : "") + '" ' + attrs + ' title="' + title + '">' + ic(svg, 16) + (label ? "<span>" + label + "</span>" : "") + "</button>";
-  return '<form id="addform" class="addbar v2"><div class="arow">' + ic("plus", 20) + '<input id="newtask" autocomplete="off" name="new_task_text" data-lpignore="true" data-form-type="other" enterkeyhint="send" placeholder="Добавить задачу" value="' + esc(q.text || "") + '">' + micBtn("nmic") + '</div>' +
-    '<div class="achips">' +
+  const op = !!(q.text || q.due || q.remind_at || q.repeat_rule || q.starred || q.my || (ui.pop && ui.pop.id === "__dd"));   // варианты видны, пока пишешь или что-то уже выбрано
+  return '<form id="addform" class="addbar v2' + (op ? " open" : "") + '"><div class="arow">' + ic("plus", 20) + '<input id="newtask" autocomplete="off" name="new_task_text" data-lpignore="true" data-form-type="other" enterkeyhint="send" placeholder="Добавить задачу" value="' + esc(q.text || "") + '">' + micBtn("nmic") + '</div>' +
+    '<div class="adrop"><div class="achips">' +
     chip("cal", di ? di.txt : "Срок", 'data-a="pop" data-p="due" data-id="__dd"', !!q.due, "Срок выполнения (Alt+1…7, Alt+0 — убрать)") +
     chip("bell", q.remind_at ? esc(fmtRemind(q.remind_at).replace("Напомнить в ", "")) : "", 'data-a="pop" data-p="remind" data-id="__dd"', !!q.remind_at, "Напомнить") +
     chip("repeat", q.repeat_rule ? esc(repeatText(q.repeat_rule)) : "", 'data-a="pop" data-p="repeat" data-id="__dd"', !!q.repeat_rule, "Повтор") +
     chip("star", "Важно", 'data-a="ddtog" data-f="starred"', q.starred, "Важно (Alt+S)") +
     (PR.myday ? chip("sun", "На сегодня", 'data-a="ddtog" data-f="my"', q.my, "Взять на сегодня без срока") : "") +
-    '<span style="flex:1"></span><button type="submit" class="abtn">Добавить</button></div></form>' +
-    '<div class="hint">Подсказка: завтра · в пятницу · через 3 дня · 25.12 · в 18:00 · каждый день · ~30м · #список · ! (важно). В поле: Alt+1…7 срок, Alt+S важно, ↓ — перейти к списку</div>';
+    '<span style="flex:1"></span><button type="submit" class="abtn">Добавить</button></div>' +
+    '<div class="hint">Можно прямо в тексте: завтра · в пятницу · через 3 дня · 25.12 · в 18:00 · каждый день · ~30м · #список · ! (важно). В поле: Alt+1…7 срок, Alt+S важно, ↓ — перейти к списку</div></div></form>';
 }
 const isFresh = t => !!(ui.fresh && ui.fresh.id === t.id && ui.fresh.view === view);
 function freshTask(items) {
@@ -1346,6 +1348,7 @@ function fMoveDir(oldN, newN) {   // переименовать (newN) или р
 }
 function fSetDir(t, i, dir) { const fl = t.files.map((x, k) => { if (k !== i) return x; const o = Object.assign({}, x); if (dir) o.dir = dir; else delete o.dir; return o; }); ui.st = undefined; upd(t.id, { files: fl }); }
 const fExt = f => ((f.name.match(/\.([A-Za-z0-9]{1,6})$/) || [, ""])[1] || "файл").toUpperCase();
+const fClr = e => /^(PDF)$/.test(e) ? "#d13438" : /^(XLS|XLSX|XLSM|CSV)$/.test(e) ? "#1e7e45" : /^(DOC|DOCX|RTF|TXT|MD)$/.test(e) ? "#2563c9" : /^(PPT|PPTX)$/.test(e) ? "#c4501b" : /^(DWG|DXF|STEP|STP|ZW1|EPL)$/.test(e) ? "#0e7c86" : /^(MP3|M4A|WAV|OGG|MP4|MOV|AVI|MKV)$/.test(e) ? "#8b3fc4" : "#69707a";   // цвет значка по типу файла
 function filesMainHTML(vi) {
   const q = (ui.fq || "").trim().toLowerCase(), all = filesAll(), z = "var(--z,1)", so = ui.fsort || "date", dirs = fDirs();
   if (ui.fdir && dirs.indexOf(ui.fdir) < 0) ui.fdir = null;
@@ -1354,19 +1357,19 @@ function filesMainHTML(vi) {
   if (so === "name") rows.sort((a, b) => a.f.name.localeCompare(b.f.name, "ru")); else if (so === "size") rows.sort((a, b) => (b.f.size || 0) - (a.f.size || 0));
   const sl = ui.fsel, dt = iso => { if (!iso) return ""; const d = new Date(iso); return d.getDate() + " " + MONS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
   const row = x => '<div class="frow' + (sl && sl.t === x.t.id && sl.i === x.i ? " on" : "") + '"' + (isMobile() ? "" : ' draggable="true"') + ' data-a="fsel" data-t="' + x.t.id + '" data-i="' + x.i + '">' +
-    (isImg(x.f) ? '<img class="fthm athumb" data-path="' + esc(x.f.path) + '" alt=""' + (imgUrl(x.f.path) ? ' src="' + esc(imgUrl(x.f.path)) + '"' : "") + ">" : '<span class="fthm fico">' + esc(fExt(x.f).slice(0, 4)) + "</span>") +
-    '<div class="fmid"><div class="fnm" title="' + esc(x.f.name) + '">' + esc(x.f.name) + '</div><div class="fsb">' + fmtSize(x.f.size || 0) + (x.t.created_at ? " · " + dt(x.t.created_at) : "") + (q && x.f.dir ? " · 📁 " + esc(x.f.dir) : "") + '</div></div>' +
+    (isImg(x.f) ? '<img class="fthm athumb" data-path="' + esc(x.f.path) + '" alt=""' + (imgUrl(x.f.path) ? ' src="' + esc(imgUrl(x.f.path)) + '"' : "") + ">" : '<span class="fthm fico" style="--fc:' + fClr(fExt(x.f)) + '">' + esc(fExt(x.f).slice(0, 4)) + "</span>") +
+    '<div class="fmid"><div class="fnm" title="' + esc(x.f.name) + '">' + esc(x.f.name) + '</div><div class="fsb">' + fmtSize(x.f.size || 0) + (x.t.created_at ? " · " + dt(x.t.created_at) : "") + (q && x.f.dir ? " · папка «" + esc(x.f.dir) + "»" : "") + '</div></div>' +
     '<button class="ibtn fdlb" data-a="fdl" data-t="' + x.t.id + '" data-i="' + x.i + '" title="Скачать">' + ic("dl", 18) + '</button><button class="ibtn fdlb fdelb" data-a="fdel" data-t="' + x.t.id + '" data-i="' + x.i + '" title="Удалить">' + ic("trash", 18) + "</button></div>";
-  const drow = n => { const fs = all.filter(x => x.f.dir === n), e = esc(n); return '<div class="frow fdirrow" data-a="fdopen" data-n="' + e + '"><span class="fthm fico" style="font-size:calc(20px*' + z + ')">📁</span><div class="fmid"><div class="fnm" title="' + e + '">' + e + '</div><div class="fsb">' + (fs.length ? fs.length + " шт. · " + fmtSize(fs.reduce((a, x) => a + (x.f.size || 0), 0)) : "пусто") + '</div></div>' +
+  const drow = n => { const fs = all.filter(x => x.f.dir === n), e = esc(n); return '<div class="frow fdirrow" data-a="fdopen" data-n="' + e + '"><span class="fthm fico fdir">' + ic("folder", 21) + '</span><div class="fmid"><div class="fnm" title="' + e + '">' + e + '</div><div class="fsb">' + (fs.length ? fs.length + " шт. · " + fmtSize(fs.reduce((a, x) => a + (x.f.size || 0), 0)) : "пусто") + '</div></div>' +
     '<button class="ibtn fdlb" data-a="fdren" data-n="' + e + '" title="Переименовать">' + ic("pen", 18) + '</button><button class="ibtn fdlb fdelb" data-a="fddel" data-n="' + e + '" title="Удалить папку (файлы вернутся в корень)">' + ic("trash", 18) + "</button></div>"; };
   const crumbs = cur && !q ? '<div class="fcrumbs"><span class="fcr" data-a="fdroot">Файлы</span><span style="opacity:.5"> › </span><b>' + esc(cur) + "</b></div>" : "";
   const showDirs = !q && !cur && dirs.length, empty = !rows.length && !showDirs;
   const sel = '<select id="fsort" style="font:inherit;font-size:calc(13px*' + z + ');padding:5px 8px;border:1px solid var(--ln);border-radius:16px;background:var(--card);color:var(--tx)" title="Сортировка">' + [["date", "Новые сверху"], ["name", "По названию"], ["size", "По размеру"]].map(o => '<option value="' + o[0] + '"' + (so === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>";
   return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, rows.length, "") + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1>' + ic("clip", 22) + "<span>Файлы</span></h1><span class=\"sp\"></span></div>" +
-    '<div class="scroll" id="list"><div style="padding:6px 16px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-a="fpick">' + ic("plus", 16) + " Загрузить</button>" + (cur || q ? "" : '<button class="btn ghost" data-a="fdnew">📁 Папка</button>') +
+    '<div class="scroll" id="list"><div class="flbar"><button class="btn" data-a="fpick">' + ic("plus", 16) + "Загрузить</button>" + (cur || q ? "" : '<button class="btn ghost" data-a="fdnew">' + ic("folder", 16) + 'Папка</button>') +
     '<div class="searchbox" style="flex:1;min-width:150px;max-width:340px">' + ic("search", 16) + '<input id="fq" placeholder="Поиск по названию" autocomplete="off" value="' + esc(ui.fq || "") + '"></div>' + sel +
     '<span style="color:var(--sub);font-size:calc(13px*' + z + ')">' + (all.length ? all.length + " шт. · " + fmtSize(all.reduce((a, x) => a + (x.f.size || 0), 0)) : "") + "</span></div>" + crumbs +
-    (!empty ? '<div class="flist">' + (showDirs ? dirs.map(drow).join("") : "") + rows.map(row).join("") + "</div>" : '<div style="text-align:center;padding:60px 16px;color:var(--sub)">' + (q ? "Ничего не найдено" : cur ? "В папке пока пусто. Перетащи сюда файлы или выбери папку в карточке файла." : "Пока пусто. Перетащи файлы в окно, вставь Ctrl+V или нажми «Загрузить». С телефона — «Поделиться» → Мои дела.") + "</div>") +
+    (!empty ? '<div class="flist">' + (showDirs ? dirs.map(drow).join("") : "") + rows.map(row).join("") + "</div>" : '<div class="emp">' + empArt(q ? "s" : "u") + (q ? "<b>Ничего не найдено</b><span>Поиск идёт по названию во всех папках</span>" : "<b>" + (cur ? "В папке пока пусто" : "Файлов пока нет") + "</b><span>" + (isMobile() ? "Нажми «Загрузить» или отправь файл сюда через «Поделиться»" : "Перетащи файлы в окно, вставь Ctrl+V или нажми «Загрузить»") + "</span>") + "</div>") +
     "</div></div>" + (setTimeout(imgHydrate, 0), "");
 }
 function filesDetailHTML() {
@@ -1382,7 +1385,7 @@ function filesDetailHTML() {
     '<div class="dcard">' + info("clip", "Тип: " + esc(fExt(f))) + info("sort", "Размер: " + fmtSize(f.size || 0) + (f.size ? " (" + f.size.toLocaleString("ru-RU") + " Б)" : "")) +
     (d ? info("cal", "Загружен: " + d.getDate() + " " + MONS[d.getMonth()] + " " + d.getFullYear() + ", " + pad2(d.getHours()) + ":" + pad2(d.getMinutes())) : "") +
     (t.files.length > 1 ? info("copy", "Загружен вместе ещё с " + (t.files.length - 1) + " файл(ами)") : "") + "</div>" +
-    '<div class="dcard"><div class="drow" style="cursor:default;gap:10px">📁<span class="dtx" style="flex:0 0 auto">Папка</span><select id="f-dir" style="flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)"><option value="">— без папки —</option>' + fDirs().map(n => '<option value="' + esc(n) + '"' + (f.dir === n ? " selected" : "") + ">" + esc(n) + "</option>").join("") + '<option value="__new">＋ Новая папка…</option></select></div></div>' +
+    '<div class="dcard"><div class="drow" style="cursor:default;gap:10px">' + ic("folder", 18) + '<span class="dtx" style="flex:0 0 auto">Папка</span><select id="f-dir" style="flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)"><option value="">— без папки —</option>' + fDirs().map(n => '<option value="' + esc(n) + '"' + (f.dir === n ? " selected" : "") + ">" + esc(n) + "</option>").join("") + '<option value="__new">＋ Новая папка…</option></select></div></div>' +
     '<div class="dcard">' + act("dl", "Скачать", "fdl") + (img ? act("img", "Открыть крупно", "fopen") : "") + act("link", "Скопировать ссылку (действует 1 час)", "fcopy") + act("trash", "Удалить", "fdel", "od") + "</div></div></div>" + (setTimeout(imgHydrate, 0), "");
 }
 async function fileDownload(f) {
@@ -2377,8 +2380,12 @@ function catColor(name) {
   const g = catGroup(s); if (g && CAT_BASE[g]) return (CAT_BASE[g][0] + h % CAT_BASE[g][1]) % 360;
   return h;
 }
+const catHash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+const CPAL = ["#2a78d6", "#1baf7a", "#6250d6", "#eb6834", "#d4537e", "#0f8fa8", "#eda100", "#7b8794", "#8a9a2b", "#b4533c", "#5c6bc0", "#c24dbd", "#60562e", "#2b2bd0", "#46c21f", "#b026dd", "#0b840b", "#c0ac7c", "#7c3c76"];
+const hsl2hex = (h, sa, l) => { const k = n => (n + h / 30) % 12, a = sa * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return "#" + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join(""); };   // оттенок из настроек → hex
+const catCol = n => { const q = String(n || "").trim().toLowerCase(); if (!q) return null; if (/^отсутств/.test(q)) return "#8b919b"; const pv = PR.catc && PR.catc[q]; if (pv != null && isFinite(pv)) return hsl2hex(+pv, .65, .5); let i = 0, f = -1; try { const cd = catDict(); Object.keys(cd).filter(g => g !== "Обед" && g !== "Отсутствие").forEach(g => cd[g].forEach(c => { if (f < 0 && String(c).toLowerCase() === q) f = i; i++; })); } catch (e) {} const ix = f >= 0 ? f : CPAL.length + catHash(q) % 48; return ix < CPAL.length ? CPAL[ix] : hsl2hex((ix * 137.5 + 20) % 360, .6, .46); };   // один цвет на категорию: списки, план недели, мастер, аналитика
 function catPill(name) {
-  return String(name || "").split(",").map(x => x.trim()).filter(Boolean).map(c => '<span class="mi cat" style="--ch:' + catColor(c) + '">' + ic("tag", 12) + " " + esc(c) + "</span>").join("");
+  return String(name || "").split(",").map(x => x.trim()).filter(Boolean).map(c => '<span class="mi cat" style="--cc:' + catCol(c) + '"><i></i>' + esc(c) + "</span>").join("");
 }
 document.addEventListener("focusin", e => { const el = e.target; if (el && el.id === "d-catd" && !el.dataset.cleared) { el.dataset.old = el.value; el.dataset.cleared = "1"; if (el.value) el.placeholder = el.value + " — выбери или набери"; el.value = ""; } });   // поле пустое при фокусе: иначе список подсказок фильтруется по старому тексту
 document.addEventListener("focusout", e => { const el = e.target; if (el && el.id === "d-catd") { delete el.dataset.cleared; if (!el.value && el.dataset.old) el.value = el.dataset.old; } });
@@ -2540,7 +2547,7 @@ function swipeInit(app) {
   app.addEventListener("click", e => { if (window.__lp && Date.now() - window.__lp < 800) { e.stopPropagation(); e.preventDefault(); return; } const r = e.target.closest && e.target.closest(".taskrow"); if (r && r.__sw && Math.abs(Date.now() - r.__sw) < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
 const uxCSS0 = `
-.mi.cat{color:hsl(var(--ch) 65% var(--catl,36%));background:hsl(var(--ch) 70% 50% / .14);padding:1px 7px;border-radius:10px;font-weight:600}
+.mi.cat{gap:6px;color:var(--sub);white-space:nowrap}.mi.cat i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--cc)}
 .mi.cat::before{display:none!important}
 .mi.cat + .mi::before,.mi + .mi.cat::before{content:""!important;margin:0!important}
 .pp{border:1px solid var(--acc);color:var(--acc);background:transparent;border-radius:12px;padding:0 9px;height:22px;font-size:calc(12px*var(--z,1));cursor:pointer}
@@ -3013,7 +3020,7 @@ function desktopInit(app) {
 const mCSS = `
 .taskrow.sub.msel,.taskrow.msel{background:var(--sel);box-shadow:inset 0 0 0 2px var(--acc)}
 .mtop.msb{animation:msbin .15s ease-out;background:rgba(0,0,0,.55);color:#fff;border-radius:0;gap:10px} @keyframes msbin{from{opacity:0}} .mtop.msb .ibtn{color:#fff} body .pop.mtp{top:56px!important;bottom:auto!important;left:auto!important;right:10px!important;width:264px!important;min-width:0;max-height:76vh;overflow:auto;border-radius:8px;transform:none}
-.fdrop{outline:2px dashed var(--acc);outline-offset:-2px;border-radius:10px}.fcrumbs{padding:2px 18px 8px;font-size:calc(14px*var(--z,1));color:var(--sub)}.fcr{cursor:pointer;color:var(--acc)}.fcr:hover{text-decoration:underline}.flist{padding:0 8px 90px} .frow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;cursor:pointer;min-width:0} .frow:hover{background:var(--hov,rgba(127,127,127,.1))} .frow.on{background:var(--sel,rgba(127,127,127,.16))} .fthm{width:38px;height:38px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:rgba(127,127,127,.12)} .fthm.fico{display:flex;align-items:center;justify-content:center;font-size:calc(11px*var(--z,1));font-weight:700;color:var(--sub);letter-spacing:.3px} .fmid{flex:1;min-width:0} .fnm{font-size:calc(13px*var(--z,1));font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .fsb{font-size:calc(12.5px*var(--z,1));color:var(--sub)} .favg{display:flex;flex-wrap:wrap;gap:10px}.favb{display:flex;flex-direction:column;align-items:center;gap:5px;width:78px;padding:8px 4px;border:2px solid var(--ln);border-radius:12px;background:transparent;color:var(--tx);cursor:pointer;font-size:calc(12px*var(--z,1))}.favb img{width:36px;height:36px;border-radius:9px}.favb.on{border-color:var(--acc)}.trgrow{padding:0 12px 6px}.trgo{width:100%;border:1.5px dashed var(--acc);background:transparent;color:var(--acc);border-radius:14px;padding:9px;font-weight:700;font-size:calc(14px*var(--z,1))}
+.fdrop{outline:2px dashed var(--acc);outline-offset:-2px;border-radius:10px}.fcrumbs{padding:2px 18px 8px;font-size:calc(14px*var(--z,1));color:var(--sub)}.fcr{cursor:pointer;color:var(--acc)}.fcr:hover{text-decoration:underline}.flist{padding:0 8px 90px} .frow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;cursor:pointer;min-width:0} .frow:hover{background:var(--hov,rgba(127,127,127,.1))} .frow.on{background:var(--sel,rgba(127,127,127,.16))} .fthm{width:38px;height:38px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:rgba(127,127,127,.12)} .frow .fthm{width:40px;height:40px;min-width:0;min-height:0;max-width:none;object-fit:cover}.flbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0 10px}.flbar .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px}.flist{margin:0 -10px;padding:0 0 90px!important}.fcrumbs{padding:2px 0 8px!important}@media(max-width:760px){.flbar{padding:8px 4px 10px}.flbar .btn{height:44px}.flist{margin:0}}.fdir{color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 13%,transparent)!important}.fthm.fico[style]{color:var(--fc)!important;background:color-mix(in srgb,var(--fc) 14%,transparent)}#app.dk .fthm.fico[style]{color:color-mix(in srgb,var(--fc) 55%,#fff)!important}.fthm.fico{display:flex;align-items:center;justify-content:center;font-size:calc(11px*var(--z,1));font-weight:700;color:var(--sub);letter-spacing:.3px} .fmid{flex:1;min-width:0} .fnm{font-size:calc(13px*var(--z,1));font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .fsb{font-size:calc(12.5px*var(--z,1));color:var(--sub)} .favg{display:flex;flex-wrap:wrap;gap:10px}.favb{display:flex;flex-direction:column;align-items:center;gap:5px;width:78px;padding:8px 4px;border:2px solid var(--ln);border-radius:12px;background:transparent;color:var(--tx);cursor:pointer;font-size:calc(12px*var(--z,1))}.favb img{width:36px;height:36px;border-radius:9px}.favb.on{border-color:var(--acc)}.trgrow{padding:0 12px 6px}.emp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:44px 16px 34px;text-align:center;color:var(--sub);font-size:calc(14.5px*var(--z,1));line-height:1.45}.emp b{color:var(--tx);font-size:calc(16.5px*var(--z,1));font-weight:650}.emp-a{width:150px;height:auto;margin-bottom:8px;color:var(--tx)}.emp-b{transform-box:fill-box;transform-origin:center;animation:empb .45s cubic-bezier(.3,1.4,.5,1) both}@keyframes empb{from{transform:scale(0)}}@media(prefers-reduced-motion:reduce){.emp-b{animation:none}}.gh0 span{font-weight:400;color:var(--sub)}.trgo{display:inline-flex;align-items:center;gap:7px;min-height:40px;border:0;background:none;color:var(--acc);border-radius:10px;padding:0 8px;font-weight:600;font-size:calc(14px*var(--z,1))}.trgo span{color:var(--sub);font-weight:500}.trgrow{padding-bottom:0!important}
 .ovl.trg{z-index:90}.sheet.trgs{width:min(480px,100%);max-height:94vh;display:flex;flex-direction:column;gap:12px;padding:16px}
 .trg-h{display:flex;align-items:center;gap:10px;font-size:calc(17px*var(--z,1))}.trg-c{color:var(--sub);font-size:calc(14px*var(--z,1))}.trg-bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden}.trg-bar i{display:block;height:100%;background:var(--acc);transition:width .25s}
 .trg-card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:18px 16px;min-height:130px;display:flex;flex-direction:column;gap:10px;justify-content:center}.trg-t{font-size:calc(22px*var(--z,1));font-weight:700;line-height:1.25;word-break:break-word}
@@ -3076,14 +3083,14 @@ const addCSS = `
 .achip{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--sub);border-radius:6px;padding:5px 9px;font-size:calc(12px*var(--z,1));cursor:pointer}
 .achip:hover{background:var(--hov)} .achip.on{background:var(--sel);color:var(--acc)}
 .abtn{border:1px solid var(--ln);background:transparent;color:var(--sub);border-radius:6px;padding:5px 14px;font-size:calc(12.5px*var(--z,1));cursor:pointer}
-.addbar.v2:focus-within .abtn{background:var(--acc);border-color:var(--acc);color:#fff}
+.addbar.v2{position:relative;z-index:12;margin:8px 28px 14px}.adrop{position:absolute;left:-1px;right:-1px;top:calc(100% - 8px);padding-top:6px;background:var(--solid,var(--card));border:1px solid var(--ln);border-top:0;border-radius:0 0 12px 12px;box-shadow:0 12px 24px rgba(0,0,0,.13);display:none}.addbar.v2:focus-within:has(#newtask:not(:placeholder-shown)) .adrop,.addbar.v2.open .adrop{display:block;animation:adrop .14s ease-out}@keyframes adrop{from{opacity:0}}@media(prefers-reduced-motion:reduce){.adrop{animation:none!important}}.adrop .hint{visibility:visible;margin:0;padding:0 14px 10px;white-space:normal;line-height:1.4}.addbar.v2:focus-within .abtn,.addbar.v2.open .abtn{background:var(--acc);border-color:var(--acc);color:#fff}
 }
 `;
 const jrCSS = `
-.nt{--ntf:var(--ff,system-ui);width:100%;max-width:1000px;margin:0 auto;padding:4px 0 90px}
-.nt-sheet{background:var(--solid);border:1px solid var(--ln);border-radius:22px;padding:2px 28px 34px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 34px rgba(0,0,0,.06);color:var(--tx)}
-.nt-title{display:flex;align-items:baseline;gap:12px;padding:20px 2px 4px}
-.nt-title h1{font:600 31px/1.1 var(--ntf);letter-spacing:-.01em}
+.nt{--ntf:var(--ff,system-ui);width:100%;max-width:1000px;margin:0 auto;padding:14px 0 90px}
+.nt-sheet{background:var(--solid);border:1px solid var(--ln);border-radius:16px;padding:18px 28px 34px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 34px rgba(0,0,0,.06);color:var(--tx)}
+.nt-title{display:flex;align-items:baseline;gap:12px;padding:0 0 2px}
+.nt-title h1{font:700 24px/1.2 var(--ntf);letter-spacing:-.01em}
 .nt-title span{font-size:13px;color:var(--sub)}
 .nt-top{position:relative;display:flex;align-items:center;gap:2px;padding:10px 0 8px}
 .nt-seg{position:relative;display:inline-flex;padding:3px;border-radius:99px;background:var(--hov)}
@@ -3121,23 +3128,21 @@ const jrCSS = `
 .nt-chip i{font-style:normal;color:var(--sub);font-size:12px}.nt-chip.on{background:var(--acc);color:#fff}.nt-chip.on i{color:#fff;opacity:.8}
 .nt-chip.s{height:28px;background:var(--sel);color:var(--acc);font-size:13px}
 .nt-strip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.nt-strip::-webkit-scrollbar{display:none}
-.nt-ret{margin:10px 0 8px;padding:4px 0 6px 16px;border-left:3px solid var(--acc)}
-.nt-ret-h{font-size:13px;color:var(--acc);font-weight:600}
-.nt-ret-t{font:600 22px/1.3 var(--ntf);margin:4px 0}
-.nt-ret-s{font-size:14.5px;color:var(--sub);line-height:1.5}
-.nt-ret-b{display:flex;align-items:center;gap:6px;margin-top:12px}
+.nt-ret{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:2px 0 6px;padding:8px 8px 8px 14px;border-radius:12px;background:color-mix(in srgb,var(--acc) 8%,transparent);font-size:14px;line-height:1.4}
+.nt-ret p{flex:1 1 240px;margin:0}.nt-ret small{display:block;font-size:12.5px;color:var(--sub)}.nt-ret .nt-pri{height:34px;padding:0 15px;font-size:13.5px}.nt-ret .nt-ghost{height:34px;padding:0 10px;font-size:13.5px}.nt-ret .nt-ic{width:34px;height:34px}
+@media(max-width:760px){.nt-ret p{flex:1 0 100%}.nt-ret .nt-pri{order:-1;height:40px}.nt-ret .nt-ghost{height:40px}.nt-ret .nt-ic{margin-left:auto;width:40px;height:40px}.nt-ret p{order:-2}}
 .nt-filt{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:var(--sel);font-size:14px;margin:6px 0}
 .nt-filt a{margin-left:auto;color:var(--acc);font-weight:600;cursor:pointer}
-.nt-d{--rx:62px;position:relative;margin-top:20px}
-.nt-d::before{content:"";position:absolute;left:var(--rx);top:36px;bottom:6px;width:2px;margin-left:-1px;background:var(--ln);border-radius:2px}
+.nt-d{--rx:62px;position:relative;margin-top:14px}
+.nt-d::before{content:"";position:absolute;left:var(--rx);top:30px;bottom:6px;width:2px;margin-left:-1px;background:var(--ln);border-radius:2px}
 .nt-dh{display:flex;align-items:baseline;gap:10px;padding:0 0 4px;font-weight:400}
-.nt-dh b{font:600 20px/1.2 var(--ntf)}.nt-dh span{font-size:13.5px;color:var(--sub)}
-.nt-n{position:relative;padding:10px 44px 12px calc(var(--rx) + 26px);border-radius:14px;transition:background .15s}
-.nt-n time{position:absolute;left:0;top:14px;width:calc(var(--rx) - 10px);text-align:right;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums}
-.nt-n::before{content:"";position:absolute;left:calc(var(--rx) - 5px);top:19px;width:10px;height:10px;box-sizing:border-box;border-radius:50%;background:var(--solid);border:2px solid var(--sub);transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.nt-dh b{font:650 15.5px/1.3 var(--ntf)}.nt-dh span{font-size:13px;color:var(--sub)}
+.nt-n{position:relative;padding:7px 44px 8px calc(var(--rx) + 22px);border-radius:14px;transition:background .15s}
+.nt-n time{position:absolute;left:0;top:10px;width:calc(var(--rx) - 10px);text-align:right;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.nt-n::before{content:"";position:absolute;left:calc(var(--rx) - 5px);top:14px;width:10px;height:10px;box-sizing:border-box;border-radius:50%;background:var(--solid);border:2px solid var(--sub);transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
 .nt-n.pin::before{background:var(--acc);border-color:var(--acc)}.nt-n.task::before{background:#2f9e44;border-color:#2f9e44}
 .nt-bd{cursor:default}
-.nt-tx{font:400 17px/1.62 var(--ntf);color:var(--tx);word-break:break-word}
+.nt-tx{font:400 16px/1.55 var(--ntf);color:var(--tx);word-break:break-word}
 .nt-n.done .nt-tx{opacity:.65}
 .nt-h{color:var(--acc);font-weight:500;cursor:pointer;text-decoration:none}.nt-h:hover{text-decoration:underline}
 .nt-tg{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:5px}
@@ -3331,8 +3336,8 @@ const jrCSS = `
 @keyframes ngf{from{opacity:0}to{opacity:1}}@keyframes ngp{from{opacity:0;transform:scale(.9) translateY(14px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ng-ov,.ng-box{animation:none}}
 .vc-box{margin-top:18px;border:1px solid var(--ln);border-radius:14px;padding:14px 14px 4px}.vc-h{font-weight:700;font-size:calc(15px*var(--z,1));margin-bottom:4px}.vc-s{font-size:calc(12px*var(--z,1));color:var(--sub);line-height:1.45;margin-bottom:6px}
 .vc-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--ln);font-size:calc(14px*var(--z,1));color:var(--tx);cursor:default}.vc-r select{max-width:58%;min-width:0;padding:8px 10px;border:1px solid var(--ln);border-radius:10px;background:var(--solid);color:var(--tx);font-size:calc(14px*var(--z,1))}.vc-r input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex-shrink:0}
-.rx-box{margin:2px 0 8px 44px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.micb{border:0;background:none;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0}.micb.rec{background:#d13438;animation:micp 1s infinite}@keyframes micp{50%{opacity:.5}}
-.rx-l{font-size:12px;color:var(--sub)}.rx-ch{display:flex;gap:6px;flex-wrap:wrap}.rx-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--acc);color:var(--acc);border-radius:14px;padding:2px 4px 2px 10px;font-size:13px}.rx-chip button{border:0;background:none;color:inherit;cursor:pointer;padding:2px 6px;opacity:.7}.rx-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.micb{border:0;background:none;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0}.micb.rec{background:#d13438;animation:micp 1s infinite}@keyframes micp{50%{opacity:.5}}.ng-badge{font-size:calc(12px*var(--z,1));border:1px solid var(--acc);color:var(--acc);border-radius:12px;padding:1px 9px;white-space:nowrap}.ng-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ng-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--acc);color:var(--acc);border-radius:14px;padding:3px 4px 3px 11px;font-weight:600}.ng-chip button{border:0;background:none;color:inherit;cursor:pointer;font-size:12px;padding:2px 6px;opacity:.7}.ng-tm{width:auto;min-width:96px}.ng-ed{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.ng-lb{display:flex;gap:6px;align-items:center;font-size:calc(14px*var(--z,1))}.ng-in{flex:1;min-width:150px;border:1px solid var(--ln);border-radius:8px;padding:6px 9px;background:var(--solid,transparent);color:inherit;font:inherit}
+.rx-box{margin:2px 0 8px 44px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.micb{border:0;background:none;display:grid;place-items:center;width:34px;height:34px;color:var(--sub);cursor:pointer;border-radius:50%;flex-shrink:0;transition:background .15s,color .15s}.micb:hover{background:var(--hov);color:var(--tx)}.micb.rec{color:#fff;background:#d13438;animation:micp 1s infinite}@keyframes micp{50%{opacity:.5}}
+.rx-l{font-size:12px;color:var(--sub)}.rx-ch{display:flex;gap:6px;flex-wrap:wrap}.rx-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--acc);color:var(--acc);border-radius:14px;padding:2px 4px 2px 10px;font-size:13px}.rx-chip button{border:0;background:none;color:inherit;cursor:pointer;padding:2px 6px;opacity:.7}.rx-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.micb{border:0;background:none;display:grid;place-items:center;width:34px;height:34px;color:var(--sub);cursor:pointer;border-radius:50%;flex-shrink:0;transition:background .15s,color .15s}.micb:hover{background:var(--hov);color:var(--tx)}.micb.rec{color:#fff;background:#d13438;animation:micp 1s infinite}@keyframes micp{50%{opacity:.5}}.ng-badge{font-size:calc(12px*var(--z,1));border:1px solid var(--acc);color:var(--acc);border-radius:12px;padding:1px 9px;white-space:nowrap}.ng-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ng-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--acc);color:var(--acc);border-radius:14px;padding:3px 4px 3px 11px;font-weight:600}.ng-chip button{border:0;background:none;color:inherit;cursor:pointer;font-size:12px;padding:2px 6px;opacity:.7}.ng-tm{width:auto;min-width:96px}.ng-ed{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.ng-lb{display:flex;gap:6px;align-items:center;font-size:calc(14px*var(--z,1))}.ng-in{flex:1;min-width:150px;border:1px solid var(--ln);border-radius:8px;padding:6px 9px;background:var(--solid,transparent);color:inherit;font:inherit}
 .ng-lg{margin-top:6px}.ng-r{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0;border-top:1px solid var(--ln);font-size:calc(13px*var(--z,1))}.ng-r b{min-width:62px}.ng-c{border-radius:10px;padding:1px 9px;background:rgba(127,127,127,.12)}.ng-c.ok{background:rgba(58,167,109,.18)}.ng-c.add{background:rgba(245,183,0,.2)}.ng-c.no{background:rgba(217,83,79,.15);color:#d9534f}
 .rit-ov{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.rit-ov span{border:1.5px solid;border-radius:14px;padding:3px 11px;font-size:calc(13px*var(--z,1))}.rit-how{margin:6px 0;font-size:calc(12.5px*var(--z,1))}.rit-how summary{cursor:pointer;color:var(--acc)}.rit-how div{margin-top:6px;line-height:1.5;color:var(--sub)}
 .rit-b{border:1px solid var(--ln);background:transparent;color:var(--acc);border-radius:16px;padding:6px 11px;font-size:calc(12.5px*var(--z,1));cursor:pointer}.rit-ft{display:flex;margin-top:16px;position:sticky;bottom:0;padding:8px 0;background:var(--solid)}
@@ -3410,7 +3415,7 @@ const nuCSS = `
 .td{max-width:1240px;margin:0 auto;padding:0 0 60px;font-size:calc(14px*var(--z,1))}
 .td-h{display:flex;align-items:baseline;gap:12px;padding:16px 0 12px}.td-h h1{margin:0;font-size:calc(24px*var(--z,1));font-weight:700;letter-spacing:-.01em}.td-h span{color:var(--sub);font-size:calc(14.5px*var(--z,1))}
 .td-w{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr);gap:32px;align-items:start}.td.nar .td-w{grid-template-columns:minmax(0,1fr)}
-.td .addbar{margin:0 0 10px;position:relative;z-index:3}.td .addbar+.hint{display:none}.td .addbar .achips{position:absolute;left:-1px;right:-1px;top:calc(100% - 6px);background:var(--solid);border:1px solid var(--ln);border-top:0;border-radius:0 0 12px 12px;box-shadow:0 10px 22px rgba(0,0,0,.12);display:none}.td .addbar:focus-within .achips{display:flex}
+.td .addbar.v2{margin:0 0 10px}
 .gh2{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;margin:14px 0 6px}.gh2>button:first-child{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--tx);font:inherit;padding:6px 8px 6px 0;cursor:pointer}.gh2 b{font-size:calc(15.5px*var(--z,1));font-weight:650}.gh2 span{color:var(--sub)}.gh2 svg{color:var(--sub)}.td .late .gh2 b{color:#b3261e}#app.dk .td .late .gh2 b{color:#ff9d94}
 .ln{border:0;background:none;color:var(--acc);font:inherit;font-weight:600;font-size:calc(14px*var(--z,1));cursor:pointer;padding:7px 4px;border-radius:6px}.ln:hover{text-decoration:underline}
 .td .cards{background:var(--solid);border:1px solid var(--ln);border-radius:14px;overflow:hidden}.td .cards .tnode{border:0;border-radius:0;box-shadow:none;margin:0;background:none}.td .cards .tnode+.tnode{border-top:1px solid var(--ln)}
@@ -3874,7 +3879,7 @@ const dkCSS = `
 #app.dk .mi.od{color:#ff9d94!important}#app.dk .avatar{color:#1b2236}
 #app.dk{color-scheme:dark}#app.dk .searchbox input{color-scheme:light}
 #app.dk .sheet.sset{background:var(--solid)}
-#app.dk .mcats .mi{color:hsl(var(--ch,220) 90% 84%)!important;background:hsl(var(--ch,220) 60% 60% / .24)!important}#app.dk .sset [data-a="b24del"]{color:#ff9d94!important}
+#app.dk .mi.cat i{background:color-mix(in srgb,var(--cc) 72%,#fff)}#app.dk .sset [data-a="b24del"]{color:#ff9d94!important}
 #app.dk .pp-due.rd{color:#ff9d94}#app.dk .pp-due.am{color:#ffc46b}
 #app.dk .sset .btn.dg,#app.dk .sset [style*="#d13438"],#app.dk .sset .red{color:#ff9d94!important}
 .sset .srw input:not(.inp):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){border:1px solid var(--ln);border-radius:10px;background:var(--inp);color:var(--tx);min-height:36px;padding:0 10px;font:inherit;box-sizing:border-box}
@@ -4191,7 +4196,6 @@ const CSS = `
 .addbar input{flex:1;background:transparent;border:0;color:var(--tx);font-size:calc(14px*var(--z,1));height:100%;min-width:0}
 .addbar input::placeholder{color:var(--acc);font-weight:600}
 .hint{display:block;visibility:hidden;margin:-6px 28px 10px;color:var(--sub);font-size:calc(12px*var(--z,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.addbar:focus-within + .hint{visibility:visible}   /* место под подсказку занято всегда — иначе при потере фокуса список прыгает и первый клик по строке уходит мимо */
 #list{flex:1;overflow:auto;padding:0 28px 28px}
 .cards.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}
 .cards.grid .taskrow{margin:0}
@@ -4730,7 +4734,7 @@ function metaHTML(t, showList, orphan) {
   if (t.remind_at && !t.done) m.push('<span class="mi' + (new Date(t.remind_at) < new Date() ? " od" : "") + '" title="' + esc(fmtRemind(t.remind_at)) + '">' + ic("bell", 13) + "</span>");
   if (t.files && t.files.length) m.push('<span class="mi">' + ic("clip", 13) + " " + t.files.length + "</span>");
   if (t.note) m.push('<span class="mi">' + ic("note", 13) + "</span>");
-  if (t.est_minutes) m.push('<span class="mi">⏱ ' + fmtEst(t.est_minutes) + "</span>");
+  if (t.est_minutes) m.push('<span class="mi" title="Сколько займёт">' + ic("clock", 13) + " " + fmtEst(t.est_minutes) + "</span>");
   if (t.category) m.push('<span class="mcats">' + catPill(t.category) + "</span>");   // категории — у правого края строки
   return m.length ? '<div class="meta">' + m.join("") + "</div>" : "";
 }
@@ -4758,6 +4762,10 @@ function wkBarHTML() {
   }
   return h + '<button class="ibtn" data-a="wkexp" title="Скопировать задачи «Работы» для вставки в Excel (Ctrl+V)">' + ic("copy", 18) + '</button><button class="ibtn" data-a="wkxlsx" title="Скачать задачи «Работы» файлом .xlsx">' + ic("down", 18) + '</button></div>';
 }
+/* рисунок для пустого экрана: лист со строками и значок по смыслу */
+const empArt = k => '<svg class="emp-a" viewBox="0 0 160 104" aria-hidden="true"><ellipse cx="80" cy="95" rx="50" ry="5" fill="currentColor" opacity=".08"/><g transform="rotate(-6 66 50)"><rect x="38" y="14" width="58" height="74" rx="8" fill="var(--solid,#fff)" stroke="currentColor" stroke-opacity=".22" stroke-width="1.5"/></g><rect x="50" y="12" width="60" height="78" rx="8" fill="var(--solid,#fff)" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5"/>' +
+  [30, 47, 64].map((y, i) => '<circle cx="62" cy="' + y + '" r="4" fill="none" stroke="var(--acc)" stroke-width="1.7"/><path d="M72 ' + y + "h" + [27, 20, 24][i] + '" stroke="currentColor" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>').join("") +
+  '<g class="emp-b"><circle cx="112" cy="78" r="15" fill="var(--acc)"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="' + { s: "M116.500 82.500l4.500 4.500M118 76.500a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0z", f: "M104.500 72h15l-5.500 7v6.500l-4-2V79z", i: "M112 69.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z", d: "M105.500 73h13v11.500h-13zM105.500 77h13M109 70.500V73M115 70.500V73", l: "M112 71.500v13M105.500 78h13", u: "M112 85V72M106.500 77.500L112 72l5.500 5.500" }[k] + '"/></g></svg>';
 function mainHTML(items, done, vi) {
   ordBuild(items);
   const fr = freshTask(items), grid = false, showList = view.indexOf("list:") !== 0, sorted = sortItems((fr ? items.filter(t => t !== fr) : items).slice());
@@ -4767,12 +4775,15 @@ function mainHTML(items, done, vi) {
     '<h1>' + (vi.emoji ? '<span style="font-size:calc(22px*var(--z,1))">' + esc(vi.emoji) + "</span>" : ic(vi.svg, 22)) + "<span>" + esc(vi.name) + "</span></h1>" +
     (vi.list && !isMobile() ? '<button class="ibtn" data-a="pop" data-p="listmenu" data-id="' + vi.list.id + '" title="Меню списка">' + ic("dots", 20) + "</button>" : "") + '<span class="sp"></span>' +
     (view !== "search" && !isMobile() ? '' +
-      '<button class="tool" data-a="pop" data-p="sort">' + ic("sort", 16) + '<span class="tl"> Сортировка</span></button><button class="tool" data-a="pop" data-p="group">' + ic("group", 16) + '<span class="tl"> Группировать</span></button>' + fltBtns() + '<button class="tool" data-a="trgo" title="Пройти задачи по одной и расставить сроки">⚡<span class="tl"> Разобрать</span></button>' : "") + "</div>" +
-    '<div class="msub mrow"><span class="mrc">' + (vi.sub ? esc(vi.sub) : "") + '</span><span class="mchips">' + (view === "search" ? srchModeHTML() : "") + (isMobile() ? "" : sc && view !== "search" ? '<span class="sortchip"><button data-a="pop" data-p="sort" title="Настроить сортировку" style="font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px">' + ic(sc.dir === 1 ? "up" : "down", 13) + ' <span class="dsk">Сортировка:</span> ' + SORTS[sc.by].n.toLowerCase() + '</button> <button data-a="sortclr" style="color:var(--sub);display:flex">' + ic("x", 13) + "</button></span>" : "") + (isMobile() ? "" : fltBarHTML()) + "</span></div>" + (isMobile() && view !== "search" ? mToolsHTML() + (items.length ? '<div class="trgrow"><button class="trgo" data-a="trgo">⚡ Разобрать сроки · ' + items.length + "</button></div>" : "") : "");
+      '<button class="tool" data-a="pop" data-p="sort">' + ic("sort", 16) + '<span class="tl"> Сортировка</span></button><button class="tool" data-a="pop" data-p="group">' + ic("group", 16) + '<span class="tl"> Группировать</span></button>' + fltBtns() + '<button class="tool" data-a="trgo" title="Пройти задачи по одной и расставить сроки">' + ic("bolt", 16) + '<span class="tl"> Разобрать</span></button>' : "") + "</div>" +
+    '<div class="msub mrow"><span class="mrc">' + (vi.sub ? esc(vi.sub) : "") + '</span><span class="mchips">' + (view === "search" ? srchModeHTML() : "") + (isMobile() ? "" : sc && view !== "search" ? '<span class="sortchip"><button data-a="pop" data-p="sort" title="Настроить сортировку" style="font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px">' + ic(sc.dir === 1 ? "up" : "down", 13) + ' <span class="dsk">Сортировка:</span> ' + SORTS[sc.by].n.toLowerCase() + '</button> <button data-a="sortclr" style="color:var(--sub);display:flex">' + ic("x", 13) + "</button></span>" : "") + (isMobile() ? "" : fltBarHTML()) + "</span></div>" + (isMobile() && view !== "search" ? mToolsHTML() + (items.length ? '<div class="trgrow"><button class="trgo" data-a="trgo">' + ic("bolt", 17) + " Разобрать сроки <span>" + items.length + "</span></button></div>" : "") : "");
   if (PR.wlim && vi.list && wkLists().has(vi.list.id)) h += wkBarHTML();
   if (view !== "search" && !isMobile()) h += addBarHTML();
   h += '<div class="scroll" id="list">';
-  if (!items.length && !done.length) h += '<div style="text-align:center;padding:50px 10px;color:var(--sub);font-size:calc(15px*var(--z,1))">' + (view === "search" ? "Ничего не найдено" : fltCount() ? '<div style="font-size:42px;margin-bottom:6px">🔍</div><b style="color:var(--tx);font-weight:600">Под фильтр ничего не подходит</b><div style="margin-top:4px">Нажми на фильтр выше, чтобы изменить, или ↺ — сбросить</div>' : '<div style="font-size:42px;margin-bottom:6px">' + (view === "starred" ? "⭐" : view === "planned" ? "📅" : "✨") + "</div><b style=\"color:var(--tx);font-weight:600\">" + (view === "starred" ? "Важных задач нет" : view === "planned" ? "Запланированных задач нет" : "Здесь пока пусто") + "</b><div style=\"margin-top:4px\">" + "Впиши первую задачу — поле выше" + "</div>") + "</div>";
+  if (!items.length && !done.length) {
+    const E = view === "search" ? ["s", "Ничего не найдено", "Попробуй другое слово или часть слова"] : fltCount() ? ["f", "Под фильтр ничего не подходит", "Измени фильтр над списком или сбрось его"] : view === "starred" ? ["i", "Важных дел нет", "Отметь дело звёздочкой, и оно появится здесь"] : view === "planned" ? ["d", "Дел со сроком нет", "Поставь делу срок, и оно появится здесь"] : ["l", "Здесь пока пусто", isMobile() ? "Нажми ＋ внизу, чтобы добавить первое дело" : "Впиши первое дело в поле сверху"];
+    h += '<div class="emp">' + empArt(E[0]) + "<b>" + E[1] + "</b><span>" + E[2] + "</span></div>";
+  }
   groups.forEach(g => {
     const k = view + "|" + g.key, col = ui.gcol[k];
     if (g.label) h += '<div class="gh" data-a="ggtoggle" data-k="' + esc(k) + '">' + ic(col ? "chevr" : "chevd", 14) + "<span>" + esc(g.label) + '</span><span class="cnt">' + g.items.length + "</span></div>";
@@ -4781,7 +4792,7 @@ function mainHTML(items, done, vi) {
   if (items.length > ui.limit) h += '<button class="btn ghost" data-a="more" style="width:100%;margin:6px 0">Показать ещё (' + (items.length - ui.limit) + ")</button>";
   if (done.length || ui.dEnd || true) {
     const open = PR.showDone[view], k = dnKey(), more = !(ui.dEnd && ui.dEnd[k]);
-    h += '<div class="gh" data-a="showdone">' + ic(open ? "chevd" : "chevr", 14) + '<span>Завершено</span><span class="cnt">' + (done.length || "") + "</span></div>";
+    h += '<div class="gh' + (done.length ? "" : " gh0") + '" data-a="showdone">' + ic(open ? "chevd" : "chevr", 14) + '<span>' + (done.length ? "Завершено" : "Показать выполненные") + '</span><span class="cnt">' + (done.length || "") + "</span></div>";
     if (open) {
       h += '<div class="cards ' + (grid ? "grid" : "") + '">' + done.slice(0, ui.doneLimit).map(t => rowHTML(t, showList)).join("") + "</div>";
       if (done.length > ui.doneLimit) h += '<button class="btn ghost" data-a="moredone" style="width:100%;margin:6px 0">Показать ещё</button>';
@@ -4943,7 +4954,7 @@ function settingsHTML() {
       (TH.bg ? '<div class="srw col"><div class="bgprev" style="background-image:url(\'' + TH.bg.replace(/['"\\\n]/g, "") + '\')"></div></div>' : "") +
       R("Стеклянные панели", "Размытие фона под панелями", TG("s-glass", TH.glass))) +
 
-    G("Цвета категорий (список «Работа» и план недели)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catColor(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--ch:' + hh + '">' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>", "col")).join(""); })());
+    G("Цвета категорий (список «Работа» и план недели)", (() => { const HS = [0, 22, 45, 80, 140, 175, 205, 230, 265, 300, 330], cd = catDict(); return Object.keys(cd).filter(g => g !== "Обед").map(g => R(esc(g), "", '<div style="display:flex;flex-direction:column;gap:6px">' + cd[g].map(c => { const cur = PR.catc && PR.catc[c.toLowerCase()], hh = catCol(c); return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="mi cat" style="--cc:' + hh + '"><i></i>' + esc(c) + "</span>" + HS.map(h => '<button type="button" data-a="catc" data-n="' + esc(c) + '" data-h="' + h + '" title="Цвет" style="width:18px;height:18px;border-radius:50%;border:' + (cur === h ? "2px solid var(--tx)" : "1px solid var(--ln)") + ';background:hsl(' + h + ' 65% 50%);padding:0"></button>').join("") + '<button type="button" class="btn" data-a="catc" data-n="' + esc(c) + '" data-h="" style="padding:0 8px;height:22px;font-size:11px">авто</button></div>'; }).join("") + "</div>", "col")).join(""); })());
   else if (tab === "plan") b =
 
     G("План и напоминания",
@@ -5400,7 +5411,7 @@ function sayOk(t, quiet) {   // quiet: нажал кнопку голоса в �
   voiceAuto = false; micUsed = false;
 }
 const micOK = () => !!SR;
-const micBtn = a => micOK() ? '<button type="button" class="micb' + (VR ? " rec" : "") + '" data-a="' + a + '" title="Надиктовать (повторный клик — стоп)">🎤</button>' : "";
+const micBtn = a => micOK() ? '<button type="button" class="micb' + (VR ? " rec" : "") + '" data-a="' + a + '" title="Надиктовать (повторный клик — стоп)" aria-label="Надиктовать">' + ic("mic", 19) + '</button>' : "";
 function micToggle(inpId, auto) {
   if (VR) { try { VR.stop(); } catch (e) {} return; }
   const inp = $(inpId); if (!inp || !SR) return;
@@ -7942,7 +7953,7 @@ function tdMeta(t, orphan) {
   else if (!t.done && t.due && t.due > addDays(t0, 1)) m.push(I("срок " + dateLong(parseISO(t.due))));
   if (!t.done && t.plan_start && dayOf(t.plan_start) === t0) m.push(I(ic("clock", 13) + " в " + hm(minOf(t.plan_start)), "", "Стоит в плане на это время"));
   if (t.remind_at && !t.done) m.push(isoLocal(new Date(t.remind_at)) === t0 ? I(ic("bell", 13) + " " + hm(minOf(t.remind_at)), new Date(t.remind_at) < new Date() ? "od" : "", fmtRemind(t.remind_at)) : I(ic("bell", 13), "", fmtRemind(t.remind_at)));
-  if (t.est_minutes) m.push(I(fmtEst(t.est_minutes).replace(" м", " мин").replace(".", ","), "", "Сколько займёт"));
+  if (t.est_minutes) m.push(I(fmtEst(t.est_minutes), "", "Сколько займёт"));
   if (t.repeat_rule) m.push(I(ic("repeat", 13), "", repeatText(t.repeat_rule)));
   if (t.files && t.files.length) m.push(I(ic("clip", 13) + " " + t.files.length)); if (t.note) m.push(I(ic("note", 13), "", "Есть заметка"));
   return '<div class="meta">' + m.join("") + "</div>";
@@ -8035,7 +8046,7 @@ Object.assign(acts, {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }

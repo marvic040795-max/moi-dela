@@ -146,7 +146,7 @@ window.NOTES_INIT = function (X) {
   function noteHTML(n) {
     const task = n.task_id && S.tasks[n.task_id], cls = "nt-n" + (n.pinned ? " pin" : "") + (task ? " task" + (task.done ? " done" : "") : "") + (NT.open === n.id ? " open" : "");
     if (NT.edit === n.id) return '<article class="nt-n edit" data-id="' + n.id + '"><time>' + hhmm(n.created_at) + '</time><div class="nt-bd"><textarea id="nt-ed" class="nt-ta" rows="3">' + esc(n.text) + '</textarea>' + autoTagsRow(n) + '<div class="nt-er"><button class="nt-pri" data-a="ntedsave" data-id="' + n.id + '">Сохранить</button><button class="nt-ghost" data-a="ntedcancel">Отмена</button><span class="nt-hint">Ctrl+Enter — сохранить, Esc — отмена</span></div></div></article>';
-    return '<article class="' + cls + '" data-id="' + n.id + '"><time>' + hhmm(n.created_at) + '</time><div class="nt-bd" data-a="ntopen" data-id="' + n.id + '"><div class="nt-tx">' + fmtBody(n.text) + "</div>" + autoTagsRow(n) + relBlock(n) + "</div>" + actsRow(n) + "</article>";
+    return '<article class="' + cls + '" data-id="' + n.id + '"><time title="' + dayParts(dayKey(n.created_at)).join(", ") + ", " + hhmm(n.created_at) + '">' + (n.pinned ? shortD(n.created_at) : hhmm(n.created_at)) + '</time><div class="nt-bd" data-a="ntopen" data-id="' + n.id + '"><div class="nt-tx">' + fmtBody(n.text) + "</div>" + autoTagsRow(n) + relBlock(n) + "</div>" + actsRow(n) + "</article>";
   }
   function composerHTML() {
     const tg = topTags().slice(0, 6);
@@ -169,7 +169,7 @@ window.NOTES_INIT = function (X) {
     const E = engine(), dis = dismissed(), now = Date.now();
     const c = E.clusters.find(c => c.notes.length >= 3 && !c.linked && !dis[c.key] && now - new Date(c.last) < 21 * 864e5); if (!c) return "";
     const dd = days(c.first, c.last);
-    return '<div class="nt-ret"><div class="nt-ret-h">Ты возвращаешься к этой мысли</div><div class="nt-ret-t">' + esc(c.label) + '</div><div class="nt-ret-s">' + c.notes.length + " " + plural(c.notes.length, "заметка", "заметки", "заметок") + " за " + dd + " " + plural(dd, "день", "дня", "дней") + ", первая — " + shortD(c.first) + '. Может, пора превратить её в дело?</div><div class="nt-ret-b"><button class="nt-pri" data-a="ntcltask" data-k="' + c.key + '">В задачу</button><button class="nt-ghost" data-a="ntclshow" data-k="' + c.key + '">Показать</button><span style="flex:1"></span><button class="nt-ghost ico" data-a="ntcldis" data-k="' + c.key + '" title="Не напоминать об этой теме">Не надо</button></div></div>';
+    return '<div class="nt-ret"><p>Ты возвращаешься к теме <b>' + esc(c.label) + "</b><small>" + c.notes.length + " " + plural(c.notes.length, "заметка", "заметки", "заметок") + " за " + dd + " " + plural(dd, "день", "дня", "дней") + '. Может, пора сделать из неё дело?</small></p><button class="nt-ghost" data-a="ntclshow" data-k="' + c.key + '">Показать</button><button class="nt-pri" data-a="ntcltask" data-k="' + c.key + '">В задачу</button><button class="nt-ic" data-a="ntcldis" data-k="' + c.key + '" title="Не напоминать об этой теме" aria-label="Не напоминать об этой теме">' + mi("x", 17) + "</button></div>";
   }
   function feedHTML() {
     const items = list();
@@ -385,7 +385,7 @@ window.NOTES_INIT = function (X) {
     boot(); if (!NT.loaded && !NT.busy) setTimeout(load, 0);
     const head = '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, "");
     if (NT.missing) return head + '<div class="scroll" id="list"><div class="nt"><div class="nt-sheet"><div class="nt-empty"><b>Нужна настройка базы</b><span>Выполни <code>migration_v28.sql</code> в Supabase → SQL Editor, потом нажми «Проверить».</span><button class="nt-pri" data-a="ntretry">Проверить</button></div></div></div></div></div>';
-    let content = NT.mode === "themes" ? themesHTML() : NT.mode === "graph" ? graphHTML() : returnCard() + stripHTML() + feedHTML();
+    let content = NT.mode === "themes" ? themesHTML() : NT.mode === "graph" ? graphHTML() : stripHTML() + returnCard() + feedHTML();
     const main = head + '<div class="scroll" id="list"><div class="nt' + (NT.mode === "graph" ? " wide" : "") + '"><div class="nt-sheet"><div class="nt-title"><h1>Заметки</h1><span>только для тебя</span></div>' + barHTML() + (NT.mode === "feed" ? composerHTML() : "") + '<div class="nt-view' + (NT.fadeIn ? " in" : "") + '" id="nt-view">' + content + "</div></div></div></div></div>";
     Promise.resolve().then(after);
     return main;
