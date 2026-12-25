@@ -75,8 +75,8 @@ window.KNOW_INIT = function (X) {
     return '<div class="kn-c' + (o ? " open" : "") + '" data-id="' + esc(c.id) + '"><div class="kn-h" data-a="knopen" data-id="' + esc(c.id) + '"><div class="kn-t"><b>' + esc(c.title) + '</b><span class="kn-lv">' + lv[0] + " " + lv[1] + '</span><span class="kn-ch">' + ic("chevd", 18) + '</span></div><div class="kn-s">' + esc(c.short) + '</div><div class="kn-m">' + (c.tags || []).map(t => '<span class="kn-tg">#' + esc(t) + "</span>").join("") + '<span class="kn-ago">' + ago(c.lastOpened) + '</span></div></div><div class="kn-dw"><div class="kn-d"><div class="kn-md">' + md(c.details) + "</div>" + (src ? '<div class="kn-src">' + src + "</div>" : "") + '<div class="kn-bt"><button class="kn-b" data-a="knlv" data-id="' + esc(c.id) + '">' + lv[0] + " " + lv[1] + ' → дальше</button><button class="kn-b" data-a="knedit" data-id="' + esc(c.id) + '">' + ic("pen", 15) + ' Править</button><button class="kn-b kn-x" data-a="kndel" data-id="' + esc(c.id) + '">' + ic("trash", 15) + " Удалить</button></div></div></div></div>";
   }
   function editHTML(c) {
-    const n = c.id === "new";
-    return '<div class="kn-c open kn-ed"><input id="kn-et" class="kn-in" placeholder="Название" value="' + esc(c.title || "") + '"><input id="kn-eg" class="kn-in" placeholder="Теги через запятую" value="' + esc((c.tags || []).join(", ")) + '"><label>Кратко (1–3 строки, видно всегда)</label><textarea id="kn-es" class="kn-in" rows="3">' + esc(c.short || "") + '</textarea><label>Подробно (markdown: ### заголовок, - список, **жирный**)</label><textarea id="kn-ed" class="kn-in" rows="12">' + esc(c.details || "") + '</textarea><label>Источники (по строке: название | ссылка)</label><textarea id="kn-er" class="kn-in" rows="3">' + esc((c.sources || []).map(s => (s.t ? s.t + " | " : "") + s.u).join("\n")) + '</textarea><div class="kn-bt"><button class="kn-b kn-ok" data-a="knsave" data-id="' + esc(c.id) + '">Сохранить</button><button class="kn-b" data-a="kncancel">Отмена</button></div></div>';
+    const n = c.id === "new"; if (K.dr) c = Object.assign({}, c, K.dr);   // K.dr — набранное, но не сохранённое: фоновая перерисовка и поиск его не стирают
+    return '<div class="kn-c open kn-ed"><input id="kn-et" class="kn-in" placeholder="Название" value="' + esc(c.title || "") + '"><input id="kn-eg" class="kn-in" placeholder="Теги через запятую" value="' + esc(K.dr && K.dr.tagsT != null ? K.dr.tagsT : (c.tags || []).join(", ")) + '"><label>Кратко (1–3 строки, видно всегда)</label><textarea id="kn-es" class="kn-in" rows="3">' + esc(c.short || "") + '</textarea><label>Подробно (markdown: ### заголовок, - список, **жирный**)</label><textarea id="kn-ed" class="kn-in" rows="12">' + esc(c.details || "") + '</textarea><label>Источники (по строке: название | ссылка)</label><textarea id="kn-er" class="kn-in" rows="3">' + esc(K.dr && K.dr.srcT != null ? K.dr.srcT : (c.sources || []).map(s => (s.t ? s.t + " | " : "") + s.u).join("\n")) + '</textarea><div class="kn-bt"><button class="kn-b kn-ok" data-a="knsave" data-id="' + esc(c.id) + '">Сохранить</button><button class="kn-b" data-a="kncancel">Отмена</button></div></div>';
   }
   const listHTML = () => {
     if (!K.loaded && !Object.keys(K.items).length) return '<div class="kn-e">Загружаю «Знания»…</div>';
@@ -105,15 +105,15 @@ window.KNOW_INIT = function (X) {
       if (K.open[id] && (!c.lastOpened || Date.now() - new Date(c.lastOpened) > 36e5)) { c.lastOpened = nowISO(); saveLocal(); setPend(id, "set"); pushOne(id, "set"); const g = el && el.querySelector(".kn-ago"); if (g) g.textContent = ago(c.lastOpened); }
     },
     kntag(a) { K.tag = a.dataset.t || ""; relist(); },
-    knnew() { K.edit = "new"; relist(); const e = $("kn-et"); if (e) e.focus(); },
-    knedit(a) { K.edit = a.dataset.id; relist(); const el = document.querySelector(".kn-ed"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" }); },
-    kncancel() { K.edit = null; relist(); },
+    knnew() { if (K.edit !== "new") K.dr = null; K.edit = "new"; relist(); const e = $("kn-et"); if (e) e.focus(); },
+    knedit(a) { K.dr = null; K.edit = a.dataset.id; relist(); const el = document.querySelector(".kn-ed"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" }); },
+    kncancel() { K.edit = null; K.dr = null; relist(); },
     knsave(a) {
       const id = a.dataset.id, g = x => ($(x) ? $(x).value : ""), title = g("kn-et").trim(); if (!title) { toast("Нужно название"); return; }
       const src = g("kn-er").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const p = l.split("|"); const u = (p.pop() || "").trim(); return { t: p.join("|").trim(), u }; }).filter(s => /^https?:\/\//.test(s.u));
       const tags = g("kn-eg").split(",").map(t => t.trim().replace(/^#/, "").toLowerCase()).filter(Boolean);
       const base = id === "new" ? { id: uid(), level: "new", lastOpened: null, created: nowISO(), n: Math.max(0, ...cards().map(c => c.n || 0)) + 1 } : K.items[id];
-      put(Object.assign({}, base, { title, tags, short: g("kn-es").trim(), details: g("kn-ed"), sources: src })); K.edit = null; if (id !== "new") K.open[id] = true; relist(); toast("Сохранено");
+      put(Object.assign({}, base, { title, tags, short: g("kn-es").trim(), details: g("kn-ed"), sources: src })); K.edit = null; K.dr = null; if (id !== "new") K.open[id] = true; relist(); toast("Сохранено");
     },
     kndel(a) { const id = a.dataset.id, c = K.items[id]; if (!c || !confirm("Удалить «" + c.title + "»? Копия останется только в экспорте .md, если ты его делал.")) return; delete K.items[id]; saveLocal(); setPend(id, "del"); pushOne(id, "del"); relist(); },
     knlv(a) { const c = K.items[a.dataset.id]; if (!c) return; const o = ["new", "learn", "known"]; c.level = o[(o.indexOf(c.level || "new") + 1) % 3]; put(c); const el = a.closest(".kn-c"), lv = LV[c.level]; if (el) { const p = el.querySelector(".kn-lv"); if (p) p.textContent = lv[0] + " " + lv[1]; a.textContent = lv[0] + " " + lv[1] + " → дальше"; } },
@@ -121,7 +121,8 @@ window.KNOW_INIT = function (X) {
   };
   Object.assign(acts, A);
 
-  document.addEventListener("input", e => { if (e.target && e.target.id === "kn-q") { K.q = e.target.value; relist(); } });
+  const DRF = { "kn-et": "title", "kn-eg": "tagsT", "kn-es": "short", "kn-ed": "details", "kn-er": "srcT" };
+  document.addEventListener("input", e => { const f = e.target && DRF[e.target.id]; if (f) { (K.dr || (K.dr = {}))[f] = e.target.value; return; } if (e.target && e.target.id === "kn-q") { K.q = e.target.value; relist(); } });
   window.addEventListener("online", () => { flush(); });
 
   let st = false;
