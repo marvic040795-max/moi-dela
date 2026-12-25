@@ -1076,16 +1076,17 @@ function qLabel(f) {
   if (p === "m0" || p === "m1") return MONS[s.getMonth()] + (s.getFullYear() !== cy ? " " + s.getFullYear() : "");
   return mr();
 }
-/* строка поиска: слова через пробел (все сразу), -слово (без него), а|б (любое), "слово" (целиком), >1000 <500 =300 100-500 (сумма) */
+/* строка поиска: слова через пробел (все сразу), слово с пробелом после — целиком, -слово (без него), а|б (любое), "слово" (целиком), >1000 <500 =300 100-500 (сумма) */
 function qParse(q) {
   const T = [];
-  (nzQ(q).match(/-?"[^"]*"?|\S+/g) || []).forEach(w => {
-    let neg = false, m, f = null;
+  const src = nzQ(q);
+  [...src.matchAll(/-?"[^"]*"?|\S+/g)].forEach(x => {
+    let w = x[0], neg = false, m, f = null; const done = /\s/.test(src.charAt(x.index + w.length));   // пробел после слова = слово закончено, ищем целиком
     if (w.length > 1 && w[0] === "-" && !/^-\d/.test(w)) { neg = true; w = w.slice(1); }
     if ((m = w.match(/^([<>]=?|=)(\d+(?:[.,]\d+)?)$/))) { const v = +m[2].replace(",", "."), o = m[1]; f = t => o[0] === ">" ? (o.length > 1 ? t.amount >= v : t.amount > v) : o[0] === "<" ? (o.length > 1 ? t.amount <= v : t.amount < v) : t.amount === v; }
     else if ((m = w.match(/^(\d+(?:[.,]\d+)?)[-–](\d+(?:[.,]\d+)?)$/))) { const a = +m[1].replace(",", "."), b = +m[2].replace(",", "."); f = t => t.amount >= Math.min(a, b) && t.amount <= Math.max(a, b); }
     else {
-      const alts = w.split("|").map(a => { const whole = a.indexOf('"') >= 0; a = a.replace(/"/g, "").trim(); return a ? (whole ? { re: new RegExp("(^|[^a-zа-я0-9])" + reEsc(a) + "(?=$|[^a-zа-я0-9])") } : { s: a }) : null; }).filter(Boolean);
+      const alts = w.split("|").map(a => { const whole = done || a.indexOf('"') >= 0; a = a.replace(/"/g, "").trim(); return a ? (whole ? { re: new RegExp("(^|[^a-zа-я0-9])" + reEsc(a) + "(?=$|[^a-zа-я0-9])") } : { s: a }) : null; }).filter(Boolean);
       if (alts.length) f = (t, h) => alts.some(x => x.re ? x.re.test(h) : h.indexOf(x.s) >= 0);
     }
     if (f) T.push(neg ? (t, h) => !f(t, h) : f);
@@ -1470,7 +1471,7 @@ function moreHTML() {
     '<button class="set" data-a="fullsync"><span>🔄</span><span style="flex:1">Полная синхронизация</span></button>' +
     '<a class="set" href="https://moi-dela-app.pages.dev/" style="color:inherit;text-decoration:none"><span>✅</span><span style="flex:1">Мои дела</span></a>' +
     '<button class="set" data-a="logout"><span>🚪</span><span style="flex:1">Выйти</span></button>' +
-    '<div class="empty" style="font-size:.8em">Версия 71 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
+    '<div class="empty" style="font-size:.8em">Версия 72 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
 }
 /* ---- справочник цен ---- */
 const rub = n => { n = +n || 0; return (n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; };
