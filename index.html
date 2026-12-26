@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "26.12 10:09";
+const BUILD = "26.12 10:41";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -3818,7 +3818,7 @@ const nuCSS = `
 .td-r{position:sticky;top:0;border-left:1px solid var(--ln);padding-left:26px}.td-r>.gh2{margin-top:4px}
 .td-rl{position:relative;margin:8px 0 14px}.td-rl .hr{position:absolute;left:0;right:0;height:0}.td-rl .hr:after{content:"";position:absolute;left:52px;right:0;border-top:1px solid color-mix(in srgb,var(--sub) 16%,transparent)}.td-rl .hr span{position:absolute;top:-9px;left:0;color:var(--sub);font-size:calc(12px*var(--z,1));font-variant-numeric:tabular-nums}
 .td-rl .sl{position:absolute;box-sizing:border-box;border-radius:9px;padding:5px 10px;overflow:hidden;background:color-mix(in srgb,var(--c) 17%,var(--solid));border-left:4px solid var(--c);line-height:1.3;z-index:1}.td-rl .sl[data-a]{cursor:pointer;transition:filter .15s}.td-rl .sl[data-a]:hover{filter:brightness(.96)}
-.sl b{display:block;font-weight:600;font-size:calc(13.5px*var(--z,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl b svg{vertical-align:-1px;margin-right:4px}.sl span{display:block;font-size:calc(12px*var(--z,1));color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl.sm{padding:0 10px;display:flex;align-items:center;gap:8px}.sl.sm b{flex:0 1 auto;font-size:calc(12.5px*var(--z,1))}.sl.sm span{flex:none}
+.sl b{display:block;font-weight:600;font-size:calc(13.5px*var(--z,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl b svg{vertical-align:-1px;margin-right:4px}.sl span{display:block;font-size:calc(12px*var(--z,1));color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl.sm{padding:0 10px;display:flex;align-items:center;gap:8px}.sl.sm b{flex:0 1 auto;font-size:calc(12.5px*var(--z,1))}.sl.sm b{min-width:45%}.sl.sm span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .td-rl .sl.now{background:var(--c);color:var(--f)}.sl.now span{color:inherit;opacity:.92}.td-rl .sl.past{opacity:.55}.td-rl .sl.lunch{--c:#9aa3af;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--sub) 9%,transparent) 0 7px,transparent 7px 14px);border-color:color-mix(in srgb,var(--sub) 35%,transparent)}.sl.lunch b{color:var(--sub);font-weight:500}
 .td-rl .fw{position:absolute;left:52px;right:0;border-radius:9px;border:1.5px dashed color-mix(in srgb,#0f9d58 50%,transparent);background:color-mix(in srgb,#0f9d58 6%,transparent);box-sizing:border-box}.fw em{position:absolute;right:9px;bottom:4px;font-style:normal;font-size:calc(12px*var(--z,1));color:#0b7a43}#app.dk .fw em{color:#8fe0b2}
 .td-rl .nw{position:absolute;left:0;right:0;height:0;z-index:2;pointer-events:none}.nw:after{content:"";position:absolute;left:46px;width:9px;border-top:2px solid #d92d20}.nw i{position:absolute;left:-3px;top:-10px;font-style:normal;font-weight:600;font-size:calc(12px*var(--z,1));background:#d92d20;color:#fff;border-radius:5px;padding:1px 5px;font-variant-numeric:tabular-nums}
@@ -8475,7 +8475,7 @@ function loadAsr() {
 }
 /* ============ «Сегодня»: всё на один день. Слева дела из всех списков (просрочено, сегодня, завтра, сделано), справа — по времени:
    рабочий план и встречи (WKPM.day) + личный план (PLM.day) и свободные окна. Своих данных нет: всё берётся из задач, плана недели и `pp:<пн>`. ============ */
-const dayFree = d => WKPM && WKPM.off ? WKPM.off(d) : [0, 6].indexOf(parseISO(d).getDay()) >= 0, tdWknd = () => dayFree(todayISO());   // выходной: суббота, воскресенье, праздник или свой выходной из мастера недели
+const dayFree = d => { const m = PR.offd && PR.offd[d]; return m != null ? !!m : [0, 6].indexOf(parseISO(d).getDay()) >= 0; }, tdWknd = () => dayFree(todayISO());   // нерабочий: суббота, воскресенье или своя отметка из мастера недели
 const tdOpen = k => { const v = (PR.tdg || {})[k]; return v === undefined ? k === "late" || k === "now" : !!v; };
 function tdData() {
   const t0 = todayISO(), tom = addDays(t0, 1), we = tdWknd(), q = PLM && PLM.day ? PLM.day(t0).ids : new Set(), G = { late: [], now: [], wk: [], tom: [], done: [] };
@@ -8558,7 +8558,7 @@ let PLM = null, plLoading = false;   // «Личный план» — ленив
 const persOk = t => { const l = S.lists[t.list_id]; if (l && (l.group_name === ARCH || /работ/i.test(l.name) || l.name === "↻ Копии плана")) return false; return !catMain(t); };   // личное = не рабочее (та же граница, что у ссылки руководителю)
 function loadPers() {
   if (plLoading || PLM) return; plLoading = true;
-  const ok = () => { try { PLM = window.PERS_INIT({ S, ic, esc, $, render, toast, mtopHTML, upd, toggleDone, todayISO, addDays, parseISO, pad2, acts, isPers: persOk, wkMon, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Личный план»"); } plLoading = false; render(); };
+  const ok = () => { try { PLM = window.PERS_INIT({ PR, dayOff: dayFree, dayOf, minOf, lite: isLite, S, ic, esc, $, render, toast, mtopHTML, upd, toggleDone, todayISO, addDays, parseISO, pad2, acts, isPers: persOk, wkMon, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Личный план»"); } plLoading = false; render(); };
   if (window.PERS_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "personal.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { plLoading = false; toast("Нет связи: «Личный план» не загрузился"); }; document.head.appendChild(sc);
 }
@@ -8589,9 +8589,10 @@ Object.assign(acts, {
 });
 ["jrmk", "jrsum", "jran", "jrtags", "jrhist"].forEach(k => { const f = acts[k]; if (f) acts[k] = function () { jrState().sr = false; return f.apply(this, arguments); }; });
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
+acts.wzpers = () => { if (WKPM) { WKPM.openPers(); return; } loadWkplan(); let n = 0; const iv = setInterval(() => { if (WKPM) { clearInterval(iv); WKPM.openPers(); } else if (++n > 60) clearInterval(iv); }, 100); };   // «Сегодня» → «Вся неделя»: личное на сетке недели
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ goView, savePrefs, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ persOk, plm: () => PLM, loadPers, goView, savePrefs, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }

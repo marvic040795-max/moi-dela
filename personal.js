@@ -36,7 +36,10 @@ window.PERS_INIT = function (X) {
   /* ---------- окна ---------- */
   const normW = ws => { const a = ws.filter(x => x[1] - x[0] >= 5).sort((x, y) => x[0] - y[0]), o = []; a.forEach(x => { const l = o[o.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else o.push([x[0], x[1]]); }); return o; };
   function pTime(s) { s = String(s || "").trim().replace(/\s+/g, ""); let m = s.match(/^(\d{1,2})[:.](\d{2})$/) || s.match(/^(\d{1,2})(\d{2})$/) || s.match(/^(\d{1,2})$/); if (!m) return null; const h = +m[1], mi = m[2] ? +m[2] : 0; if (h > 24 || mi > 59 || (h === 24 && mi)) return null; return h * 60 + mi; }
-  const capTotal = d => dget(d).w.reduce((s, x) => s + x[1] - x[0], 0);
+  /* часы дня: вписанные на этот день; если не вписаны — обычные из мастера недели (PR.pwin); x = «в этот день свободного времени нет» */
+  const winOf = d => { const D = dget(d); return D.w.length || D.x ? D.w : null; }, wn = d => winOf(d) || (X.PR && X.PR.pwin ? [X.PR.pwin[X.dayOff(d) ? "we" : "wd"].slice()] : []);
+  const wedit = d => { const w = wn(d).map(x => x.slice()), D = dedit(d); D.w = w; return D; };
+  const capTotal = d => wn(d).reduce((s, x) => s + x[1] - x[0], 0);
 
   /* ---------- дела ---------- */
   const alive = id => { const t = S.tasks[id]; return t && !t.parent_id ? t : null; };
@@ -44,8 +47,9 @@ window.PERS_INIT = function (X) {
   function queuedAnywhere() { const s = new Set(); Object.keys(P.cache).forEach(m => { const w = P.cache[m]; Object.keys(w.d).forEach(dd => (w.d[dd].q || []).forEach(id => { const t = S.tasks[id]; if (t && !t.done) s.add(id); })); }); return s; }
   function flow(d) {
     const D = dget(d), today = todayISO(), now = d === today ? nowMin() : d < today ? 1441 : 0, f = D.f || [];
-    const ws = D.w.map(x => [Math.max(x[0], now), x[1]]).filter(x => x[1] - x[0] >= 5);
-    const tasks = qOf(d), open = tasks.filter(t => !t.done).sort((a, b) => (f.includes(b.id) ? 1 : 0) - (f.includes(a.id) ? 1 : 0)), done = tasks.filter(t => t.done);
+    const onT = Object.values(S.tasks).filter(t => t.plan_start && !t.done && X.dayOf(t.plan_start) === d).map(t => { const s = X.minOf(t.plan_start); return [s, s + dur(t), t.id]; }), pl = new Set(onT.map(x => x[2]));
+    let ws = wn(d).map(x => [Math.max(x[0], now), x[1]]); onT.forEach(b => { const o = []; ws.forEach(x => { if (b[1] <= x[0] || b[0] >= x[1]) return o.push(x); if (b[0] > x[0]) o.push([x[0], b[0]]); if (b[1] < x[1]) o.push([b[1], x[1]]); }); ws = o; }); ws = ws.filter(x => x[1] - x[0] >= 5);
+    const tasks = qOf(d), open = tasks.filter(t => !t.done && !pl.has(t.id)).sort((a, b) => (f.includes(b.id) ? 1 : 0) - (f.includes(a.id) ? 1 : 0)), done = tasks.filter(t => t.done);
     let wi = 0, cur = ws.length ? ws[0][0] : 0; const rows = [];
     open.forEach(t => { const du = dur(t); let s = null; while (wi < ws.length) { if (cur < ws[wi][0]) cur = ws[wi][0]; if (cur + du <= ws[wi][1]) { s = cur; cur += du; break; } wi++; } rows.push({ t, du, s, e: s == null ? null : s + du }); });
     const cap = ws.reduce((x, y) => x + y[1] - y[0], 0), plan = open.reduce((x, t) => x + dur(t), 0), dn = done.reduce((x, t) => x + dur(t), 0);
@@ -209,22 +213,22 @@ window.PERS_INIT = function (X) {
   }
   /* ---------- блок для экрана «Сегодня» ---------- */
   const tw = { a: "", b: "" };
-  function day(d) { pull(d); const fl = flow(d); return { ids: new Set(qOf(d).map(t => t.id)), win: dget(d).w, rows: fl.rows.map(r => ({ id: r.t.id, n: r.t.title, s: r.s, e: r.e })) }; }
+  function day(d) { pull(d); const fl = flow(d); return { ids: new Set(qOf(d).map(t => t.id)), win: wn(d), rows: fl.rows.map(r => ({ id: r.t.id, n: r.t.title, s: r.s, e: r.e })) }; }
   const loose = () => { const t0 = todayISO(), q = queuedAnywhere(); return Object.values(S.tasks).filter(t => !t.done && !t.parent_id && t.status !== "someday" && !q.has(t.id) && !t.plan_start && isPers(t) && (t.due === t0 || t.my_day_date === t0)); };
   function todayCard() {
-    styles(); const t0 = todayISO(), D = dget(t0), fl = flow(t0), L = loose(), prev = dget(addDays(t0, -1)), out = fl.rows.filter(r => r.s == null).length, dl = n => n + " " + (n % 10 === 1 && n % 100 !== 11 ? "дело" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "дела" : "дел");
+    styles(); const t0 = todayISO(), D = { w: wn(t0) }, fl = flow(t0), L = loose(), prev = dget(addDays(t0, -1)), out = fl.rows.filter(r => r.s == null).length, dl = n => n + " " + (n % 10 === 1 && n % 100 !== 11 ? "дело" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "дела" : "дел");
     const txt = !D.w.length ? "Впиши, когда сегодня свободен, и разложу личные дела по часам." : out ? "Не влезает: " + dl(out) + ". Добавь время или сними лишнее." : fl.cap > 0 ? "Свободно ещё " + fh(fl.free) + " из " + fh(fl.cap) + "." : "Свободное время на сегодня прошло.";
-    return '<div class="td-pc"><h4>Свободное время<button class="ln" data-a="view" data-v="pers" title="Окна и личные дела на все дни недели">Вся неделя</button></h4><p class="' + (out ? "wr" : "") + '">' + txt + '</p><div class="td-ch">' + D.w.map((x, i) => '<span class="c">' + hh(x[0]) + "–" + (x[1] === 1440 ? "24:00" : hh(x[1])) + '<button data-a="tdwdel" data-i="' + i + '" title="Убрать" aria-label="Убрать время">' + ic("x", 14) + "</button></span>").join("") +
+    return '<div class="td-pc"><h4>Свободное время' + (X.lite() ? '<button class="ln" data-a="view" data-v="pers">Вся неделя</button>' : '<button class="ln" data-a="wzpers" title="Личные дела на сетке недели">Вся неделя</button>') + '</h4><p class="' + (out ? "wr" : "") + '">' + txt + '</p><div class="td-ch">' + D.w.map((x, i) => '<span class="c">' + hh(x[0]) + "–" + (x[1] === 1440 ? "24:00" : hh(x[1])) + '<button data-a="tdwdel" data-i="' + i + '" title="Убрать" aria-label="Убрать время">' + ic("x", 14) + "</button></span>").join("") +
       '<input id="td-wa" placeholder="19:00" inputmode="numeric" autocomplete="off" aria-label="Свободен с" value="' + esc(tw.a) + '">–<input id="td-wb" placeholder="22:00" inputmode="numeric" autocomplete="off" aria-label="Свободен до" value="' + esc(tw.b) + '"><button class="tool" data-a="tdwadd">Добавить</button>' + (prev.w.length && !D.w.length ? '<button class="tool" data-a="tdwprev">Как вчера</button>' : "") + "</div>" +
       (D.w.length && fl.cap > 0 && L.length ? '<button class="btn" data-a="tdput">Разложить ' + dl(L.length) + "</button>" : "") + "</div>";
   }
   Object.assign(acts, {
-    tdwadd() { const s = pTime(tw.a), e = pTime(tw.b); if (s == null || e == null || e - s < 5) { toast("Впиши время, например 19:00 и 22:00"); return; } const t0 = todayISO(), D = dedit(t0); D.w = normW(D.w.concat([[s, e]])); save(t0); tw.a = tw.b = ""; ["td-wa", "td-wb"].forEach(i => { const x = $(i); if (x) x.value = ""; }); render(); },
-    tdwdel(a) { const t0 = todayISO(), D = dedit(t0); D.w.splice(+a.dataset.i, 1); save(t0); render(); },
+    tdwadd() { const s = pTime(tw.a), e = pTime(tw.b); if (s == null || e == null || e - s < 5) { toast("Впиши время, например 19:00 и 22:00"); return; } const t0 = todayISO(), D = wedit(t0); D.w = normW(D.w.concat([[s, e]])); delete D.x; save(t0); tw.a = tw.b = ""; ["td-wa", "td-wb"].forEach(i => { const x = $(i); if (x) x.value = ""; }); render(); },
+    tdwdel(a) { const t0 = todayISO(), D = wedit(t0); D.w.splice(+a.dataset.i, 1); D.x = D.w.length ? 0 : 1; save(t0); render(); },
     tdwprev() { const t0 = todayISO(), D = dedit(t0); D.w = dget(addDays(t0, -1)).w.map(x => x.slice()); save(t0); render(); },
     tdput() { const t0 = todayISO(), L = loose(), D = dedit(t0), ids = L.map(t => t.id); D.q = D.q.concat(ids); save(t0); render(); toast("Разложено по свободному времени: " + ids.length, { buttons: [["Вернуть", () => { const E = dedit(t0); E.q = E.q.filter(x => !ids.includes(x)); save(t0); render(); }]] }); }
   });
   document.addEventListener("input", e => { const i = e.target && e.target.id; if (i === "td-wa") tw.a = e.target.value; else if (i === "td-wb") tw.b = e.target.value; });
   document.addEventListener("keydown", e => { const i = e.target && e.target.id; if (e.key !== "Enter" || (i !== "td-wa" && i !== "td-wb")) return; e.preventDefault(); e.stopPropagation(); if (i === "td-wa") { const b = $("td-wb"); if (b) b.focus(); } else acts.tdwadd(); }, true);
-  return { html, day, todayCard };
+  return { html, day, todayCard, winOf };
 };
