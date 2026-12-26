@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "26.12 09:36";
+const BUILD = "26.12 10:09";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2086,7 +2086,7 @@ function tpBusy(day, id) {
 }
 function tpHTML(t) {
   const q = ui.tp; if (!q || q.id !== t.id) return "";
-  const day = q.day, t0 = todayISO(), du = t.est_minutes || 30, st = t.plan_start && dayOf(t.plan_start) === day ? minOf(t.plan_start) : null, B = tpBusy(day, t.id), pers = persOk(t), we = parseISO(day).getDay() % 6 === 0, n = new Date(), nm = day === t0 ? Math.ceil((n.getHours() * 60 + n.getMinutes()) / 15) * 15 : 0;
+  const day = q.day, t0 = todayISO(), du = t.est_minutes || 30, st = t.plan_start && dayOf(t.plan_start) === day ? minOf(t.plan_start) : null, B = tpBusy(day, t.id), pers = persOk(t), we = dayFree(day), n = new Date(), nm = day === t0 ? Math.ceil((n.getHours() * 60 + n.getMinutes()) / 15) * 15 : 0;
   const win = pers && PLM && PLM.day ? PLM.day(day).win : [], W = pers ? (win.length ? win : [[we ? 540 : PR.dayEnd * 60, 1380]]) : [[PR.dayStart * 60, PR.dayEnd * 60]], L = pers ? [] : [{ s: 720, e: 780 }], F = [];
   W.forEach(w => { let s = Math.max(w[0], nm); while (s + du <= w[1] && F.length < 3) { const b = B.concat(L).find(x => x.s < s + du && x.e > s); if (b) { s = Math.ceil(b.e / 5) * 5; continue; } F.push(s); s += Math.max(du, 60); } });
   const lo = Math.min(W[0][0], st == null ? 1440 : st, 1380), hi = Math.max(W[W.length - 1][1], st == null ? 0 : st + du), a = Math.floor(lo / 60) * 60, z = Math.min(1440, Math.ceil(hi / 60) * 60), X = m => (Math.max(0, Math.min(1, (m - a) / (z - a))) * 100).toFixed(2);
@@ -3191,7 +3191,7 @@ function hkKey(e) {
     }
     return;
   }
-  if (ui.settings || ui.qa || ui.pop || ui.nl || e.ctrlKey || e.metaKey) return;
+  if (ui.settings || ui.qa || ui.pop || ui.nl || document.getElementById("wz-ov") || e.ctrlKey || e.metaKey) return;
   if ((tag === "BUTTON" || tag === "A" || ((view === "goals" || view === "trk") && tg && tg.closest && tg.closest("[role=button]"))) && (e.code === "Enter" || e.code === "Space")) return;     // не перехватываем нажатие на сфокусированной кнопке
   let act = null;
   if (!e.altKey && !e.shiftKey && e.code === "ArrowDown") act = "nav_next"; else if (!e.altKey && !e.shiftKey && e.code === "ArrowUp") act = "nav_prev";
@@ -8475,7 +8475,7 @@ function loadAsr() {
 }
 /* ============ «Сегодня»: всё на один день. Слева дела из всех списков (просрочено, сегодня, завтра, сделано), справа — по времени:
    рабочий план и встречи (WKPM.day) + личный план (PLM.day) и свободные окна. Своих данных нет: всё берётся из задач, плана недели и `pp:<пн>`. ============ */
-const tdWknd = () => [0, 6].indexOf(parseISO(todayISO()).getDay()) >= 0;
+const dayFree = d => WKPM && WKPM.off ? WKPM.off(d) : [0, 6].indexOf(parseISO(d).getDay()) >= 0, tdWknd = () => dayFree(todayISO());   // выходной: суббота, воскресенье, праздник или свой выходной из мастера недели
 const tdOpen = k => { const v = (PR.tdg || {})[k]; return v === undefined ? k === "late" || k === "now" : !!v; };
 function tdData() {
   const t0 = todayISO(), tom = addDays(t0, 1), we = tdWknd(), q = PLM && PLM.day ? PLM.day(t0).ids : new Set(), G = { late: [], now: [], wk: [], tom: [], done: [] };
@@ -8591,7 +8591,7 @@ Object.assign(acts, {
 let WKPM = null, wkpLoading = false;   // «План недели» — лениво, отдельный файл weekplan.js
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ goView, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ goView, savePrefs, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }
