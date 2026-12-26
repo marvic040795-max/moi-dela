@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "25.12 22:18";
+const BUILD = "26.12 09:24";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -615,12 +615,14 @@ const icf = (n, s) => ic(n, s, "fill");
 /* ===== p2: умный ввод и правила повтора ===== */
 const W = src => new RegExp("\\s(?:" + src + ")(?=[\\s.,!?;:])", "i");
 const WD = { "по": 1, "пн": 1, "вт": 2, "ср": 3, "че": 4, "чт": 4, "пя": 5, "пт": 5, "су": 6, "сб": 6, "во": 0, "вс": 0 };
-function localParse(raw, lists) {
+function localParse(raw, lists, no) {   // no — что пользователь убрал крестиком: {due,rem,est,rep,star,list,cat}
   let s = " " + String(raw).replace(/\s+/g, " ").trim() + " ";
   const keep = []; s = s.replace(/"([^"]+)"|«([^»]+)»/g, (_, a, b) => { keep.push(a || b); return " \u0001" + (keep.length - 1) + "\u0001 "; });   // "в кавычках" — не разбирать (даты, слова-сроки остаются в названии)
   const td = todayISO();
   const o = { title: "", due: null, category: null, starred: false, est: null, list_id: null, repeat: null, remind: null };
-  const eat = (re, fn) => { const m = re.exec(s); if (!m) return; if (fn(m) === false) return; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); };
+  const from = {}; let hn = 0;   // какое поле каким куском текста задано
+  const KS = { due: "due", est: "est", rep: "repeat", star: "starred", rem: "remind", rat: "rat" }, val = () => Object.keys(KS).map(k => JSON.stringify(o[KS[k]] == null ? null : o[KS[k]]));
+  const eat = (re, fn) => { const m = re.exec(s); if (!m) return; const b = val(); if (fn(m) === false) return; const a = val(); hn++; Object.keys(KS).forEach((k, i) => { if (a[i] !== b[i]) from[k] = hn; }); s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); };
   const MON = ["янв", "фев", "мар", "апр", "ма", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"], P0 = "(?:(?:на|к|до)\\s+)?";
   const DN = "(понедельнику?|вторнику?|сред[уае]|четвергу?|пятниц[уае]|суббот[уае]|воскресень[ею]|пн|вт|ср|чт|пт|сб|вс)";
   const wd = (w, from) => { const t = WD[w.toLowerCase().slice(0, 2)], cur = parseISO(td).getDay(); return ((t - cur + 7) % 7) || from; };
@@ -694,7 +696,12 @@ function localParse(raw, lists) {
     const l = (lists || []).find(x => x.name.toLowerCase() === tag) || (lists || []).find(x => x.name.toLowerCase().startsWith(tag));
     if (l && !o.list_id) o.list_id = l.id; else if (!o.category) o.category = tag;
   }
+  if (no) {
+    if (no.due || (no.rep && from.due && from.due === from.rep)) o.due = null;
+    if (no.est) o.est = null; if (no.rep) o.repeat = null; if (no.star) o.starred = false; if (no.list) o.list_id = null; if (no.cat) o.category = null;
+  }
   if (!o.remind && !o.rat && o.due) { const m9 = /\s(?:в|к)\s+(\d{1,2})\s*$/i.exec(s); if (m9 && +m9[1] < 24) { const h = +m9[1]; o.remind = { h: h >= 1 && h <= 6 ? h + 12 : h, mi: 0 }; s = s.slice(0, m9.index) + " "; } }   // «завтра в 9»: число в самом конце и есть день
+  if (no && no.rem) { o.remind = null; o.rat = null; }
   if (o.repeat && !o.due) o.due = td;
   if (o.rat) { const d = new Date(Math.ceil(o.rat / 6e4) * 6e4); o.remind = d.toISOString(); o.due = o.due || isoLocal(d); }
   else if (o.remind) {                                   // «в 18:00» → напоминание в этот срок (или сегодня/завтра)
@@ -702,8 +709,7 @@ function localParse(raw, lists) {
     if (!o.due && d.getTime() < Date.now()) d.setDate(d.getDate() + 1);
     o.remind = d.toISOString();
   }
-  let t = s.replace(/\s+/g, " ").trim().replace(/^[,;:\s-]+|[,;:\s-]+$/g, "").replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i]);
-  if (!t) t = String(raw).trim();
+  const t = String(raw).replace(/\s+/g, " ").trim();   // название — ровно то, что набрано: слова про срок и время не вырезаем (решение пользователя)
   o.title = t.charAt(0).toUpperCase() + t.slice(1);
   return o;
 }
@@ -1082,7 +1088,7 @@ function suggestions() {
 function createFromText(raw, draft) {
   const ls = listsArr(); let vurl = "";   // ссылка на YouTube в тексте: уходит в заметку, дальше — авто-пересказ (если задача в списке «Видео»)
   if (!isLite()) { const ym = String(raw).match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/[^\s]+/i); if (ym) { vurl = ym[0]; raw = String(raw).replace(vurl, " ").replace(/\s+/g, " ").trim(); } }
-  const p = localParse(raw, ls), d = draft || {};
+  const d = draft || {}, p = localParse(raw, ls, d.no);
   const f = { title: p.title, due: d.due || p.due, category: p.category, starred: !!(d.starred || p.starred), est_minutes: p.est, list_id: p.list_id, repeat_rule: d.repeat_rule || p.repeat, remind_at: d.remind_at || p.remind, remind_rep: d.remind_rep || null };
   if (view === "today" && !f.due && !d.my) f.due = today;
   if (d.my) { f.my_day = true; f.my_day_date = today; }
@@ -1092,15 +1098,16 @@ function createFromText(raw, draft) {
   if (f.repeat_rule && !f.due) f.due = today;
   if (view.indexOf("list:") === 0 && !f.list_id) f.list_id = view.slice(5);
   if (!f.list_id && ls.length && view !== "nolist") f.list_id = (ls.find(x => x.group_name !== ARCH && !/^файлы$/i.test(x.name)) || ls[0]).id;
+  const bare = p.title.replace(/#\S+/g, "").trim();   // «#видео ссылка» — своего названия нет, возьмём с YouTube
   const vl = vurl && ls.find(x => x.id === f.list_id), isVid = !!(vl && /^видео$/i.test(vl.name));
   if (vurl && !isVid) f.title = ((f.title || "") + " " + vurl).trim();   // не в «Видео» — ссылка остаётся в названии, как раньше
   if (isVid) {
     const dup = Object.values(S.tasks).find(x => !x.done && x.list_id === f.list_id && (x.note || "").indexOf(vurl) >= 0);
     if (dup) { toast("Это видео уже в очереди"); return dup; }
-    f.note = vurl; if (!f.title) f.title = "Видео " + ((vurl.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/) || [])[1] || "");
+    f.note = vurl; if (!bare) f.title = "Видео " + ((vurl.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/) || [])[1] || "");
   }
   const t = addTask(f); if (view === "today" && f.due !== today && !f.my_day) toast("Добавлено на " + (f.due ? dateLong(parseISO(f.due)) : "потом")); if (f.remind_at) askNotify(); snd("add"); ui.fresh = { id: t.id, view, at: Date.now() };
-  if (isVid) videoStart(t.id, vurl, !p.title);
+  if (isVid) videoStart(t.id, vurl, !bare);
   return t;
 }
 function videoStart(id, url, needTitle) {   // новое видео: настоящее название с YouTube + пересказ
@@ -1116,6 +1123,25 @@ function addFromInput(inp) {
 /* строка добавления на компьютере: срок / напоминание / повтор / важно задаются ДО добавления (как в To Do); новая задача закрепляется наверху списка, чтобы не потеряться под фильтром */
 const newDD = () => ({ due: null, remind_at: null, repeat_rule: null, my: false, starred: false });
 const draftOf = id => id === "__qa" ? ui.qa : id === "__dd" ? ui.dd : null;
+// «Что понял» под строкой ввода: метки обновляются на каждую букву без перерисовки экрана
+const dShort = iso => { const d = parseISO(iso), n = Math.round((d - parseISO(todayISO())) / 864e5); return (n === 0 ? "сегодня, " : n === 1 ? "завтра, " : WDS[d.getDay()].toLowerCase() + ", ") + d.getDate() + " " + MONG[d.getMonth()].slice(0, 3) + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
+function undHTML(raw, q, box) {
+  if (!raw || !raw.trim() || !q) return "";
+  const ls = listsArr(), has = x => ({ due: x.due, rem: x.remind, est: x.est, rep: x.repeat, star: x.starred, list: x.list_id, cat: x.category });
+  if (q.no) { const f = has(localParse(raw, ls)); Object.keys(q.no).forEach(k => { if (!f[k]) delete q.no[k]; }); }   // слово стёрли — запрет на него больше не нужен
+  const p = localParse(raw, ls, q.no), L = p.list_id && S.lists[p.list_id], R = p.remind ? new Date(p.remind) : null, c = [];
+  const chip = (k, i, t) => c.push('<span class="und-c">' + (i ? ic(i, 14) : "") + "<b>" + t + '</b><button type="button" data-a="undx" data-k="' + k + '" data-b="' + box + '" title="Не считать: останется просто текстом">' + ic("x", 13) + "</button></span>");
+  if (p.due && !q.due) chip("due", "cal", esc(dShort(p.due)));
+  if (R && !q.remind_at) chip("rem", "bell", "напомнить " + (p.due ? "" : esc(dShort(isoLocal(R))) + " ") + "в " + hm(minOf(p.remind)));
+  if (p.repeat && !q.repeat_rule) chip("rep", "repeat", esc(repeatText(p.repeat)));
+  if (p.est) chip("est", "hourglass", "займёт " + fmtEst(p.est));
+  if (p.starred && !q.starred) chip("star", "star", "важное");
+  if (L) chip("list", "", (L.icon ? esc(L.icon) + " " : "") + esc(L.name));
+  if (p.category) chip("cat", "tag", esc(p.category));
+  return c.length ? '<div class="und"><span class="und-l">Понял так:</span>' + c.join("") + "</div>" : "";
+}
+const ADD_HINT = '<div class="hint">Можно прямо в тексте: завтра · в пятницу · 1 января · через 2 часа · в 9 утра · каждый вторник · ~30м · #список · ! (важно). Alt+1…7 срок, Alt+S важно, ↓ — перейти к списку</div>';
+function undDraw(box) { const e = $("und-" + box); if (!e) return; const q = box === "qa" ? ui.qa : ui.dd, h = undHTML(box === "qa" ? ui.qaText : (q || {}).text, q, box); e.innerHTML = h || (box === "qa" ? "" : ADD_HINT); }
 function addBarHTML() {
   const q = ui.dd || (ui.dd = newDD()), di = dueInfo({ due: q.due, done: false });
   const chip = (svg, label, attrs, on, title) => '<button type="button" class="achip' + (on ? " on" : "") + '" ' + attrs + ' title="' + title + '">' + ic(svg, 16) + (label ? "<span>" + label + "</span>" : "") + "</button>";
@@ -1128,7 +1154,7 @@ function addBarHTML() {
     chip("star", "Важно", 'data-a="ddtog" data-f="starred"', q.starred, "Важно (Alt+S)") +
     (PR.myday ? chip("sun", "На сегодня", 'data-a="ddtog" data-f="my"', q.my, "Взять на сегодня без срока") : "") +
     '<span style="flex:1"></span><button type="submit" class="abtn">Добавить</button></div>' +
-    '<div class="hint">Можно прямо в тексте: завтра · в пятницу · через 3 дня · 25.12 · в 18:00 · каждый день · ~30м · #список · ! (важно). В поле: Alt+1…7 срок, Alt+S важно, ↓ — перейти к списку</div></div></form>';
+    '<div id="und-nt">' + (undHTML(q.text, q, "nt") || ADD_HINT) + "</div></div></form>";
 }
 const isFresh = t => !!(ui.fresh && ui.fresh.id === t.id && ui.fresh.view === view);
 function freshTask(items) {
@@ -2834,7 +2860,7 @@ html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x
 @media(max-width:760px){.taskrow{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 .taskrow.swr::before,.taskrow.swl::before{position:absolute;top:50%;transform:translateY(-50%);font-weight:600;font-size:calc(13px*var(--z,1));opacity:var(--so,0);pointer-events:none}
 .taskrow.swr::before{content:"✓ Готово";left:14px;color:#107c10;font-size:calc(15px*var(--z,1))!important}
-.taskrow.swl::before{content:"Завтра →";right:14px;color:#c25e00;font-size:calc(15px*var(--z,1))!important}
+.taskrow.swl::before{content:"Перенести";right:14px;color:#c25e00;font-size:calc(15px*var(--z,1))!important}
 .taskrow.fin .ttl{text-decoration:line-through;color:var(--sub);transition:color .2s}
 `;
 
@@ -2931,6 +2957,9 @@ Object.assign(uxActs, {
   trgclose() { ui.trg = null; render(); },
   trgovl(a, e) { if (e.target === a) { ui.trg = null; render(); } },
   trgset(a) { trgApply(a.dataset.k); },
+  blopen(a) { const id = a.dataset.id; if (!S.tasks[id]) return; selId = id; closePop(); render(); },
+  blsnz(a) { const t = S.tasks[a.dataset.id]; if (!t) return; const d = new Date(Date.now() + 36e5); d.setSeconds(0, 0); upd(t.id, { remind_at: d.toISOString() }); toast("Напомню в " + hm(minOf(t.remind_at))); render(); },
+  bldone(a) { if (S.tasks[a.dataset.id]) { toggleDone(a.dataset.id); render(); } },
   trgskip() { if (ui.trg) { ui.trg.i++; render(); } },
   trgback() { trgBack(); },
   mmore(a) { const r = a.getBoundingClientRect(); ui.pop = { type: "mctx", id: "", x: innerWidth - 270, y: r.bottom + 4 }; render(); },
@@ -3099,7 +3128,7 @@ function hkKey(e) {
     }
     return;
   }
-  if (ui.settings || ui.qa || ui.pop || e.ctrlKey || e.metaKey) return;
+  if (ui.settings || ui.qa || ui.pop || ui.nl || e.ctrlKey || e.metaKey) return;
   if ((tag === "BUTTON" || tag === "A" || ((view === "goals" || view === "trk") && tg && tg.closest && tg.closest("[role=button]"))) && (e.code === "Enter" || e.code === "Space")) return;     // не перехватываем нажатие на сфокусированной кнопке
   let act = null;
   if (!e.altKey && !e.shiftKey && e.code === "ArrowDown") act = "nav_next"; else if (!e.altKey && !e.shiftKey && e.code === "ArrowUp") act = "nav_prev";
@@ -3224,6 +3253,7 @@ function sndHTML() {
 }
 Object.assign(uxActs, {
   sndplay(a) { snd(a.dataset.k, true); },
+  undx(a) { const qa = a.dataset.b === "qa", q = qa ? ui.qa : (ui.dd || (ui.dd = newDD())); if (!q) return; (q.no || (q.no = {}))[a.dataset.k] = 1; undDraw(a.dataset.b); const i = $(qa ? "qa-input" : "newtask"); if (i) i.focus(); },
   ddtog(a) { const q = ui.dd || (ui.dd = newDD()), f = a.dataset.f; q[f] = !q[f]; render(); const i = $("newtask"); if (i) i.focus(); }
 });
 const hkCSS = `
@@ -3274,7 +3304,7 @@ function desktopInit(app) {
     const tg = e.target, tag = tg && tg.tagName, typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tg && tg.isContentEditable);
     if (e.key === "Enter" && tg && tg.id === "m-n") { e.preventDefault(); mApply("shift", { dataset: {} }); return; }
     if (e.key === "Escape" && ui.pop && !typing) { closePop(); render(); return; }
-    if (typing || ui.settings || ui.qa) return;
+    if (typing || ui.settings || ui.qa || ui.nl) return;
     const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
     if (c && (k === "a" || k === "ф")) { const v = visIds(); if (v.length) { e.preventDefault(); v.forEach(id => { ui.multi[id] = 1; }); selId = null; render(); } }
     else if (c && (k === "z" || k === "я")) { e.preventDefault(); mUndo(); }
@@ -3299,10 +3329,15 @@ const mCSS = `
 .fview{position:fixed;inset:0;z-index:9990;background:#2b2e33;display:flex;flex-direction:column;color:#fff;font:14px system-ui,sans-serif}.fvh{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#1c1e22}.fvn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.fvh button{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:0;border-radius:10px;background:rgba(255,255,255,.13);color:#fff;font:inherit;cursor:pointer}.fvh button:hover{background:rgba(255,255,255,.24)}.fvbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px}.fvbody iframe{flex:1;width:100%;border:0;background:#fff;border-radius:6px}.fvbody canvas{background:#fff;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.4);height:auto}.fvmsg{margin:40px 16px;text-align:center;opacity:.85}
 @media(max-width:760px){.frow{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.ftabs{width:100%}.ftabs button{flex:1;padding:9px 6px}.fspace{margin-left:auto}.fselbar{bottom:4px}.fselbar .btn,.fselbar select{height:44px}.flbar select{height:44px}.ftrb{height:40px}.fvb{font-size:0!important;gap:0!important}.fvb svg{width:20px;height:20px}.flbar [data-a=fpick]{order:-3}.flbar [data-a=fdnew]{order:-2}.flbar [data-a=fmode]{order:-1;margin-left:auto;font-size:0;gap:0;width:44px;justify-content:center}.flbar [data-a=fmode] svg{width:21px!important;height:21px!important}body:has(.fselbar) #toasts{bottom:200px!important}}
 .fdrop{outline:2px dashed var(--acc);outline-offset:-2px;border-radius:10px}.fcrumbs{padding:2px 18px 8px;font-size:calc(14px*var(--z,1));color:var(--sub)}.fcr{cursor:pointer;color:var(--acc)}.fcr:hover{text-decoration:underline}.flist{padding:0 8px 90px} .frow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;cursor:pointer;min-width:0} .frow:hover{background:var(--hov,rgba(127,127,127,.1))} .frow.on{background:var(--sel,rgba(127,127,127,.16))} .fthm{width:38px;height:38px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:rgba(127,127,127,.12)} .frow .fthm{width:40px;height:40px;min-width:0;min-height:0;max-width:none;object-fit:cover}.flbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0 10px}.flbar .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px}.flist{margin:0 -10px;padding:0 0 90px!important}.fcrumbs{padding:2px 0 8px!important}@media(max-width:760px){.flbar{padding:8px 4px 10px}.flbar .btn{height:44px}.flist{margin:0}}.fdir{color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 13%,transparent)!important}.fthm.fico[style]{color:var(--fc)!important;background:color-mix(in srgb,var(--fc) 14%,transparent)}#app.dk .fthm.fico[style]{color:color-mix(in srgb,var(--fc) 55%,#fff)!important}.fthm.fico{display:flex;align-items:center;justify-content:center;font-size:calc(11px*var(--z,1));font-weight:700;color:var(--sub);letter-spacing:.3px} .fmid{flex:1;min-width:0} .fnm{font-size:calc(13px*var(--z,1));font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .fsb{font-size:calc(12.5px*var(--z,1));color:var(--sub)} .favg{display:flex;flex-wrap:wrap;gap:10px}.favb{display:flex;flex-direction:column;align-items:center;gap:5px;width:78px;padding:8px 4px;border:2px solid var(--ln);border-radius:12px;background:transparent;color:var(--tx);cursor:pointer;font-size:calc(12px*var(--z,1))}.favb img{width:36px;height:36px;border-radius:9px}.favb.on{border-color:var(--acc)}.trgrow{padding:0 12px 6px}.emp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:44px 16px 34px;text-align:center;color:var(--sub);font-size:calc(14.5px*var(--z,1));line-height:1.45}.emp b{color:var(--tx);font-size:calc(16.5px*var(--z,1));font-weight:650}.emp-a{width:150px;height:auto;margin-bottom:8px;color:var(--tx)}.emp-b{transform-box:fill-box;transform-origin:center;animation:empb .45s cubic-bezier(.3,1.4,.5,1) both}@keyframes empb{from{transform:scale(0)}}@media(prefers-reduced-motion:reduce){.emp-b{animation:none}}.gh0 span{font-weight:400;color:var(--sub)}.trgo{display:inline-flex;align-items:center;gap:7px;min-height:40px;border:0;background:none;color:var(--acc);border-radius:10px;padding:0 8px;font-weight:600;font-size:calc(14px*var(--z,1))}.trgo span{color:var(--sub);font-weight:500}.trgrow{padding-bottom:0!important}
+.und{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 14px 11px;font-size:calc(13px*var(--z,1))}.und-l{color:var(--sub)}.und-c{display:inline-flex;align-items:center;gap:5px;padding:3px 3px 3px 9px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--tx)}.und-c b{font-weight:500}.und-c svg{color:var(--acc)}.und-c button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:0;border-radius:50%;background:none;color:var(--sub);cursor:pointer;padding:0}.und-c button svg{color:inherit}.und-c button:hover{background:var(--hov);color:var(--tx)}
+#und-qa .und{padding:4px 2px 8px;max-height:156px;overflow:auto;font-size:calc(15px*var(--z,1))}#und-qa .und-l{display:none}#und-qa .und-c{flex:none;padding:5px 4px 5px 11px;border-radius:18px}#und-qa .und-c button{width:32px;height:32px}
+.pop:has(.blw){width:min(400px,94vw);max-width:none}.blw{padding:4px 14px 10px}.bl-h{font-weight:650;font-size:calc(13px*var(--z,1));padding:10px 0 2px}.bl-h:first-letter{text-transform:uppercase}.bl-h.bad{color:#d13438}.bl{display:flex;align-items:center;gap:10px;padding:8px 6px;margin:0 -6px;border-radius:8px;cursor:pointer}.bl:hover{background:var(--hov)}.bl>b{width:46px;flex:none;font-variant-numeric:tabular-nums;font-weight:600}.bl>div{flex:1;min-width:0}.bl span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}.bl small{display:block;color:var(--sub);font-size:calc(12px*var(--z,1))}.bl button{flex:none;border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:8px;height:32px;padding:0 10px;font:inherit;font-size:calc(13px*var(--z,1));cursor:pointer;display:inline-flex;align-items:center}.bl button:hover{border-color:var(--acc)}.bl-m{color:var(--sub);font-size:calc(13px*var(--z,1));line-height:1.45;padding:6px 0}
+.ovl.nlo{z-index:92}.sheet.nl{width:min(520px,100%);max-height:92vh;display:flex;flex-direction:column;gap:12px;padding:16px 18px}.nl>#nl-n{font-size:calc(17px*var(--z,1));padding:11px 13px;width:100%;box-sizing:border-box;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)}.nl-s{overflow:auto;min-height:0;padding:2px}.nl h4{margin:12px 0 6px;font-size:calc(13px*var(--z,1))}.nl h4:first-child{margin-top:0}.nl-is{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:2px;max-height:212px;overflow:auto;border:1px solid var(--ln);border-radius:10px;padding:6px 8px}.nl-is small{grid-column:1/-1;color:var(--sub);font-size:calc(12px*var(--z,1));padding:5px 2px 1px}.nl-i{height:38px;border:0;background:none;border-radius:8px;font-size:21px;cursor:pointer;padding:0;line-height:1}.nl-i:hover{background:var(--hov)}.nl-i.on{background:color-mix(in srgb,var(--acc) 18%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}.nl-own{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:calc(13px*var(--z,1));margin-top:8px}.nl-own input{width:64px;text-align:center;font-size:18px;padding:5px;border:1px solid var(--ln);border-radius:8px;background:var(--card);color:var(--tx)}.nl-cs{display:flex;flex-wrap:wrap;gap:10px;padding:3px}.nl-c{width:28px;height:28px;border-radius:50%;border:0;cursor:pointer;padding:0}.nl-c.no{background:linear-gradient(135deg,transparent 46%,var(--sub) 46%,var(--sub) 54%,transparent 54%);box-shadow:inset 0 0 0 1px var(--sub)}.nl-c.on{outline:2px solid var(--tx);outline-offset:2px}.nl-gs{display:flex;flex-wrap:wrap;gap:7px}.nl-g{border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:17px;padding:7px 13px;font:inherit;font-size:calc(14px*var(--z,1));cursor:pointer}.nl-g.on{background:var(--acc);border-color:var(--acc);color:#fff}.nl-gs input{border:1px solid var(--acc);border-radius:17px;padding:6px 13px;font:inherit;font-size:calc(14px*var(--z,1));background:var(--card);color:var(--tx);width:170px}.nl-f{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:760px){.nl-i{height:44px;font-size:25px}.nl-is{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));max-height:240px}.nl-c{width:36px;height:36px}.nl-f .btn{flex:1;height:46px}.bl button{height:40px}}
 .ovl.trg{z-index:90}.sheet.trgs{width:min(480px,100%);max-height:94vh;display:flex;flex-direction:column;gap:12px;padding:16px}
 .trg-h{display:flex;align-items:center;gap:10px;font-size:calc(17px*var(--z,1))}.trg-c{color:var(--sub);font-size:calc(14px*var(--z,1))}.trg-bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden}.trg-bar i{display:block;height:100%;background:var(--acc);transition:width .25s}
 .trg-card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:18px 16px;min-height:130px;display:flex;flex-direction:column;gap:10px;justify-content:center}.trg-t{font-size:calc(22px*var(--z,1));font-weight:700;line-height:1.25;word-break:break-word}
-.trg-m{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:calc(13px*var(--z,1));color:var(--sub)}.trg-d{padding:3px 10px;border-radius:12px;background:var(--hov);font-weight:600}.trg-d.od{background:rgba(224,33,42,.14);color:#e0212a}.trg-l{padding:3px 10px;border-radius:12px;border:1px solid var(--ln)}.trg-n{font-size:calc(13px*var(--z,1));color:var(--sub);line-height:1.4}
+.trg-m{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:calc(13px*var(--z,1));color:var(--sub)}.trg-d{padding:3px 10px;border-radius:12px;background:var(--hov);font-weight:600}.trg-d.od{background:#d13438;color:#fff;font-size:calc(14px*var(--z,1));padding:4px 12px}.trg-s.dn{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#1b7a3d;border-color:#8cc9a0;background:rgba(27,122,61,.08);flex:1.3}.dk .trg-s.dn{color:#86efac;border-color:#2f6b45}.trg-s{min-width:0;white-space:nowrap}.trg-l{padding:3px 10px;border-radius:12px;border:1px solid var(--ln)}.trg-n{font-size:calc(13px*var(--z,1));color:var(--sub);line-height:1.4}
 .trg-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.trg-b{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;border:1.5px solid var(--ln);border-radius:14px;background:var(--card);color:var(--tx);cursor:pointer;font:inherit;padding:8px;overflow:hidden}.trg-b b{font-size:calc(17px*var(--z,1));color:var(--acc)}.trg-b span{font-size:calc(12px*var(--z,1));color:var(--sub)}.trg-b:active{transform:scale(.97);background:var(--hov)}
 .trg-b input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .trg-f{display:flex;gap:8px}.trg-s{flex:1;border:1px solid var(--ln);background:transparent;color:var(--tx);border-radius:12px;padding:12px 6px;font:inherit;font-size:calc(14px*var(--z,1));cursor:pointer}.trg-s.ok{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}.trg-s.del{flex:0 0 52px;color:#d13438}.trg-s:disabled{opacity:.35}
@@ -4386,9 +4421,10 @@ function listDragInit(app) {
 // ----- позиция всплывающего меню: всегда целиком в окне + барабаны времени -----
 /* телефон: окно срока/напоминания не должно уходить за край экрана (календарь на 6 строк, «Готово» внизу) */
 function fitDtpMob(pop) {
-  if (!/\b(rmd|dtp|rep)\b/.test(pop.className)) return;
+  const bl = !!pop.querySelector(".blw"); if (!bl && !/\b(rmd|dtp|rep)\b/.test(pop.className)) return;
   const vv = window.visualViewport, vh = Math.round(vv ? vv.height : innerHeight), m = 8, set = (k, v) => pop.style.setProperty(k, v, "important");
   set("max-height", (vh - 2 * m) + "px"); set("overflow-y", "auto"); set("overscroll-behavior", "contain");
+  if (bl) { set("left", m + "px"); set("right", m + "px"); set("width", "auto"); set("top", "64px"); set("bottom", "auto"); set("max-height", (vh - 64 - 84) + "px"); return; }
   const r = pop.getBoundingClientRect();
   if (r.bottom > vh - m || r.top < m) { set("top", Math.max(m, vh - m - r.height) + "px"); set("bottom", "auto"); }
 }
@@ -4791,7 +4827,7 @@ function qaHTML() {
   const qin = !ui.qa.shown; ui.qa.shown = true;
   const q = ui.qa, di = dueInfo({ due: q.due, done: false });
   const chip = (svg, label, attrs, on) => '<button type="button" class="qchip ' + (on ? "on" : "") + '" ' + attrs + ">" + ic(svg, 16) + "<span>" + label + "</span></button>";
-  return '<div class="qa-back' + (qin ? " qin" : "") + '" data-a="qaclose"><form id="qaform" class="qa" autocomplete="off"><div class="qrow"><div class="rad" style="pointer-events:none"></div><input id="qa-input" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" name="qa_task_text" data-lpignore="true" data-form-type="other" placeholder="Добавить задачу" value="' + esc(ui.qaText || "") + '">' + micBtn("qamic") + '<button class="qsend' + ((ui.qaText || "").trim() ? " on" : "") + '" type="submit" title="Добавить">' + ic("up", 20) + '</button></div><div class="qchips">' +
+  return '<div class="qa-back' + (qin ? " qin" : "") + '" data-a="qaclose"><form id="qaform" class="qa" autocomplete="off"><div class="qrow"><div class="rad" style="pointer-events:none"></div><input id="qa-input" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" name="qa_task_text" data-lpignore="true" data-form-type="other" placeholder="Добавить задачу" value="' + esc(ui.qaText || "") + '">' + micBtn("qamic") + '<button class="qsend' + ((ui.qaText || "").trim() ? " on" : "") + '" type="submit" title="Добавить">' + ic("up", 20) + '</button></div><div id="und-qa">' + undHTML(ui.qaText, q, "qa") + '</div><div class="qchips">' +
     chip("cal", di ? di.txt : "Задать дату выполнения", 'data-a="pop" data-p="due" data-id="__qa"', !!q.due) +
     chip("bell", q.remind_at ? esc(fmtRemind(q.remind_at).replace("Напомнить в ", "")) : "Напомнить", 'data-a="pop" data-p="remind" data-id="__qa"', !!q.remind_at) +
     chip("repeat", q.repeat_rule ? esc(repeatText(q.repeat_rule)) : "Повтор", 'data-a="pop" data-p="repeat" data-id="__qa"', !!q.repeat_rule) +
@@ -5134,6 +5170,17 @@ function noteFullHTML() {
   const t = S.tasks[selId];
   return '<style>#body{visibility:hidden}</style><div class="nfull"><div class="nh"><button class="ibtn" data-a="notefullclose">' + ic("arrowl", 22) + "</button><span>" + esc(t.title) + '</span></div><div class="rtw">' + rteBar(true) + rteEd("d-notef", t) + "</div>" + noteLinksHTML(t.note) + '<div class="nb">Создано ' + esc(fmtShort(t.created_at)) + "</div></div>";
 }
+function bellHTML() {   // что будет и что пропущено
+  const now = Date.now(), all = Object.values(S.tasks).filter(t => t.remind_at && !t.done && !inArch(t)), at = t => +new Date(t.remind_at);
+  const up = all.filter(t => at(t) >= now).sort((a, b) => at(a) - at(b)), old = all.filter(t => at(t) < now).sort((a, b) => at(b) - at(a)), t0 = todayISO(), t1 = addDays(t0, 1);
+  const dayN = t => { const d = isoLocal(new Date(t.remind_at)); return d === t0 ? "Сегодня" : d === t1 ? "Завтра" : d === addDays(t0, -1) ? "Вчера" : dShort(d); };
+  const row = (t, miss) => { const l = S.lists[t.list_id]; return '<div class="bl' + (miss ? " miss" : "") + '" data-a="blopen" data-id="' + t.id + '"><b>' + hm(minOf(t.remind_at)) + "</b><div><span>" + esc(t.title) + "</span><small>" + [miss ? dayN(t) : "", l ? esc(l.name) : "", t.remind_rep ? RREP[t.remind_rep] : t.repeat_rule ? esc(repeatText(t.repeat_rule)) : ""].filter(Boolean).join(", ") + "</small></div>" +
+    (miss ? '<button data-a="blsnz" data-id="' + t.id + '" title="Напомнить через час">+1 час</button><button data-a="bldone" data-id="' + t.id + '" title="Отметить выполненным">' + ic("check", 15) + "</button>" : "") + "</div>"; };
+  let h = "", g = ""; up.slice(0, 8).forEach(t => { const n = dayN(t); if (n !== g) { h += '<div class="bl-h">' + n + "</div>"; g = n; } h += row(t); });
+  if (up.length > 8) h += '<div class="bl-m">Позже ещё ' + (up.length - 8) + "</div>";
+  if (old.length) h += '<div class="bl-h bad">Пропущено ' + old.length + "</div>" + old.slice(0, 6).map(t => row(t, 1)).join("") + (old.length > 6 ? '<div class="bl-m">Более старых ещё ' + (old.length - 6) + "</div>" : "");
+  return '<div class="blw">' + (h || '<div class="bl-m" style="padding:14px 0">Напоминаний нет. Поставить можно в карточке дела, строка «Напомнить», или прямо в тексте: «позвонить в 18:00».</div>') + "</div>";
+}
 function popHTML() {
   const p = ui.pop; if (!p) return "";
   const t = p.id === "__qa" || p.id === "__dd" ? draftOf(p.id) : p.id && S.tasks[p.id], it = (k, label, extra, cls, r) => '<div class="pi ' + (cls || "") + '" data-a="pa" data-k="' + k + '" ' + (extra || "") + ">" + label + (r ? '<span class="r">' + r + "</span>" : "") + "</div>";
@@ -5150,7 +5197,7 @@ function popHTML() {
   else switch (p.type) {
     case "mmenu": {
       const L = p.id && S.lists[p.id];
-      h = (L ? im("l_rename", "pen", "Переименовать список") + im("l_icon", "smile", "Сменить значок") + im("l_colorpop", "palette", "Изменить цвет") + im("l_grouppop", "fmove", "Переместить в группу…") + im("l_dup", "copy", "Дублировать список") + im("l_mvsec", "fmove", "Перенести в раздел…") + im("l_arch", "inbox", L.group_name === ARCH ? "Вернуть из архива" : "В архив") + im("l_deldone", "ccheck", "Удалить завершённые") + im("l_del", "trash", "Удалить список", "danger") + '<div class="psep"></div>' : "") +
+      h = (L ? im("l_rename", "pen", "Название, значок, цвет, группа…") + im("l_dup", "copy", "Дублировать список") + im("l_mvsec", "fmove", "Перенести в раздел…") + im("l_arch", "inbox", L.group_name === ARCH ? "Вернуть из архива" : "В архив") + im("l_deldone", "ccheck", "Удалить завершённые") + im("l_del", "trash", "Удалить список", "danger") + '<div class="psep"></div>' : "") +
         (view !== "search" ? im("subs_mode", "list", PR.subs === "top" ? "Показать подзадачи" : "Скрыть подзадачи (только главные)") + im("gridtog", "grid", PR.grid[view] ? "Показать списком" : "Показать сеткой") : "") +
         '<div class="psep"></div>' + im("sync", "repeat", "Синхронизировать") + im("settings", "gear", "Настройки");
       break;
@@ -5173,7 +5220,7 @@ function popHTML() {
     }
     case "sort": { const s = getSort(view); h = '<div class="ptitle">Сортировать по</div>' + Object.keys(SORTS).map(k => it("sort", SORTS[k].n, 'data-v="' + k + '"', s.by === k ? "cur" : "", s.by === k ? (s.dir === 1 ? "↑" : "↓") : "")).join("") + (PR.sort[view] ? '<div class="psep"></div>' + it("sortclr", "Сбросить сортировку") : ""); break; }
     case "group": { const g = getGroup(view); h = '<div class="ptitle">Группировать</div>' + Object.keys(GROUPS).filter(k => k !== "list" || view.indexOf("list:") !== 0).map(k => it("group", GROUPS[k], 'data-v="' + k + '"', g === k ? "cur" : "", g === k ? "✓" : "")).join(""); break; }
-    case "listmenu": h = im("l_rename", "pen", "Переименовать список") + im("l_icon", "smile", "Сменить значок") + im("l_colorpop", "palette", "Изменить цвет") + im("l_grouppop", "fmove", "Переместить в группу…") + '<div class="psep"></div>' + im("l_dup", "copy", "Дублировать список") + im("l_mvsec", "fmove", "Перенести в раздел…") + im("l_arch", "inbox", S.lists[p.id] && S.lists[p.id].group_name === ARCH ? "Вернуть из архива" : "В архив") + im("l_print", "print", "Напечатать список") + im("l_deldone", "ccheck", "Удалить завершённые") + '<div class="psep"></div>' + im("l_del", "trash", "Удалить список", "danger"); break;
+    case "listmenu": h = im("l_rename", "pen", "Название, значок, цвет, группа…") + '<div class="psep"></div>' + im("l_dup", "copy", "Дублировать список") + im("l_mvsec", "fmove", "Перенести в раздел…") + im("l_arch", "inbox", S.lists[p.id] && S.lists[p.id].group_name === ARCH ? "Вернуть из архива" : "В архив") + im("l_print", "print", "Напечатать список") + im("l_deldone", "ccheck", "Удалить завершённые") + '<div class="psep"></div>' + im("l_del", "trash", "Удалить список", "danger"); break;
     case "icon": h = '<div class="ptitle">Значок списка</div><div class="pform emg">' + ["📋","📝","✅","⭐","🔥","💼","🏠","🛒","💰","📞","📧","📅","⏰","🎯","🚀","💡","📚","🎓","🛠️","⚙️","🔧","⚡","🏗️","📐","📊","📈","🧾","📦","🚚","✈️","🚗","🏋️","🍎","☕","❤️","🎁","🎉","🧠","🔒","🌱","🐾","🎵","🎮","🧹","💊","🩺","👥","🕷️"].map(e => '<button class="eb" data-a="pa" data-k="l_icon" ' + idA + ' data-v="' + e + '">' + e + "</button>").join("") + "</div>" + it("l_iconc", "Свой эмодзи…", idA) + it("l_icon", "Без значка", idA + ' data-v=""'); break;
     case "color": h = '<div class="ptitle">Цвет списка</div><div class="pform">' + ACCENTS.map(c => '<button class="sw" style="background:' + c + '" data-a="pa" data-k="l_color" ' + idA + ' data-v="' + c + '"></button>').join("") + "</div>" + it("l_color", "По умолчанию", idA + ' data-v=""'); break;
     case "move": {
@@ -5208,7 +5255,7 @@ function popHTML() {
         ls.map(l => it("ng_tog", (sel[l.id] ? "☑ " : "☐ ") + (l.icon ? esc(l.icon) + " " : "") + esc(l.name) + (l.group_name ? ' <span style="opacity:.55">· ' + esc(l.group_name) + "</span>" : ""), 'data-v="' + l.id + '"')).join("") + '</div><div class="pform" style="padding:6px 12px 10px"><button class="btn" style="flex:1" data-a="pa" data-k="ng_ok">Создать группу</button></div>';
       break;
     }
-    case "bell": h = '<div class="ptitle">Напоминания</div>' + (ui.alerts.length ? ui.alerts.slice(0, 12).map((a, i) => it("alert", esc(a.title), 'data-id="' + a.id + '" data-i="' + i + '"', "", esc(fmtShort(a.at)))).join("") + '<div class="psep"></div>' + it("alertsclr", "Очистить") : '<div class="ptext" style="color:var(--sub)">Пока ничего не сработало. Напоминания приходят, пока открыто приложение; позже подключим Telegram.</div>'); break;
+    case "bell": h = bellHTML(); ui.alerts = []; setTimeout(() => { const e = $("bellbadge"); if (e) e.style.display = "none"; }, 0); break;
     case "acct": h = '<div class="ptext"><b>' + esc(S.user ? S.user.email : "") + "</b>" + (isLite() ? '<br><small style="opacity:.65">Режим: только задачи</small>' : "") + "</div>" + it("settings", "Настройки") + it("apkdl", "Скачать приложение (APK)") + it("trdl", "Установить «Мои траты»") + it("export", "Скачать копию (JSON)") + '<div class="psep"></div>' + it("logout", "Выйти", "", "danger"); break;
     case "help": h = '<div class="ptitle">Умный ввод</div><div class="ptext"><b>завтра, послезавтра, сегодня</b><br><b>в пятницу</b>, <b>через 3 дня</b>, <b>25.12</b><br><b>в 18:00</b> — напоминание<br><b>каждый день</b>, <b>по будням</b>, <b>ежемесячно</b><br><b>~30м</b>, <b>1.5ч</b> — сколько займёт<br><b>#зал</b> — в список (или категория)<br><b>!</b> — важное</div><div class="psep"></div><div class="ptitle">Клавиши</div><div class="ptext">Enter — добавить · Esc — закрыть панель<br>ПКМ по задаче — быстрое меню<br>Перетащите задачу на список в левой панели</div>'; break;
   }
@@ -5876,6 +5923,26 @@ function mvRead() {
   M.rows.forEach((r, i) => { const c = $("mv-c-" + i), k = $("mv-k-" + i), t = $("mv-t-" + i); if (c) r.on = c.checked; if (k) r.kind = k.value; if (t) r.tags = t.value; });
   const a = $("mv-arch"); if (a) M.arch = a.checked;
 }
+const LICO = [["Дом и быт", "🏠 🛒 🧹 🔧 🛠️ 🔨 💡 🔑 🛋️ 🛏️ 🚿 🧺 🪴 🌱 🌻 🐾 🐱 🐶 👶 👥"], ["Работа и учёба", "💼 📋 📝 ✅ 📌 📎 🗂️ 📁 📅 ⏰ 📞 📧 💬 💻 🖥️ 🖨️ 📐 📏 ⚙️ ⚡ 🔌 🔋 🏗️ 🏭 📊 📈 🧾 📦 🚚 🎓 📚 📖 ✏️ 🧠 🔬"], ["Деньги и цели", "💰 💳 🏦 🎯 🚀 ⭐ 🔥 🏆 💎 🔒 🛡️ 📜"], ["Здоровье и еда", "💊 🩺 🦷 ❤️ 🏋️ 🏃 🚴 🧘 🍎 🥦 🍕 🍳 🎂 ☕ 🍷"], ["Отдых и поездки", "✈️ 🏖️ 🏔️ 🏕️ 🎒 🧳 🗺️ 🚗 🚌 🚲 ⛽ 🎬 📺 🎵 🎧 🎸 🎮 🎲 📷 🎨 🎁 🎉 🎄 ⚽ 🎣 💍 👕 💇"]].map(x => [x[0], x[1].split(" ")]);
+const nlPick = (a, sel) => { a.closest(".nl").querySelectorAll(sel).forEach(x => x.classList.toggle("on", x === a)); };
+function nlOpen(l) { ui.nl = { id: l.id, name: l.name, icon: l.icon || "", color: l.color || null, group: l.group_name || null, ng: null }; }
+function nlSave() {
+  const N = ui.nl; if (!N) return; const name = (N.name || "").trim(); if (!name) { const e = $("nl-n"); if (e) e.focus(); toast("Напиши название списка"); return; }
+  const f = { name, icon: N.icon || "", color: N.color, group_name: N.ng != null ? N.ng.trim() || null : N.group };
+  if (N.id && S.lists[N.id]) { const ch = (S.lists[N.id].color || null) !== f.color; Object.assign(S.lists[N.id], f); if (ch && f.color && TH.nolc) { TH.nolc = 0; saveTheme(); } mark("lists", N.id, "u"); }
+  else { const l = Object.assign({ id: uid(), position: listsArr().length, created_at: nowISO() }, f, { icon: f.icon || "🗂️" }); S.lists[l.id] = l; mark("lists", l.id, "u"); ui.left = false; goView("list:" + l.id); }
+  ui.nl = null; render();
+}
+function nlHTML() {
+  const N = ui.nl; if (!N) return ""; const gs = [...new Set(listsArr().map(l => l.group_name).filter(Boolean))].filter(g => g !== ARCH || N.group === ARCH), known = LICO.some(g => g[1].indexOf(N.icon) >= 0);
+  const chip = (act, v, on, t) => '<button type="button" class="nl-g' + (on ? " on" : "") + '" data-a="' + act + '" data-v="' + esc(v) + '">' + t + "</button>";
+  return '<div class="ovl nlo" data-a="nlovl"><form id="nlform" class="sheet nl" autocomplete="off"><div class="trg-h"><b>' + (N.id ? "Список" : "Новый список") + '</b><span style="flex:1"></span><button type="button" class="ibtn" data-a="nlx" title="Закрыть (Esc)">' + ic("x", 22) + '</button></div>' +
+    '<input id="nl-n" placeholder="Название" maxlength="80" enterkeyhint="done" value="' + esc(N.name) + '"><div class="nl-s">' +
+    '<h4>Значок</h4><div class="nl-is">' + LICO.map(g => "<small>" + g[0] + "</small>" + g[1].map(e => '<button type="button" class="nl-i' + (e === N.icon ? " on" : "") + '" data-a="nli" data-v="' + e + '">' + e + "</button>").join("")).join("") + '</div><label class="nl-own">Свой эмодзи<input id="nl-c" maxlength="8" value="' + (known ? "" : esc(N.icon)) + '"></label>' +
+    '<h4>Цвет</h4><div class="nl-cs"><button type="button" class="nl-c no' + (N.color ? "" : " on") + '" data-a="nlc" data-v="" title="Как в теме"></button>' + ACCENTS.map(c => '<button type="button" class="nl-c' + (N.color === c ? " on" : "") + '" data-a="nlc" data-v="' + c + '" style="background:' + c + '"></button>').join("") + "</div>" +
+    '<h4>Группа</h4><div class="nl-gs">' + chip("nlg", "", !N.group && N.ng == null, "Без группы") + gs.map(g => chip("nlg", g, N.group === g && N.ng == null, esc(g))).join("") + (N.ng == null ? chip("nlng", "", false, "+ Новая") : '<input id="nl-g" placeholder="Название группы" maxlength="40" value="' + esc(N.ng) + '">') + "</div></div>" +
+    '<div class="nl-f"><button type="button" class="btn ghost" data-a="nlx">Отмена</button><button type="submit" class="btn">' + (N.id ? "Сохранить" : "Создать") + "</button></div></form></div>";
+}
 function mvHTML() {
   const M = ui.mv; if (!M) return "";
   const hl = M.target === "health", n = M.rows.filter(r => r.on).length;
@@ -5894,13 +5961,13 @@ function triageHTML() {
   const lst = t.list_id && S.lists[t.list_id] ? S.lists[t.list_id].name : "", od = t.due && t.due < today;
   const dd = n => { const d = parseISO(n); return WDS[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()].slice(0, 3); };
   const b = (k, lab, sub, cls) => '<button class="trg-b ' + (cls || "") + '" data-a="trgset" data-k="' + k + '"><b>' + lab + "</b>" + (sub ? "<span>" + sub + "</span>" : "") + "</button>";
-  const due = t.due ? '<span class="trg-d' + (od ? " od" : "") + '">' + (od ? "Просрочено · " : "Срок · ") + dd(t.due) + "</span>" : '<span class="trg-d">Без срока</span>';
+  const due = t.due ? '<span class="trg-d' + (od ? " od" : "") + '">' + (od ? "Просрочено на " + (n => n + (n % 10 === 1 && n % 100 !== 11 ? " день" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? " дня" : " дней"))(Math.round((parseISO(today) - parseISO(t.due)) / 864e5)) + " · " : "Срок · ") + dd(t.due) + "</span>" : '<span class="trg-d">Без срока</span>';
   return '<div class="ovl trg" data-a="trgovl"><div class="sheet trgs">' + hdr((T.i + 1) + " из " + N) + '<div class="trg-bar"><i style="width:' + Math.round(T.i / N * 100) + '%"></i></div>' +
     '<div class="trg-card"><div class="trg-t">' + esc(t.title) + '</div><div class="trg-m">' + due + (lst ? '<span class="trg-l">' + esc(lst) + "</span>" : "") + (t.starred ? "<span>★</span>" : "") + ((t.steps || []).length ? "<span>☑ " + t.steps.filter(x => x.d).length + "/" + t.steps.length + "</span>" : "") + "</div>" +
     (t.note ? '<div class="trg-n">' + esc(String(t.note).slice(0, 160)) + "</div>" : "") + "</div>" +
     '<div class="trg-g">' + b("today", "Сегодня", dd(today)) + b("tom", "Завтра", dd(addDays(today, 1))) + b("week", "Пн", dd(nextMonday())) + b("d7", "Через нед.", dd(addDays(today, 7))) +
     '<label class="trg-b"><b>Дата…</b><span>выбрать</span><input type="date" id="trg-date" min=""></label>' + b("clear", "Без срока", "убрать срок") + "</div>" +
-    '<div class="trg-f"><button class="trg-s" data-a="trgback"' + (T.i === 0 ? " disabled" : "") + '>↶ Назад</button><button class="trg-s" data-a="trgskip">Дальше →</button><button class="trg-s ok" data-a="trgset" data-k="done">✓ Готово</button><button class="trg-s del" data-a="trgset" data-k="del" title="Удалить">' + ic("trash", 18) + "</button></div></div></div>";
+    '<div class="trg-f"><button class="trg-s" data-a="trgback"' + (T.i === 0 ? " disabled" : "") + '>↶ Назад</button><button class="trg-s dn" data-a="trgset" data-k="done" title="Дело сделано, закрыть его (клавиша D)">' + ic("check", 16) + '<span>Выполнено</span></button><button class="trg-s ok" data-a="trgskip" title="Оставить как есть и перейти к следующему (→)">Дальше</button><button class="trg-s del" data-a="trgset" data-k="del" title="Удалить">' + ic("trash", 18) + "</button></div></div></div>";
 }
 function ritualHTML() {
   if (!ui.rit || isLite()) return ""; const d = ritData(), eo = t => t.est_minutes || 30, sum = arr => arr.reduce((x, t) => x + eo(t), 0), est = sum(d.tod), cap = capacityMin(), noEst = d.tod.filter(t => !t.est_minutes).length;
@@ -6017,7 +6084,7 @@ function appHTML() {
     for (let i = items.length - 1; i >= 0; i--) if (hid(items[i])) items.splice(i, 1);
     for (let i = done.length - 1; i >= 0; i--) if (hid(done[i])) done.splice(i, 1); }
   done.sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")));
-  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "today" ? todayMainHTML(viewInfo(), TDD) : view === "day" ? dayMainHTML(viewInfo()) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "trk" ? trkMainHTML(viewInfo()) : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "pers" ? (PLM ? PLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Личный план»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + dsheetHTML() + ritualHTML() + triageHTML() + mvHTML() + tmeHTML();
+  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "today" ? todayMainHTML(viewInfo(), TDD) : view === "day" ? dayMainHTML(viewInfo()) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "trk" ? trkMainHTML(viewInfo()) : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "pers" ? (PLM ? PLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Личный план»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + dsheetHTML() + ritualHTML() + triageHTML() + nlHTML() + mvHTML() + tmeHTML();
 }
 function renderSoon() { if (down) { want = true; return; } render(); }
 function morphKeep(o, n, keep, nk) {
@@ -6353,7 +6420,7 @@ function exportJson() {
 
 /* ----- кнопка «Назад» на телефоне: закрывает верхний слой (меню, карточку, шторку…), а не приложение ----- */
 let hDepth = 0, hSkip = 0, fDown = false;   // fDown: палец на экране — историю не трогаем (Chrome считает записи без жеста «пропускаемыми», и «Назад» выкидывало из приложения после долгого тапа)
-const layerDepth = () => !isMobile() || !S.user ? 0 : (FVW ? 1 : 0) + (view === "files" && ui.fm ? 1 : 0) + (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
+const layerDepth = () => !isMobile() || !S.user ? 0 : (FVW ? 1 : 0) + (view === "files" && ui.fm ? 1 : 0) + (ui.nl ? 1 : 0) + (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
 function innerLayers() { return innerLayers0() + (ui.settings && !ui.smenu ? 1 : 0); }   // подраздел настроек — свой слой «Назад»
 function innerLayers0() {
   if (view === "goals" && GLM && !ui.left) return GLM.layers();
@@ -6387,7 +6454,7 @@ function onBack() {
   if (hSkip > 0) { hSkip--; return; }
   if (hDepth > 0) hDepth--;
   if (innerBack()) { render(); return; }
-  if (FVW) FVW.close(); else if (view === "files" && ui.fm) ui.fm = null; else if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.dsheet) ui.dsheet = null; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
+  if (FVW) FVW.close(); else if (ui.nl) ui.nl = null; else if (view === "files" && ui.fm) ui.fm = null; else if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.dsheet) ui.dsheet = null; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
   else if (selId) { if (fastClose()) return; selId = null; } else if (ui.msearch) { acts.msclose(); return; } else if (!ui.left) { if (menuSlideOpen()) return; ui.left = true; }
   render();
 }
@@ -6499,11 +6566,14 @@ const acts = {
   sortclr() { delete PR.sort[view]; savePrefs(); closePop(); render(); },
   qclear() { ui.q = ""; if (view === "search") view = prevView || HOME(); render(); const q = $("q"); if (q) q.focus(); },
   newlist() {
-    const name = prompt("Название списка"); if (!name || !name.trim()) return;
-    const icon = prompt("Значок (эмодзи), можно пропустить", "🗂️"); if (icon === null) return;
-    const l = { id: uid(), name: name.trim(), icon: (icon || "").trim() || "🗂️", position: listsArr().length, created_at: nowISO(), group_name: null, color: null };
-    S.lists[l.id] = l; mark("lists", l.id, "u"); goView("list:" + l.id); render();
+    ui.nl = { id: null, name: "", icon: "🗂️", color: null, group: null, ng: null }; ui.left = isMobile() ? ui.left : false; closePop(); render(); const e = $("nl-n"); if (e) e.focus();
   },
+  nlx() { ui.nl = null; render(); },
+  nlovl(a, e) { if (e.target === a) { ui.nl = null; render(); } },
+  nli(a) { ui.nl.icon = a.dataset.v; nlPick(a, ".nl-i"); const c = $("nl-c"); if (c) c.value = ""; },
+  nlc(a) { ui.nl.color = a.dataset.v || null; nlPick(a, ".nl-c"); },
+  nlg(a) { ui.nl.ng = null; ui.nl.group = a.dataset.v || null; render(); },
+  nlng() { ui.nl.ng = ""; render(); const e = $("nl-g"); if (e) e.focus(); },
   newgroup() {
     if (view.indexOf("list:") !== 0) return toast("Откройте список и выберите «⋯ → Переместить в группу…», либо нажмите сюда внутри нужного списка");
     const name = prompt("Название новой группы"); if (!name || !name.trim()) return;
@@ -6688,8 +6758,8 @@ const acts = {
       case "sort": { const cur = PR.sort[view]; PR.sort[view] = cur && cur.by === v ? { by: v, dir: -cur.dir } : { by: v, dir: SORTS[v].dir }; savePrefs(); break; }
       case "sortclr": delete PR.sort[view]; savePrefs(); break;
       case "group": PR.group[view] = v; savePrefs(); break;
-      case "l_rename": { const n = prompt("Название списка", l.name); if (n && n.trim()) { l.name = n.trim(); mark("lists", id, "u"); } break; }
-      case "l_icon": if (v === undefined) return sub("icon"); l.icon = v; mark("lists", id, "u"); break;
+      case "l_rename": nlOpen(l); break;
+      case "l_icon": if (v === undefined) { nlOpen(l); break; } l.icon = v; mark("lists", id, "u"); break;
       case "l_iconc": { const n = prompt("Свой значок (эмодзи)", l.icon || ""); if (n !== null) { l.icon = n.trim(); mark("lists", id, "u"); } break; }
       case "l_colorpop": return sub("color");
       case "l_grouppop": return sub("move");
@@ -8068,6 +8138,7 @@ function init() {
   });
   app.addEventListener("submit", e => {                 // Enter / кнопка «отправить» на экранной клавиатуре
     e.preventDefault(); const id = e.target.id;
+    if (id === "nlform") { nlSave(); return; }
     if (id === "addform") addFromInput($("newtask"));
     else if (id === "qaform") submitQA();
     else if (e.target.classList && e.target.classList.contains("subadd")) subSubmit(e.target);
@@ -8128,14 +8199,17 @@ function init() {
   });
   let qt;
   app.addEventListener("input", e => {
-    if (e.target.id === "newtask") { (ui.dd || (ui.dd = newDD())).text = e.target.value; }
+    if (e.target.id === "newtask") { (ui.dd || (ui.dd = newDD())).text = e.target.value; undDraw("nt"); }
     if (e.target.id && e.target.id.indexOf("jr-") === 0) { jrInput(e.target); return; }
     if (e.target.id && e.target.id.indexOf("nu-") === 0) { nuInput(e.target); return; }
     if (e.target.id === "fq") { ui.fq = e.target.value; clearTimeout(qt); qt = setTimeout(renderSoon, 130); return; }
+    if (ui.nl && e.target.id === "nl-n") { ui.nl.name = e.target.value; return; }
+    if (ui.nl && e.target.id === "nl-g") { ui.nl.ng = e.target.value; return; }
+    if (ui.nl && e.target.id === "nl-c") { const v = e.target.value.trim(); if (v) { ui.nl.icon = v; document.querySelectorAll(".nl-i.on").forEach(x => x.classList.remove("on")); } return; }
     if (e.target.id === "ds-q") { dayInput("ds-q", e.target.value); return; }
     if (e.target.id === "b24-url") { ui.b24v = e.target.value; return; }
     if (e.target.id === "lnc-t") { if (/^\d{2}:\d{2}$/.test(e.target.value)) { LNC.t = e.target.value; lncSave(); } return; }
-    if (e.target.id === "qa-input") { ui.qaText = e.target.value; const sb = document.querySelector(".qsend"); if (sb) sb.classList.toggle("on", !!e.target.value.trim()); return; }   // черновик текста не теряется при выборе даты/времени
+    if (e.target.id === "qa-input") { ui.qaText = e.target.value; const sb = document.querySelector(".qsend"); if (sb) sb.classList.toggle("on", !!e.target.value.trim()); undDraw("qa"); return; }   // черновик текста не теряется при выборе даты/времени
     if (e.target.id !== "q") return;
     const v = e.target.value; ui.q = v;
     if (v && view !== "search") { prevView = view; view = "search"; selId = null; }
@@ -8176,6 +8250,7 @@ function init() {
   function escView() {
     if (ui.pop || FVW || document.querySelector(".lbox")) return false;
     if (TM.ed) { const v = i => ($(i) || {}).value || "", t0 = TM.ed.id && TM.tasks.find(x => x.id === TM.ed.id), ch = t0 ? v("tme-t") !== t0.title || v("tme-n") !== (t0.note || "") || v("tme-d") !== (t0.due || "") : v("tme-t") || v("tme-n"); if (ch && !confirm("Закрыть без сохранения?")) return true; TM.ed = null; render(); return true; }
+    if (ui.nl) { ui.nl = null; render(); return true; }
     if (ui.mv && !ui.mv.busy) { ui.mv = null; render(); return true; }
     if (ui.dsheet) { ui.dsheet = null; render(); return true; }
     if (ui.rit) { acts.ritclose(); return true; }
