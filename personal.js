@@ -47,7 +47,7 @@ window.PERS_INIT = function (X) {
   function queuedAnywhere() { const s = new Set(); Object.keys(P.cache).forEach(m => { const w = P.cache[m]; Object.keys(w.d).forEach(dd => (w.d[dd].q || []).forEach(id => { const t = S.tasks[id]; if (t && !t.done) s.add(id); })); }); return s; }
   function flow(d) {
     const D = dget(d), today = todayISO(), now = d === today ? nowMin() : d < today ? 1441 : 0, f = D.f || [];
-    const onT = Object.values(S.tasks).filter(t => t.plan_start && !t.done && X.dayOf(t.plan_start) === d).map(t => { const s = X.minOf(t.plan_start); return [s, s + dur(t), t.id]; }), pl = new Set(onT.map(x => x[2]));
+    const onT = Object.values(S.tasks).filter(t => t.plan_start && !t.done && X.dayOf(t.plan_start) === d).map(t => { const s = X.minOf(t.plan_start); return [s, s + dur(t), t.id]; }).concat(X.hab(d)), pl = new Set(onT.map(x => x[2]));
     let ws = wn(d).map(x => [Math.max(x[0], now), x[1]]); onT.forEach(b => { const o = []; ws.forEach(x => { if (b[1] <= x[0] || b[0] >= x[1]) return o.push(x); if (b[0] > x[0]) o.push([x[0], b[0]]); if (b[1] < x[1]) o.push([b[1], x[1]]); }); ws = o; }); ws = ws.filter(x => x[1] - x[0] >= 5);
     const tasks = qOf(d), open = tasks.filter(t => !t.done && !pl.has(t.id)).sort((a, b) => (f.includes(b.id) ? 1 : 0) - (f.includes(a.id) ? 1 : 0)), done = tasks.filter(t => t.done);
     let wi = 0, cur = ws.length ? ws[0][0] : 0; const rows = [];

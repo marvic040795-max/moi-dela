@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "26.12 10:41";
+const BUILD = "26.12 11:00";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -90,7 +90,7 @@ const isMobile = () => _vw <= 760;
 const MONS = ["янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."];
 const dateLong = d => WDS[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
 const nextMonday = () => addDays(today, ((8 - parseISO(today).getDay()) % 7) || 7);
-const fmtShort = iso => { const d = new Date(iso); return WDS[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]; };
+const fmtShort = iso => dateLong(new Date(iso));   // год — если не текущий
 const fmtEst = m => m >= 480 && m % 480 === 0 ? (m / 480) + " дн" : m >= 60 ? String(Math.round(m / 6) / 10).replace(".", ",") + " ч" : m + " мин";
 const localDate = iso => iso ? isoLocal(new Date(iso)) : "";
 const toLocalInput = iso => { const d = new Date(iso); return isoLocal(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
@@ -271,7 +271,7 @@ if (view === "planned" || view === "myday" || view === "today") view = "all";   
 try { if (sessionStorage.getItem("mytasks_td")) view = "today"; } catch (e) {}   // но обновление страницы в этой же вкладке экран не сбрасывает
 try { const _ap = new URLSearchParams(location.search).get("app"); if (_ap === "journal" || _ap === "food") view = _ap; else if (_ap === "tasks" && (view === "journal" || view === "food")) view = "planned"; } catch (e) {}   // три ярлыка: ?app=journal|food|tasks
 const HOME = () => { const l = listsArr().filter(x => x.group_name !== ARCH)[0]; return l ? "list:" + l.id : "all"; };
-const ui = { qa: null, msearch: false, left: false, settings: false, limit: 300, doneLimit: 30, msg: "", msgOk: true, busy: false, q: "", pop: null, sugg: false, alerts: [], gcol: {}, day: null, dsheet: null };
+const ui = { qa: null, msearch: false, left: false, settings: false, limit: 300, doneLimit: 30, msg: "", msgOk: true, busy: false, q: "", pop: null, sugg: false, alerts: [], gcol: {} };
 let sync = { state: "ok", msg: "" };
 let rt = null, flushing = false, flushSeq = 0, loading = false, flushTimer = null, retryTimer = null, persistTimer = null, lastLoad = 0;
 let down = false, want = false;
@@ -1939,145 +1939,11 @@ async function loadDone() {
 const pad2 = n => String(n).padStart(2, "0");
 const hm = m => pad2(Math.floor(m / 60) % 24) + ":" + pad2(m % 60);
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
-const curDay = () => ui.day || todayISO();
+const capacityMin = () => Math.max(0, Math.floor((PR.dayEnd - PR.dayStart) * 60 * (1 - PR.reserve / 100) / 5) * 5);
 const minOf = iso => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
 const dayOf = iso => isoLocal(new Date(iso));
 const isoAt = (day, m) => { const d = parseISO(day); d.setHours(0, m, 0, 0); return d.toISOString(); };
-const parseHM = v => parseTimeText(v);
 const fmtDurM = m => m >= 60 ? Math.floor(m / 60) + " ч" + (m % 60 ? " " + (m % 60) + " м" : "") : m + " м";
-const DAYPX = () => isMobile() ? 56 : 46;
-let gFrom = 7, gTo = 20, noClickUntil = 0, drag = null;
-
-function defaultStart(day) {
-  const ws = PR.dayStart * 60;
-  if (day !== todayISO()) return ws;
-  const n = new Date(); return clampN(Math.ceil((n.getHours() * 60 + n.getMinutes()) / 15) * 15, ws, 1425);
-}
-const capacityMin = () => Math.max(0, Math.floor((PR.dayEnd - PR.dayStart) * 60 * (1 - PR.reserve / 100) / 5) * 5);
-
-/* ----- блоки дня ----- */
-function layoutCols(arr) {                       // пересекающиеся блоки делят ширину дорожки
-  arr.sort((a, b) => a.s - b.s || a.e - b.e);
-  let cluster = [], ends = [];
-  const close = () => { const n = ends.length; cluster.forEach(x => { x.n = n; }); cluster = []; ends = []; };
-  for (const x of arr) {
-    if (cluster.length && ends.every(e => e <= x.s)) close();
-    let c = ends.findIndex(e => e <= x.s); if (c < 0) { c = ends.length; ends.push(0); }
-    ends[c] = x.e; x.c = c; cluster.push(x);
-  }
-  close(); return arr;
-}
-function dayBlocks(day) {
-  const plan = [], fact = [];
-  for (const id in S.tasks) {
-    const t = S.tasks[id]; if (!t.plan_start || dayOf(t.plan_start) !== day) continue;
-    const s = minOf(t.plan_start), d = t.est_minutes || 30; plan.push({ k: "plan", id, t, s, e: Math.min(s + d, 1440), d, est: !!t.est_minutes });
-  }
-  for (const id in S.time_log) {
-    const l = S.time_log[id]; if (!l.start_at || dayOf(l.start_at) !== day) continue;
-    const s = minOf(l.start_at), e = Math.min(Math.max(s + Math.round((Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000), s + 5), 1440);
-    fact.push({ k: "log", id, l, s, e, d: e - s });
-  }
-  return { plan: layoutCols(plan), fact: layoutCols(fact) };
-}
-const candSub = t => [t.est_minutes ? "~" + fmtDurM(t.est_minutes) : "~30 м?", dueInfo(t) ? esc(dueInfo(t).txt) : ""].filter(Boolean).join(" · ");
-function dayCands(day, q) {
-  const out = [], ql = (q || "").trim().toLowerCase();
-  for (const id in S.tasks) {
-    const t = S.tasks[id]; if (t.done) continue;
-    if (t.plan_start && dayOf(t.plan_start) === day) continue;
-    let sc;
-    if (ql) { if (t.title.toLowerCase().indexOf(ql) < 0) continue; sc = 0; }
-    else if (t.status === "someday") continue;
-    else if (t.due && t.due < day) sc = 100 + Math.min(30, Math.round((parseISO(day) - parseISO(t.due)) / 864e5));
-    else if (t.due === day) sc = 80;
-    else if (t.my_day_date === day) sc = 60;
-    else continue;
-    if (t.starred) sc += 25;
-    out.push({ t, sc });
-  }
-  out.sort((a, b) => b.sc - a.sc || (a.t.est_minutes || 30) - (b.t.est_minutes || 30) || String(b.t.created_at).localeCompare(String(a.t.created_at)));
-  return out;
-}
-
-/* ----- HTML ----- */
-function blkHTML(b, px) {
-  const top = (b.s - gFrom * 60) * px / 60, h = Math.max((b.e - b.s) * px / 60, 16), plan = b.k === "plan";
-  const title = plan ? b.t.title : b.l.title, w = 100 / b.n;
-  const cls = "blk " + b.k + (plan && b.t.done ? " done" : "") + (h < 34 ? " sm" : "") + (plan && !b.est ? " noest" : "");
-  return '<div class="' + cls + '" data-a="blk" data-k="' + b.k + '" data-id="' + b.id + '" data-s="' + b.s + '" data-d="' + (b.e - b.s) + '" style="top:' + top + "px;height:" + h + "px;left:calc(" + b.c * w + "% + 1px);width:calc(" + w + '% - 3px)">' +
-    '<div class="bt">' + (plan && b.t.done ? "✓ " : "") + esc(title || "(без названия)") + '</div><div class="bm">' + hm(b.s) + "–" + hm(b.e) + " · " + fmtDurM(b.e - b.s) + (plan && !b.est ? " ?" : "") + "</div>" +
-    (!plan && b.l.note ? '<div class="bn">' + esc(b.l.note) + "</div>" : "") + '<div class="rz"></div></div>';
-}
-function dayMainHTML(vi) {
-  const day = curDay(), px = DAYPX(), bl = dayBlocks(day), today0 = todayISO(), isToday = day === today0;
-  let lo = PR.dayStart, hi = PR.dayEnd;
-  bl.plan.concat(bl.fact).forEach(b => { lo = Math.min(lo, Math.floor(b.s / 60)); hi = Math.max(hi, Math.ceil(b.e / 60)); });
-  gFrom = Math.max(0, lo - 1); gTo = Math.min(24, hi + 1);
-  const H = (gTo - gFrom) * px, d = parseISO(day);
-  const rel = isToday ? "Сегодня, " : day === addDays(today0, 1) ? "Завтра, " : day === addDays(today0, -1) ? "Вчера, " : "";
-  const label = rel + WDS[d.getDay()] + ", " + d.getDate() + " " + MONS[d.getMonth()];
-  const planM = bl.plan.reduce((s, b) => s + b.d, 0), factM = bl.fact.reduce((s, b) => s + b.d, 0), cap = capacityMin();
-  const cands = dayCands(day);
-  let axis = "";
-  for (let h = gFrom; h < gTo; h++) axis += '<div class="hlab" style="top:' + (h - gFrom) * px + 'px">' + pad2(h) + ":00</div>";
-  let now = ""; if (isToday) { const nm = new Date().getHours() * 60 + new Date().getMinutes(); if (nm >= gFrom * 60 && nm <= gTo * 60) now = '<div class="nowl" style="top:' + (nm - gFrom * 60) * px / 60 + 'px"></div>'; }
-  const candHTML = !isMobile() ? '<div class="cand"><div class="chd">Не распределено · ' + cands.length + '</div><div class="csub">Перетащите на сетку или нажмите</div>' +
-    (cands.length ? cands.slice(0, 60).map(c => '<div class="cit" data-k="cand" data-id="' + c.t.id + '" data-a="candtap" title="' + esc(c.t.title) + '"><span class="tx">' + esc(c.t.title) + '</span><span class="sub">' + candSub(c.t) + "</span></div>").join("") : '<div class="csub" style="padding:10px 4px">Всё распределено 🎉</div>') + "</div>" : "";
-  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi) +
-    '<div class="dayhead"><button class="ibtn" data-a="dprev" title="Предыдущий день">' + ic("arrowl", 20) + '</button><label class="dlab">' + esc(label) + '<input type="date" id="d-date" value="' + day + '"></label><button class="ibtn" data-a="dnext" title="Следующий день"><span style="display:flex;transform:scaleX(-1)">' + ic("arrowl", 20) + "</span></button>" +
-    (isToday ? "" : '<button class="tool" data-a="dtoday">Сегодня</button>') + '<span class="sp"></span>' +
-    (isMobile() ? '<button class="tool" data-a="candopen">' + ic("inbox", 16) + " " + cands.length + "</button>" : "") +
-    '<button class="tool" data-a="dauto" title="Подобрать задачи на день по важности и длительности">' + ic("bulb", 16) + '<span class="tl"> План на день</span></button>' +
-    '<button class="tool" data-a="drep" title="Выгрузить отчёт в Excel">' + ic("dl", 16) + '<span class="tl"> Отчёт</span></button></div>' +
-    '<div class="dsum"><span>План: <b class="' + (planM > cap ? "over" : "") + '">' + fmtDurM(planM) + "</b> из " + fmtDurM(cap) + "</span><span>Факт: <b>" + fmtDurM(factM) + "</b></span></div>" +
-    '<div class="daywrap"><div class="dayscroll" id="dayscroll"><div class="lhd"><span class="ax"></span><b>План</b><b>Факт</b></div>' +
-    '<div class="dgrid" style="height:' + H + "px;--px:" + px + 'px">' + axis + '<div class="lanes"><div class="lane plan" data-a="lane" data-k="plan">' + bl.plan.map(b => blkHTML(b, px)).join("") + '</div><div class="lane log" data-a="lane" data-k="log">' + bl.fact.map(b => blkHTML(b, px)).join("") + "</div></div>" + now + "</div></div>" + candHTML + "</div></div>";
-}
-function dsheetHTML() {
-  const s = ui.dsheet; if (!s) return "";
-  const day = s.day || curDay(), close = '<button type="button" class="btn ghost" data-a="dclose">Закрыть</button>';
-  const lbl = (t, inner) => '<label class="dl"><span>' + t + "</span>" + inner + "</label>";
-  let h = "";
-  if (s.t === "pick") {
-    const cs = dayCands(day, s.q).slice(0, 40);
-    h = '<div class="dsh-t">Запланировать на ' + hm(s.min) + '</div><form id="pickform"><input id="ds-q" class="inp" autocomplete="off" enterkeyhint="send" placeholder="Найти задачу или написать новую" value="' + esc(s.q || "") + '"><button type="submit" hidden></button></form><div class="dlist">' +
-      (cs.length ? cs.map(c => '<div class="pitem" data-a="pickt" data-id="' + c.t.id + '"><span class="tx">' + esc(c.t.title) + '</span><span class="sub">' + candSub(c.t) + "</span></div>").join("") : '<div class="sub" style="padding:10px">' + (s.q ? "Не найдено — нажмите Enter, чтобы создать задачу" : "Нет задач на этот день — напишите новую") + "</div>") + '</div><div class="drow2">' + close + "</div>";
-  } else if (s.t === "plan") {
-    const t = S.tasks[s.id]; if (!t) return "";
-    const planned = !!t.plan_start && !s.isNew, pd = planned ? dayOf(t.plan_start) : day, st = s.min != null ? s.min : (planned ? minOf(t.plan_start) : defaultStart(day)), dur = t.est_minutes || 30;
-    const durs = [15, 30, 45, 60, 90, 120, 180, 240, 300, 480]; if (durs.indexOf(dur) < 0) { durs.push(dur); durs.sort((a, b) => a - b); }
-    h = '<div class="dsh-t">' + esc(t.title) + '</div><form id="planform"><div class="dgrid2d">' + lbl("Дата", '<input type="date" id="ds-date" value="' + pd + '">') + lbl("Начало", tfield("ds-start", hm(st))) +
-      lbl("Длит.", '<select id="ds-dur">' + durs.map(m => '<option value="' + m + '"' + (m === dur ? " selected" : "") + ">" + fmtDurM(m) + "</option>").join("") + "</select>") + "</div>" +
-      '<div class="drow2"><button type="submit" class="btn">Сохранить</button>' + (planned ? '<button type="button" class="btn ghost" data-a="plan2log">' + (t.done ? "В факт" : "✓ Сделал(а) → в факт") + '</button>' : "") + "</div>" +
-      '<div class="drow2">' + (planned ? '<button type="button" class="btn ghost" data-a="dunplan">Снять с плана</button>' : "") + '<button type="button" class="btn ghost" data-a="dopen">Открыть задачу</button>' + close + "</div></form>";
-  } else if (s.t === "log") {
-    const l = s.id ? S.time_log[s.id] : null; if (s.id && !l) return "";
-    const st = l ? minOf(l.start_at) : s.min, en = l ? Math.min(1439, st + Math.round((Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000)) : Math.min(1439, s.min + 30), ld = l ? dayOf(l.start_at) : day;
-    const titles = []; const seen = new Set();
-    Object.values(S.time_log).sort((a, b) => String(b.start_at).localeCompare(String(a.start_at))).forEach(x => { if (x.title && !seen.has(x.title) && titles.length < 40) { seen.add(x.title); titles.push(x.title); } });
-    Object.values(S.tasks).forEach(t => { if (!t.done && t.title && !seen.has(t.title) && titles.length < 90) { seen.add(t.title); titles.push(t.title); } });
-    h = '<div class="dsh-t">' + (l ? "Запись в факте" : "Записать, что делал") + '</div><form id="logform"><input id="ds-title" class="inp" list="ds-dl" autocomplete="off" placeholder="Дело / операция" value="' + esc(l ? l.title : "") + '"><datalist id="ds-dl">' + titles.map(x => '<option value="' + esc(x) + '">').join("") + "</datalist>" +
-      '<textarea id="ds-note" class="inp" rows="3" placeholder="Пояснение: что именно сделано" style="margin-top:8px">' + esc(l ? l.note : "") + "</textarea>" +
-      '<div class="dgrid2d">' + lbl("Дата", '<input type="date" id="ds-date" value="' + ld + '">') + lbl("С", tfield("ds-start", hm(st))) + lbl("До", tfield("ds-end", hm(en))) + "</div>" +
-      '<div class="drow2"><button type="submit" class="btn">Сохранить</button>' + (l ? '<button type="button" class="btn ghost" data-a="dlogdel" style="color:#d13438">Удалить</button>' : "") + close + "</div></form>";
-  } else if (s.t === "rep") {
-    const n = Object.values(S.time_log).filter(x => x.start_at && dayOf(x.start_at) >= s.from && dayOf(x.start_at) <= s.to).length;
-    h = '<div class="dsh-t">Отчёт в Excel</div><form id="repform"><div class="dgrid3" style="grid-template-columns:1fr 1fr">' + lbl("С", '<input type="date" id="rp-from" value="' + s.from + '">') + lbl("По", '<input type="date" id="rp-to" value="' + s.to + '">') + "</div>" +
-      '<div class="drow2" style="margin-top:8px"><button type="button" class="btn ghost" data-a="rprange" data-v="week">Эта неделя</button><button type="button" class="btn ghost" data-a="rprange" data-v="month">Этот месяц</button><button type="button" class="btn ghost" data-a="rprange" data-v="prev">Прошлый месяц</button></div>' +
-      '<div class="sub" style="margin:10px 0;color:var(--sub)">Записей факта за период: <b>' + n + "</b>. Столбцы: дата, начало, конец, дело, пояснение, длительность.</div>" +
-      '<div class="drow2"><button type="submit" class="btn">' + ic("dl", 16) + ' Скачать .xlsx</button>' + close + "</div></form>";
-  } else if (s.t === "auto") {
-    const pl = s.placed.map(id => S.tasks[id]).filter(Boolean), sk = s.skipped.map(id => S.tasks[id]).filter(Boolean);
-    h = '<div class="dsh-t">План на день</div><div class="sub" style="margin-bottom:8px;color:var(--sub)">' + (pl.length ? "Расставлено задач: <b>" + pl.length + "</b> на " + fmtDurM(s.used) + " из доступных " + fmtDurM(s.cap) + " (с резервом " + PR.reserve + "%)." : "Новых задач расставить не удалось.") + (s.noEst ? " Без оценки времени: " + s.noEst + " (считал по 30 мин — укажите «Сколько займёт»)." : "") + "</div>" +
-      (sk.length ? '<div class="lbl" style="margin:6px 0">Не влезло (' + sk.length + ")</div><div class=\"dlist\">" + sk.map(t => '<div class="pitem" data-a="autotom" data-id="' + t.id + '"><span class="tx">' + esc(t.title) + '</span><span class="sub">→ на завтра</span></div>').join("") + "</div>" : "") +
-      '<div class="drow2">' + (pl.length ? '<button type="button" class="btn ghost" data-a="autoundo">Отменить расстановку</button>' : "") + '<button type="button" class="btn" data-a="dclose">Готово</button></div>';
-  }
-  return '<div class="ovl dov" data-a="dovl"><div class="sheet dsh">' + h + "</div></div>";
-}
-
-/* ----- действия ----- */
-function planInto(day, id, min) { upd(id, { plan_start: isoAt(day, clampN(min, 0, 1425)) }); }
 /* время дела в карточке: день, начало, длительность, занятость дня и свободные окна */
 function tpBusy(day, id) {
   let B = WKPM && WKPM.day ? WKPM.day(day) : null; if (!B) B = Object.values(S.tasks).filter(t => t.plan_start && dayOf(t.plan_start) === day).map(t => { const s = minOf(t.plan_start); return { id: t.id, s, e: s + (t.est_minutes || 30), n: t.title }; });
@@ -2106,43 +1972,6 @@ function tpSet(o) {   // o.day — другой день, o.s — начало (
   if (Object.keys(p).length) upd(t.id, p); render();
 }
 const dayActs = {
-  dprev() { ui.day = addDays(curDay(), -1); ui.dsheet = null; render(); },
-  dnext() { ui.day = addDays(curDay(), 1); ui.dsheet = null; render(); },
-  dtoday() { ui.day = null; render(); },
-  dclose() { ui.dsheet = null; render(); },
-  dovl(a, e) { if (e.target === a) { ui.dsheet = null; render(); } },
-  lane(a, e) {
-    if (Date.now() < noClickUntil) return;
-    const r = a.getBoundingClientRect(), m = clampN(gFrom * 60 + Math.floor((e.clientY - r.top) / DAYPX() * 4) * 15, 0, 1425);
-    ui.dsheet = a.dataset.k === "plan" ? { t: "pick", min: m, q: "", day: curDay() } : { t: "log", id: null, min: m, day: curDay() }; render();
-  },
-  blk(a) {
-    if (Date.now() < noClickUntil) return;
-    ui.dsheet = { t: a.dataset.k === "plan" ? "plan" : "log", id: a.dataset.id, day: curDay() }; render();
-  },
-  candtap(a) { if (Date.now() < noClickUntil) return; ui.dsheet = { t: "plan", id: a.dataset.id, isNew: true, day: curDay(), min: defaultStart(curDay()) }; render(); },
-  candopen() { ui.dsheet = { t: "pick", min: defaultStart(curDay()), q: "", day: curDay() }; render(); },
-  pickt(a) { const s = ui.dsheet; if (s && S.tasks[a.dataset.id]) planInto(s.day || curDay(), a.dataset.id, s.min); ui.dsheet = null; render(); },
-  dunplan() { const s = ui.dsheet; if (s) upd(s.id, { plan_start: null }); ui.dsheet = null; render(); },
-  dopen() { const s = ui.dsheet; if (s && S.tasks[s.id]) { selId = s.id; ui.left = false; } ui.dsheet = null; render(); },
-  dlogdel() { const s = ui.dsheet; if (s && s.id) delLog(s.id); ui.dsheet = null; render(); },
-  plan2log() {
-    const s = ui.dsheet, t = s && S.tasks[s.id]; if (!t || !t.plan_start) return;
-    const dur = t.est_minutes || 30, l = addLog({ task_id: t.id, title: t.title, note: "", start_at: t.plan_start, end_at: new Date(Date.parse(t.plan_start) + dur * 60000).toISOString() });
-    if (!t.done) toggleDone(t.id);
-    ui.dsheet = { t: "log", id: l.id, day: dayOf(t.plan_start) }; render();
-  },
-  dauto() { autoPlan(); },
-  drep() { const n = new Date(), f = isoLocal(new Date(n.getFullYear(), n.getMonth(), 1)); ui.dsheet = { t: "rep", from: f, to: todayISO() }; render(); },
-  rprange(a) {
-    const s = ui.dsheet, n = new Date(), v = a.dataset.v; if (!s) return;
-    if (v === "week") { const w = (n.getDay() + 6) % 7; s.from = addDays(todayISO(), -w); s.to = todayISO(); }
-    else if (v === "month") { s.from = isoLocal(new Date(n.getFullYear(), n.getMonth(), 1)); s.to = todayISO(); }
-    else { s.from = isoLocal(new Date(n.getFullYear(), n.getMonth() - 1, 1)); s.to = isoLocal(new Date(n.getFullYear(), n.getMonth(), 0)); }
-    render();
-  },
-  autoundo() { const s = ui.dsheet; if (s && s.placed) s.placed.forEach(id => upd(id, { plan_start: null })); ui.dsheet = null; render(); },
-  autotom(a) { const s = ui.dsheet; upd(a.dataset.id, { due: addDays(todayISO(), 1), my_day: false, my_day_date: null }); if (s && s.skipped) s.skipped = s.skipped.filter(x => x !== a.dataset.id); render(); },
   tplan() {   // время ставится прямо в карточке; блок раскрывается только по нажатию
     const t = S.tasks[selId]; if (!t) return; if (ui.tp && ui.tp.id === t.id) { ui.tp = null; render(); return; }
     ui.tp = { id: t.id, day: t.plan_start ? dayOf(t.plan_start) : t.due && t.due > todayISO() ? t.due : todayISO() }; if (!PLM) loadPers(); if (!WKPM && !isLite()) loadWkplan(); render();
@@ -2152,121 +1981,12 @@ const dayActs = {
   clrplan() { upd(selId, { plan_start: null }); render(); }
 };
 const dayChanges = {
-  "d-date"(v) { if (v) { ui.day = v === todayISO() ? null : v; render(); } },
-  "rp-from"(v) { if (ui.dsheet && v) { ui.dsheet.from = v; render(); } },
-  "rp-to"(v) { if (ui.dsheet && v) { ui.dsheet.to = v; render(); } },
   "s-ds"(v) { PR.dayStart = +v; if (PR.dayEnd <= PR.dayStart) PR.dayEnd = PR.dayStart + 1; savePrefs(); render(); },
   "s-de"(v) { PR.dayEnd = Math.max(+v, PR.dayStart + 1); savePrefs(); render(); },
   "s-rs"(v) { PR.reserve = +v; savePrefs(); render(); },
   "s-wd"(v) { PR.wdays = Math.max(1, Math.min(7, +v || 5)); if (PR.wlim > 8 * PR.wdays) PR.wlim = 8 * PR.wdays; savePrefs(); render(); },
   "s-wl"(v) { const n = parseFloat(String(v).replace(",", ".")); PR.wlim = isFinite(n) && n > 0 ? Math.min(8 * (PR.wdays || 5), Math.round(n * 2) / 2) : 0; savePrefs(); render(); }
 };
-function dayInput(id, v) { if (id === "ds-q" && ui.dsheet && ui.dsheet.t === "pick") { ui.dsheet.q = v; render(); } }
-
-function daySubmit(id) {
-  const s = ui.dsheet, V = k => { const e = $(k); return e ? e.value : ""; };
-  if (id === "pickform" && s) {
-    const q = V("ds-q").trim(); if (!q) return true;
-    const t = createFromText(q, null); planInto(s.day || curDay(), t.id, s.min); ui.dsheet = null; render(); return true;
-  }
-  if (id === "planform" && s) {
-    const t = S.tasks[s.id]; if (!t) return true;
-    const d = V("ds-date") || curDay(), st = parseHM(V("ds-start")), dur = +V("ds-dur") || 30;
-    if (st == null) return true;
-    upd(t.id, { plan_start: isoAt(d, st), est_minutes: dur }); ui.dsheet = null; render(); return true;
-  }
-  if (id === "logform" && s) {
-    const d = V("ds-date") || curDay(), st = parseHM(V("ds-start")); if (st == null) return true;
-    let en = parseHM(V("ds-end")); if (en == null || en <= st) en = Math.min(st + 15, 1439 + 15);
-    const note = V("ds-note").trim(); let title = V("ds-title").trim() || (note ? note.slice(0, 40) : "Работа");
-    const old = s.id ? S.time_log[s.id] : null, match = Object.values(S.tasks).find(t => t.title === title && !t.done);
-    const o = { title, note, start_at: isoAt(d, st), end_at: new Date(parseISO(d).setHours(0, en, 0, 0)).toISOString(), task_id: old && old.title === title ? old.task_id : (match ? match.id : null) };
-    if (old) updLog(old.id, o); else addLog(o);
-    ui.dsheet = null; render(); return true;
-  }
-  if (id === "repform" && s) { exportReport(s.from, s.to); return true; }
-  return false;
-}
-
-/* ----- умный подбор «План на день» ----- */
-function autoPlan() {
-  const day = curDay(), t0 = todayISO();
-  if (day < t0) { toast("Прошлое не планируем 🙂 Выберите сегодня или будущий день"); return; }
-  const ws = PR.dayStart * 60, we = PR.dayEnd * 60, from = day === t0 ? Math.max(ws, defaultStart(day)) : ws;
-  const bl = dayBlocks(day), busy = bl.plan.concat(bl.fact).map(b => [b.s, b.e]).sort((a, b) => a[0] - b[0]);
-  const gaps = []; let cur = from;
-  for (const [s, e] of busy) { if (e <= cur) continue; if (s > cur) gaps.push([cur, Math.min(s, we)]); cur = Math.max(cur, e); if (cur >= we) break; }
-  if (cur < we) gaps.push([cur, we]);
-  const gl = gaps.filter(g => g[1] > g[0]);
-  const free = gl.reduce((s, g) => s + g[1] - g[0], 0), cap = Math.floor(free * (1 - PR.reserve / 100) / 5) * 5;
-  const placed = [], skipped = []; let used = 0, noEst = 0;
-  for (const c of dayCands(day)) {
-    const dur = c.t.est_minutes || 30;
-    const g = gl.find(x => x[1] - x[0] >= dur);
-    if (used + dur > cap || !g) { skipped.push(c.t.id); continue; }
-    planInto(day, c.t.id, g[0]); g[0] += dur; used += dur; placed.push(c.t.id); if (!c.t.est_minutes) noEst++;
-  }
-  ui.dsheet = { t: "auto", placed, skipped, used, cap, noEst, day }; render();
-}
-
-/* ----- перетаскивание и растягивание блоков ----- */
-function dayPointerDown(e) {
-  const b = e.target.closest(".blk, .cit"); if (!b || (e.button && e.button > 0) || e.target.closest("button, input, select")) return;
-  const touch = e.pointerType !== "mouse", cand = b.classList.contains("cit");
-  drag = { el: b, k: b.dataset.k, id: b.dataset.id, mode: !cand && e.target.closest(".rz") ? "rz" : "mv", x0: e.clientX, y0: e.clientY, s0: +b.dataset.s || 0, d0: +b.dataset.d || 30, touch, active: false, ns: null, nd: null, ghost: null };
-  if (touch) drag.timer = setTimeout(() => { if (drag) { drag.active = true; drag.el.classList.add("lift"); try { navigator.vibrate && navigator.vibrate(12); } catch (x) {} } }, 320);
-  window.addEventListener("pointermove", dayMove); window.addEventListener("pointerup", dayUp); window.addEventListener("pointercancel", dayCancel);
-  window.addEventListener("touchmove", dayTouchBlock, { passive: false });
-}
-function dayTouchBlock(e) { if (drag && drag.active) e.preventDefault(); }
-function dayCleanup() {
-  if (drag) { clearTimeout(drag.timer); drag.el.classList.remove("lift"); if (drag.ghost) drag.ghost.remove(); }
-  window.removeEventListener("pointermove", dayMove); window.removeEventListener("pointerup", dayUp); window.removeEventListener("pointercancel", dayCancel); window.removeEventListener("touchmove", dayTouchBlock);
-}
-function dayMove(e) {
-  const d = drag; if (!d) return;
-  const dx = e.clientX - d.x0, dy = e.clientY - d.y0, px = DAYPX();
-  if (!d.active) {
-    if (d.touch) { if (Math.abs(dx) > 8 || Math.abs(dy) > 8) { dayCleanup(); drag = null; } return; }   // палец поехал раньше долгого нажатия — это прокрутка
-    if (Math.hypot(dx, dy) < 5) return; d.active = true; d.el.classList.add("lift");
-  }
-  e.preventDefault();
-  if (d.k === "cand") {
-    if (!d.ghost) { d.ghost = document.createElement("div"); d.ghost.className = "dghost"; d.ghost.textContent = d.el.querySelector(".tx").textContent; document.body.appendChild(d.ghost); }
-    d.ghost.style.left = e.clientX + 8 + "px"; d.ghost.style.top = e.clientY + 8 + "px"; return;
-  }
-  const dm = Math.round(dy / px * 4) * 15;
-  if (d.mode === "mv") {
-    d.ns = clampN(d.s0 + dm, 0, 1440 - d.d0); d.el.style.top = (d.ns - gFrom * 60) * px / 60 + "px";
-    const m = d.el.querySelector(".bm"); if (m) m.textContent = hm(d.ns) + "–" + hm(d.ns + d.d0) + " · " + fmtDurM(d.d0);
-  } else {
-    d.nd = clampN(d.d0 + dm, 15, 1440 - d.s0); d.el.style.height = Math.max(d.nd * px / 60, 16) + "px";
-    const m = d.el.querySelector(".bm"); if (m) m.textContent = hm(d.s0) + "–" + hm(d.s0 + d.nd) + " · " + fmtDurM(d.nd);
-  }
-}
-function dayCancel() { dayCleanup(); drag = null; render(); }
-function dayUp(e) {
-  const d = drag; dayCleanup(); drag = null; if (!d || !d.active) return;
-  noClickUntil = Date.now() + 350; const day = curDay(), px = DAYPX();
-  if (d.k === "cand") {
-    const lane = document.elementsFromPoint ? Array.from(document.elementsFromPoint(e.clientX, e.clientY)).find(x => x.classList && x.classList.contains("lane") && x.dataset.k === "plan") : null;
-    if (lane) { const r = lane.getBoundingClientRect(); planInto(day, d.id, gFrom * 60 + Math.round((e.clientY - r.top) / px * 4) * 15); }
-  } else if (d.k === "plan") {
-    if (d.mode === "mv" && d.ns != null) upd(d.id, { plan_start: isoAt(day, d.ns) }); else if (d.mode === "rz" && d.nd != null) upd(d.id, { est_minutes: d.nd });
-  } else {
-    const l = S.time_log[d.id];
-    if (l) { const s = d.mode === "mv" && d.ns != null ? d.ns : d.s0, n = d.mode === "rz" && d.nd != null ? d.nd : d.d0; updLog(d.id, { start_at: isoAt(day, s), end_at: new Date(Date.parse(isoAt(day, s)) + n * 60000).toISOString() }); }
-  }
-  render();
-}
-function dayAfterRender() {                      // при входе в «День» прокручиваем к текущему времени / началу рабочего дня
-  const sc = $("dayscroll");
-  if (view !== "day" || !sc) { ui.dayInit = null; return; }
-  const key = curDay() + "|" + (isMobile() ? 1 : 0); if (ui.dayInit === key) return; ui.dayInit = key;
-  const target = curDay() === todayISO() ? Math.max(PR.dayStart * 60, new Date().getHours() * 60 - 60) : PR.dayStart * 60;
-  sc.scrollTop = Math.max(0, (target - gFrom * 60) * DAYPX() / 60 - 10);
-}
-
 /* ----- выгрузка в Excel (.xlsx без библиотек: минимальный ZIP + OOXML) ----- */
 function utf8(s) { const b = unescape(encodeURIComponent(s)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 let crcT = null;
@@ -2293,47 +2013,6 @@ function zipStore(files) {
   for (const x of all) { out.set(x, p); p += x.length; } return out;
 }
 const xe = s => String(s == null ? "" : s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-function buildXlsx(rows) {                       // rows: [{d:"YYYY-MM-DD", s:минуты, e:минуты, title, note}]
-  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-  const cs = (ref, txt, st) => '<c r="' + ref + '" t="inlineStr" s="' + st + '"><is><t xml:space="preserve">' + xe(txt) + "</t></is></c>";
-  const cn = (ref, v, st) => '<c r="' + ref + '" s="' + st + '"><v>' + v + "</v></c>";
-  const heads = ["Дата", "Начало", "Конец", "Дело / операция", "Пояснение: что делал", "Длительность, ч"];
-  let sd = '<row r="1" ht="30" customHeight="1">' + heads.map((h, i) => cs("ABCDEF"[i] + "1", h, 1)).join("") + "</row>";
-  rows.forEach((r, i) => {
-    const n = i + 2, p = r.d.split("-").map(Number), serial = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(1899, 11, 30)) / 864e5);
-    sd += '<row r="' + n + '">' + cn("A" + n, serial, 2) + cn("B" + n, r.s / 1440, 3) + cn("C" + n, r.e / 1440, 3) + cs("D" + n, r.title, 5) + cs("E" + n, r.note, 5) + cn("F" + n, ((r.e - r.s) / 60).toFixed(2), 4) + "</row>";
-  });
-  const last = rows.length + 1;
-  const sheet = X + "<worksheet " + NS + '><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="3" width="9" customWidth="1"/><col min="4" max="4" width="42" customWidth="1"/><col min="5" max="5" width="60" customWidth="1"/><col min="6" max="6" width="16" customWidth="1"/></cols><sheetData>' + sd + '</sheetData><autoFilter ref="A1:F' + last + '"/></worksheet>';
-  const xf = (fmt, al) => '<xf numFmtId="' + fmt + '" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment ' + al + "/></xf>";
-  const styles = X + "<styleSheet " + NS + '><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
-    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
-    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-    xf(164, 'horizontal="center" vertical="top"') + xf(20, 'horizontal="center" vertical="top"') + xf(2, 'horizontal="center" vertical="top"') + xf(0, 'vertical="top" wrapText="1"') +
-    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-  const wb = X + "<workbook " + NS + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Отчёт" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\'Отчёт\'!$A$1:$F$' + last + "</definedName></definedNames></workbook>";
-  const RT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", PK = "http://schemas.openxmlformats.org/package/2006/relationships";
-  const files = [
-    { name: "[Content_Types].xml", data: utf8(X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>') },
-    { name: "_rels/.rels", data: utf8(X + '<Relationships xmlns="' + PK + '"><Relationship Id="rId1" Type="' + RT + '/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
-    { name: "xl/workbook.xml", data: utf8(wb) },
-    { name: "xl/_rels/workbook.xml.rels", data: utf8(X + '<Relationships xmlns="' + PK + '"><Relationship Id="rId1" Type="' + RT + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + RT + '/styles" Target="styles.xml"/></Relationships>') },
-    { name: "xl/styles.xml", data: utf8(styles) },
-    { name: "xl/worksheets/sheet1.xml", data: utf8(sheet) }
-  ];
-  return zipStore(files);
-}
-function reportRows(from, to) {
-  return Object.values(S.time_log).filter(l => l.start_at && dayOf(l.start_at) >= from && dayOf(l.start_at) <= to).sort((a, b) => String(a.start_at).localeCompare(String(b.start_at)))
-    .map(l => { const s = minOf(l.start_at); return { d: dayOf(l.start_at), s, e: s + Math.max(1, Math.round((Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000)), title: l.title, note: l.note }; });
-}
-function exportReport(from, to) {
-  const rows = reportRows(from, to); if (!rows.length) { toast("За этот период в факте пусто"); return; }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buildXlsx(rows)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  a.download = "otchet_" + from + "_" + to + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  ui.dsheet = null; render(); toast("📊 Отчёт скачан: " + rows.length + " записей");
-}
 
 const dayCSS = `
 .dayhead{display:flex;align-items:center;gap:6px;padding:4px 14px 2px;flex-shrink:0;flex-wrap:wrap}
@@ -3401,7 +3080,7 @@ const mCSS = `
 .sr-r{display:flex;gap:10px;align-items:baseline}.sr-r>em,.tp-r>em{font-style:normal;color:var(--sub);font-size:calc(13px*var(--z,1));flex:none}.sr-r>em{width:76px}.sr-r>div{display:flex;flex-wrap:wrap;gap:6px;min-width:0}.srs{display:grid;gap:8px;padding:4px 28px 10px;max-width:1160px}.srp{display:none}.srp.on{display:grid;gap:10px;position:absolute;z-index:70;top:calc(100% + 6px);left:-40px;right:-40px;background:var(--solid,var(--card));color:var(--tx);border-radius:12px;box-shadow:0 14px 36px rgba(20,30,50,.28);padding:14px 16px;max-height:70vh;overflow:auto;text-align:left}
 .ttl mark{background:#ffe39a;color:#1b1b1b;border-radius:3px;padding:0 1px}
 .drow.tpo{border-bottom-color:transparent!important}.tp{padding:4px 14px 14px;display:grid;gap:10px}.tp-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tp-dt{position:relative;overflow:hidden}.tp-dt input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.tp-dt input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.tp-l{display:flex;gap:8px}.tp-l label{flex:1;min-width:0;color:var(--sub);font-size:calc(12px*var(--z,1))}.tp-l input{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid var(--ln);border-radius:8px;background:var(--card);color:var(--tx);padding:7px 10px;font:inherit;font-weight:600;font-size:calc(15px*var(--z,1))}.tp-b{position:relative;height:42px;margin:0 8px}.tp-b::before{content:"";position:absolute;inset:0 0 18px;border:1px solid var(--ln);border-radius:6px;background:var(--card)}.tp-b s{position:absolute;top:0;height:24px;border-radius:4px;background:#b9c1ce}.tp-b s.me{background:var(--acc);box-shadow:0 0 0 1px var(--card)}.tp-b u{position:absolute;bottom:0;transform:translateX(-50%);text-decoration:none;color:var(--sub);font-size:calc(12px*var(--z,1));font-variant-numeric:tabular-nums}.tp-w{color:#b45309;font-size:calc(13px*var(--z,1))}
-@media(max-width:760px){.nfoot>span:first-child{visibility:hidden}.sr-b{height:42px;border-radius:21px;padding:0 15px;font-size:calc(15px*var(--z,1))}.sr-b small{font-size:calc(13px*var(--z,1))}.sr-r>em{display:none}.sr-r>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 12px;gap:8px}.srs{padding:2px 0 8px}.mtop.srm{position:relative}.srp.on{left:0;right:0;top:100%;border-radius:0 0 14px 14px;padding:12px 0 16px}.tp-l input{font-size:calc(17px*var(--z,1));padding:10px 12px}.tp-l label,.tp-r>em{font-size:calc(14px*var(--z,1))}}
+@media(max-width:760px){.sr-b{height:42px;border-radius:21px;padding:0 15px;font-size:calc(15px*var(--z,1))}.sr-b small{font-size:calc(13px*var(--z,1))}.sr-r>em{display:none}.sr-r>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 12px;gap:8px}.srs{padding:2px 0 8px}.mtop.srm{position:relative}.srp.on{left:0;right:0;top:100%;border-radius:0 0 14px 14px;padding:12px 0 16px}.tp-l input{font-size:calc(17px*var(--z,1));padding:10px 12px}.tp-l label,.tp-r>em{font-size:calc(14px*var(--z,1))}}
 .ovl.trg{z-index:90}.sheet.trgs{width:min(480px,100%);max-height:94vh;display:flex;flex-direction:column;gap:12px;padding:16px}
 .trg-h{display:flex;align-items:center;gap:10px;font-size:calc(17px*var(--z,1))}.trg-c{color:var(--sub);font-size:calc(14px*var(--z,1))}.trg-bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden}.trg-bar i{display:block;height:100%;background:var(--acc);transition:width .25s}
 .trg-card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:18px 16px;min-height:130px;display:flex;flex-direction:column;gap:10px;justify-content:center}.trg-t{font-size:calc(22px*var(--z,1));font-weight:700;line-height:1.25;word-break:break-word}
@@ -4151,11 +3830,12 @@ function subDetailHTML(t) {
     '<div class="dfoot"><button class="ibtn" data-a="close" title="Закрыть панель">' + ic("panel", 18) + '</button><span class="sp">Подзадача · планирование — на главной задаче</span><button class="ibtn" data-a="delTask" title="Удалить">' + ic("trash", 18) + "</button></div></div>";
 }
 function videoBlock(t) {
-  const u = ytUrl(t.note), id = (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/) || [])[1] || "";
-  return '<div class="dcard"><a class="drow act" href="' + esc(u) + '" target="_blank" rel="noopener" style="text-decoration:none;color:var(--acc)">' + ic("clip", 18) + '<span class="dtx">Открыть видео на YouTube' + (id ? ' <span style="color:var(--sub);font-size:.85em">· ' + esc(id) + "</span>" : "") + "</span></a></div>";
+  const u = ytOf(t), id = (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/) || [])[1] || "";
+  return '<div class="dcard"><a class="drow act" href="' + esc(u) + '" target="_blank" rel="noopener" style="text-decoration:none;color:var(--acc)">' + ic("clip", 18) + '<span class="dtx">Открыть видео на YouTube' + (id ? ' <span style="color:var(--sub);font-size:.85em">· ' + esc(id) + "</span>" : "") + "</span></a>" + vInfoHTML(t) + "</div>";
 }
 function subBlock(t) {
   if (!t.parent_id && ytUrl(t.note)) return videoBlock(t);
+  if (!t.parent_id && ytOf(t) && !ui.vsb) { ui.vsb = 1; try { return videoBlock(t) + subBlock(t); } finally { ui.vsb = 0; } }   // ссылка в самом названии: пересказ + обычные подзадачи
   const k = subIdx[t.id] || [];
   return '<div class="dcard"><div class="drow stp sbh" style="cursor:default;color:var(--sub);font-size:calc(13px*var(--z,1))">Подзадачи' + (k.length ? " · " + k.filter(x => x.done).length + " из " + k.length : "") + "</div>" +
     k.map(x => '<div class="drow stp"><div class="rad ' + (x.done ? "on" : "") + '" style="width:18px;height:18px" data-a="tog" data-id="' + x.id + '">' + (x.done ? ic("check", 11) : "") + '</div><span class="dtx" data-a="sel" data-id="' + x.id + '" style="' + (x.done ? "text-decoration:line-through;color:var(--sub)" : "") + '">' + esc(x.title) + "</span>" + subMvHTML(x.id) + "</div>").join("") +
@@ -4362,8 +4042,6 @@ input[type=checkbox]#s-rit:checked::after,input[type=checkbox]#s-glass:checked::
 #right .estval{font-size:calc(15px*var(--z,1))}
 .dcard.grow{flex:0 0 auto}
 .notearea{min-height:150px;max-height:32vh;font-size:calc(18px*var(--z,1));line-height:1.45;padding:14px 16px}
-.nfoot{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--ln);color:var(--sub);font-size:calc(14px*var(--z,1))}
-.nfoot button{color:var(--tx);font-size:calc(16px*var(--z,1));padding:6px 4px}
 .dfoot{height:56px;font-size:calc(14px*var(--z,1))} .dfoot .ibtn svg{width:24px;height:24px}
 .pop.dtl{left:12px!important;right:12px!important;bottom:auto!important;width:auto;min-width:0;border-radius:6px;transform:none;max-height:none;padding:0 0 6px}
 .pop.dtl .dtp-t{display:none} .pop.dtl .dli{height:52px;padding:0 18px;gap:18px;font-size:calc(17px*var(--z,1))} .pop.dtl .dli svg{width:24px;height:24px;color:var(--tx)}
@@ -4620,7 +4298,7 @@ const CSS = `
 .dscroll{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column}
 .dcard{background:var(--card);box-shadow:var(--shadow);border:var(--cbd);border-radius:var(--rad);margin-bottom:6px;overflow:hidden;flex-shrink:0}
 .dcard.grow{flex:1 0 220px;display:flex;flex-direction:column;margin-bottom:0}
-.nfoot{display:none}
+.vinf{display:flex;gap:9px;padding:10px 16px 2px;color:var(--sub);font-size:calc(13px*var(--z,1));line-height:1.4}.vinf svg{flex:none;margin-top:1px}.vbt{display:flex;flex-wrap:wrap;gap:7px;padding:9px 14px 12px}.btn2{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid var(--ln);border-radius:9px;background:transparent;color:var(--tx);font:inherit;font-size:calc(13.5px*var(--z,1));cursor:pointer}.btn2:hover{background:var(--hov)}@media(max-width:760px){.btn2{min-height:44px;font-size:15px}.vinf{font-size:14px}}
 body.dropfile.asrv::after{content:"Отпусти запись — она пойдёт на расшифровку"}
 body.dropfile::after{content:"Отпусти файл — он прикрепится к открытой задаче или попадёт в список «Файлы»";position:fixed;inset:10px;z-index:9998;border:3px dashed var(--acc);border-radius:16px;background:rgba(61,143,224,.10);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--acc);pointer-events:none;text-align:center;padding:20px}
 .imgrow{align-items:flex-start;gap:8px}.athumb{display:block;max-width:calc(100% - 36px);max-height:220px;border-radius:8px;object-fit:contain;background:var(--hov);cursor:zoom-in;min-height:40px;min-width:60px}.lbox{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;cursor:zoom-out}.lbox img{max-width:94vw;max-height:90vh;border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,.5)}.lbdl{position:absolute;right:16px;top:14px;color:#fff;background:rgba(255,255,255,.16);padding:7px 14px;border-radius:18px;font-size:14px;text-decoration:none}
@@ -4856,7 +4534,6 @@ button:not(.fab):not(.qsend){transition:background-color .2s ease,color .2s ease
 const listIcon = l => l && l.icon && l.icon !== "🗂️" && l.icon !== "🗂" ? '<span class="em">' + esc(l.icon) + "</span>" : '<span class="em" style="color:' + (l.color || "#5b5fc7") + '">' + ic("list", 18) + "</span>";
 function viewInfo() {
   if (view === "today") { const d = new Date(); return { svg: "sun", name: "Сегодня", sub: dateLong(d).replace(/^./, c => c.toUpperCase()) }; }
-  if (view === "day") return { svg: "clock", name: "День", sub: "План и факт по часам" };
   if (view.indexOf("team:") === 0) { const u = TM.users.find(x => x.id === view.slice(5)); return { svg: "users", name: u ? (u.email || "?").split("@")[0] : "Сотрудник", sub: "Задачи сотрудника · ✎ править, ＋ поставить задачу" }; }
   if (view === "team") return { svg: "users", name: "Команда", sub: "Сотрудники: выбери человека — увидишь его дела, можно править и ставить задачи" };
   if (view === "wkplan") return { svg: "cal", name: "План недели", sub: "Сетка Пн–Пт: задачи по часам + факт из журнала" };
@@ -5078,7 +4755,7 @@ function weekMainHTML(vi) {
     (!over.length && !moved.length && !ahead.length && !closed.length ? '<div style="text-align:center;padding:40px 10px;color:var(--sub)">Пока нечего показывать</div>' : "") + "</div></div>";
 }
 // порядок пунктов левого меню: PR.mord = { top:[...], dia:[...], wrk:[...] } (задаётся в режиме «Порядок меню»)
-const MNU_TOP = [["today", "Сегодня"], ["day", "День по часам"], ["files", "Файлы"], ["dia", "Дневники"], ["wrk", "Работа"], ["lists", "Списки"], ["arch", "Архив"]];
+const MNU_TOP = [["today", "Сегодня"], ["files", "Файлы"], ["dia", "Дневники"], ["wrk", "Работа"], ["lists", "Списки"], ["arch", "Архив"]];
 const MNU_DIA = [["journal", "note", "Журнал", "#8764b8"], ["food", "food", "Питание", "#e3680c"], ["health", "heart", "Здоровье", "#e5484d"], ["goals", "target", "Цели", "#0f9d58"], ["notes", "bulb", "Заметки", "#2b88d8"], ["know", "book", "Знания", "#7c5cff"], ["trk", "pin", "Трекер", "#107c10"]];
 const MNU_WRK = [["team", "users", "Команда", "#8764b8"], ["wkplan", "cal", "План недели", "#0f6cbd"], ["asr", "mic", "Расшифровка", "#c2410c"]];
 function mnuOrder(k, items) {
@@ -5116,7 +4793,7 @@ function leftHTML(c) {
   if (c.nolist || view === "nolist") tree = sm("nolist", "inbox", "Без списка", c.nolist, "var(--sub)") + tree;
   const diaItems = mnuOrder("dia", MNU_DIA.filter(x => x[0] !== "trk" || S.user)), wrkItems = mnuOrder("wrk", MNU_WRK);
   const B = {
-    today: sm("today", "sun", "Сегодня", c.today, "var(--acc)"), day: PR.showDay ? sm("day", "clock", "День по часам", 0, "#0f6cbd") : "",
+    today: sm("today", "sun", "Сегодня", c.today, "var(--acc)"),
     files: isLite() ? "" : sm("files", "clip", "Файлы", filesAll().length, "#69797e"),
     dia: isLite() ? "" : sec("dia", "Дневники", diaItems, ""),
     wrk: isLite() ? sm("week", "ccheck", "Итоги недели", 0, "#038387") : sec("wrk", "Работа", wrkItems, ""),
@@ -5232,7 +4909,7 @@ function detailHTML(t) {
     '<div class="dcard">' + ((wkLists().has(t.list_id) || catMain(t)) ? '<div class="drow">' + ic("list", 18) + lst + "</div>" : '<div class="drow dgrid">' + '<button type="button" class="ibtn" data-a="pop" data-p="cats" data-id="' + id + '" title="Выбрать из существующих категорий" style="width:auto;height:auto;background:none">' + ic("tag", 18) + '</button><input id="d-cat" placeholder="Категория" value="' + esc(t.category || "") + '">' + ic("list", 18) + lst + "</div>") + ((wkLists().has(t.list_id) || catMain(t)) ? '<div class="drow dgrid">' + ic("tag", 18) + '<input id="d-catd" list="d-catdl" placeholder="Категория работы — начни вводить" autocomplete="off" value="' + esc((catMain(t) || {}).name || "") + '"><span class="d-cg">' + esc((catMain(t) || {}).grp || "") + '</span><datalist id="d-catdl">' + Object.keys(catDict()).filter(g => g !== "Обед").map(g => catDict()[g].map(c => '<option value="' + esc(c) + '">' + esc(g) + "</option>").join("")).join("") + "</datalist></div>" : "") +
     '<div class="drow" data-a="pop" data-p="estpick" data-id="' + id + '">' + ic("hourglass", 18) + '<span class="dtx">Сколько займёт</span><span class="estval ' + (t.est_minutes ? "on" : "") + '">' + (t.est_minutes ? fmtEst(t.est_minutes) : "—") + "</span></div></div>" +
     ((t.files || []).length ? '<div class="dcard">' + (t.files || []).map((f, i) => fileRowHTML(f, i)).join("") + "</div>" : "") +
-    '<div class="dcard grow rtw">' + rteBar(false) + rteEd("d-note", t) + noteLinksHTML(t.note) + '<div class="nfoot"><span>Создано ' + esc(fmtShort(t.created_at)) + '</span>' + (ytUrl(t.note) ? '<button data-a="vsum" data-id="' + t.id + '">' + (VB[t.id] ? "⏳ Запрос идёт, до 2 мин…" : /Смысл видео ━━/.test(t.note || "") ? "🔄 Пересказать заново" : "🎬 Смысл видео") + '</button>' + (/Смысл видео ━━/.test(t.note || "") ? '<button data-a="vcopy" data-id="' + t.id + '" title="Скопировать весь текст и открыть режим ИИ Google">🤖 В ИИ Google</button><button data-a="vpdf" data-id="' + t.id + '" title="Сохранить пересказ как PDF — его можно загрузить в ИИ">📄 PDF</button>' : "") : "") + '<button data-a="notefull" title="Развернуть заметку на весь экран">⤢ Развернуть</button></div></div></div>' +
+    '<div class="dcard grow rtw">' + rteBar(false) + rteEd("d-note", t) + noteLinksHTML(t.note) + '</div></div>' +
     '<div class="dfoot"><button class="ibtn" data-a="close" title="Закрыть панель">' + ic("panel", 18) + '</button><button class="ibtn" data-a="pickfile" title="Прикрепить файл">' + ic("clip", 18) + '</button><span class="sp">' + (t.status === "someday" ? "Когда-нибудь · " : "") + "Создано " + esc(fmtShort(t.created_at)) + '</span><button class="ibtn" data-a="delTask" title="Удалить задачу">' + ic("trash", 18) + "</button></div></div>";
 }
 function noteFullHTML() {
@@ -5384,7 +5061,6 @@ function settingsHTML() {
       (isLite() ? "" : R("Утренний план", "Сам открывается при первом входе за день", TG("s-rit", !PR.ritOff && !PR.ritHide))) +
       R("Задачи без движения", "Напомнить, если задача долго не менялась", sel("s-stall", PR.stall === 0 ? 0 : (PR.stall || 3), [[0, "Не напоминать"], [2, "через 2 дня"], [3, "через 3 дня"], [5, "через 5 дней"], [7, "через неделю"]]))) +
     G("Меню слева",
-      R("«День по часам»", "Показывать пункт в меню", TG("s-showday", PR.showDay)) +
       R("Отметка «Взять на сегодня»", "Кнопка в карточке дела: дело без срока появится в «Сегодня» только на один день. Дела со сроком на сегодня попадают туда сами.", TG("s-myday", PR.myday)));
   else if (tab === "notif") b =
 
@@ -6060,7 +5736,7 @@ function ritualHTML() {
 }
 function ritMaybe() {
   if (!S.user || isLite() || PR.ritOff || PR.ritHide || PR.ritDone === today || ui.rit || document.hidden || new Date().getHours() < 5) return;
-  if (ui.settings || ui.qa || ui.pop || ui.dsheet || selId || ui.noteFull || !Object.keys(S.tasks).length) return;
+  if (ui.settings || ui.qa || ui.pop || selId || ui.noteFull || !Object.keys(S.tasks).length) return;
   const d = ritData(); if (!d.over.length && !d.tod.length && !d.stall.length) { PR.ritDone = today; savePrefs(); return; }
   ui.rit = true; render();
 }
@@ -6134,7 +5810,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { ng
 function appHTML() {
   if (view.indexOf("list:") === 0 && !S.lists[view.slice(5)]) view = HOME();
   if (view === "myday") view = "today";
-  if (!ui.vfix && S.user) { ui.vfix = 1; if (view === "all" || view === "starred" || (view === "day" && !PR.showDay)) view = HOME();
+  if (!ui.vfix && S.user) { ui.vfix = 1; if (view === "all" || view === "starred" || view === "day") view = HOME();
     { const fl = filesList(); if (fl && view === "list:" + fl.id) view = "files"; } }   // этих пунктов в меню больше нет
   if (view === "search" && !ui.q && !sfOn()) view = prevView || HOME();
   if (selId && !S.tasks[selId]) selId = null;
@@ -6154,7 +5830,7 @@ function appHTML() {
     for (let i = items.length - 1; i >= 0; i--) if (hid(items[i])) items.splice(i, 1);
     for (let i = done.length - 1; i >= 0; i--) if (hid(done[i])) done.splice(i, 1); }
   done.sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")));
-  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "today" ? todayMainHTML(viewInfo(), TDD) : view === "day" ? dayMainHTML(viewInfo()) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "trk" ? trkMainHTML(viewInfo()) : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "pers" ? (PLM ? PLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Личный план»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + dsheetHTML() + ritualHTML() + triageHTML() + nlHTML() + mvHTML() + tmeHTML();
+  return topHTML() + '<div id="body">' + leftHTML(c) + (view === "today" ? todayMainHTML(viewInfo(), TDD) : view === "week" ? weekMainHTML(viewInfo()) : view === "wkplan" ? (WKPM ? WKPM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «План недели»…</div></div></div>') : view.indexOf("team") === 0 ? teamMainHTML(viewInfo()) : view === "journal" ? journalMainHTML(viewInfo()) : view === "files" ? filesMainHTML(viewInfo()) : view === "food" ? nutriMainHTML(viewInfo()) : view === "notes" ? (NTM ? NTM.html(viewInfo()) : "") : view === "trk" ? trkMainHTML(viewInfo()) : view === "know" ? (KNM ? KNM.html(viewInfo()) : "") : view === "asr" ? (ASRM ? ASRM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Расшифровку»…</div></div></div>') : view === "pers" ? (PLM ? PLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Личный план»…</div></div></div>') : view === "goals" ? (GLM ? GLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Цели»…</div></div></div>') : view === "health" ? (HLM ? HLM.html(viewInfo()) : '<div id="main" class="pane" style="flex:1">' + mtopHTML(viewInfo(), 1, "") + '<div class="scroll" id="list"><div style="padding:70px 20px;text-align:center;color:var(--sub)">Загружаю «Здоровье»…</div></div></div>') : mainHTML(items, done, viewInfo())) + (view === "files" ? filesDetailHTML() : selId ? detailHTML(S.tasks[selId]) : "") + "</div>" + (ui.settings ? settingsHTML() : "") + noteFullHTML() + qaHTML() + popHTML() + ritualHTML() + triageHTML() + nlHTML() + mvHTML() + tmeHTML();
 }
 function renderSoon() { if (down) { want = true; return; } render(); }
 function morphKeep(o, n, keep, nk) {
@@ -6309,7 +5985,7 @@ function render() {
   { const pe = $("p-est"); if (pe && document.activeElement !== pe) { pe.focus({ preventScroll: true }); try { pe.select(); } catch (x) {} } }
   { const lq = $("p-lq") || $("p-gname"); if (lq && !fid && !isMobile()) lq.focus({ preventScroll: true }); }
   const tt = $("d-title"); if (tt) { tt.style.height = "auto"; tt.style.height = tt.scrollHeight + "px"; }
-  updateSyncUI(); dayAfterRender(); syncHistory(); fitPop(); nuAfter();
+  updateSyncUI(); syncHistory(); fitPop(); nuAfter();
 }
 
 /* ===== p5: вход, действия, обработчики событий ===== */
@@ -6490,7 +6166,7 @@ function exportJson() {
 
 /* ----- кнопка «Назад» на телефоне: закрывает верхний слой (меню, карточку, шторку…), а не приложение ----- */
 let hDepth = 0, hSkip = 0, fDown = false;   // fDown: палец на экране — историю не трогаем (Chrome считает записи без жеста «пропускаемыми», и «Назад» выкидывало из приложения после долгого тапа)
-const layerDepth = () => !isMobile() || !S.user ? 0 : (FVW ? 1 : 0) + (view === "files" && ui.fm ? 1 : 0) + (ui.nl ? 1 : 0) + (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.dsheet ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
+const layerDepth = () => !isMobile() || !S.user ? 0 : (FVW ? 1 : 0) + (view === "files" && ui.fm ? 1 : 0) + (ui.nl ? 1 : 0) + (ui.trg ? 1 : 0) + (ui.mv ? 1 : 0) + (ui.rit ? 1 : 0) + (ui.noteFull ? 1 : 0) + (ui.pop ? 1 : 0) + (mIds().length ? 1 : 0) + (ui.qa ? 1 : 0) + (ui.settings ? 1 : 0) + (selId ? 1 : 0) + (view === "files" && ui.fsel ? 1 : 0) + (view === "files" && ui.fdir && !ui.fsel ? 1 : 0) + (ui.left ? 0 : 1) + (ui.msearch ? 1 : 0) + innerLayers();
 function innerLayers() { return innerLayers0() + (ui.settings && !ui.smenu ? 1 : 0); }   // подраздел настроек — свой слой «Назад»
 function innerLayers0() {
   if (view === "goals" && GLM && !ui.left) return GLM.layers();
@@ -6524,14 +6200,14 @@ function onBack() {
   if (hSkip > 0) { hSkip--; return; }
   if (hDepth > 0) hDepth--;
   if (innerBack()) { render(); return; }
-  if (FVW) FVW.close(); else if (ui.nl) ui.nl = null; else if (view === "files" && ui.fm) ui.fm = null; else if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.dsheet) ui.dsheet = null; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
+  if (FVW) FVW.close(); else if (ui.nl) ui.nl = null; else if (view === "files" && ui.fm) ui.fm = null; else if (view === "files" && ui.fsel) ui.fsel = null; else if (view === "files" && ui.fdir) ui.fdir = null; else if (ui.trg) ui.trg = null; else if (ui.mv) ui.mv = null; else if (ui.rit) ui.rit = false; else if (ui.noteFull) ui.noteFull = false; else if (ui.pop) closePop(); else if (mIds().length) mClear(); else if (ui.qa) ui.qa = null; else if (ui.settings) { if (isMobile() && !ui.smenu) { ui.smenu = true; ui.msg = ""; } else ui.settings = false; }
   else if (selId) { if (fastClose()) return; selId = null; } else if (ui.msearch) { acts.msclose(); return; } else if (!ui.left) { if (menuSlideOpen()) return; ui.left = true; }
   render();
 }
 
 /* ----- действия по клику ----- */
 const closePop = () => { ui.pop = null; ui.dtp = null; ui.remXi = null; };
-const goView = v => { if (v !== view) { ui.vfade = 1; mClear(); ui.fdir = null; ui.ftab = "s"; } ui.sf = null; ui.fsel = null; ui.fm = null; if (v === "myday") v = "today"; view = v; ui.fresh = null; if (v !== "today") jset(LSK.view, view); try { if (v === "today") sessionStorage.setItem("mytasks_td", "1"); else sessionStorage.removeItem("mytasks_td"); } catch (e) {} selId = null; ui.left = false; ui.limit = 300; ui.q = ""; ui.sugg = false; ui.msearch = false; };
+const goView = v => { if (v !== view) { ui.vfade = 1; mClear(); ui.fdir = null; ui.ftab = "s"; } ui.sf = null; ui.fsel = null; ui.fm = null; if (v === "myday" || v === "day") v = "today"; view = v; ui.fresh = null; if (v !== "today") jset(LSK.view, view); try { if (v === "today") sessionStorage.setItem("mytasks_td", "1"); else sessionStorage.removeItem("mytasks_td"); } catch (e) {} selId = null; ui.left = false; ui.limit = 300; ui.q = ""; ui.sugg = false; ui.msearch = false; };
 const patchTask = (id, o) => { const d = draftOf(id); if (d) Object.assign(d, o); else upd(id, o); };
 const setDue = (id, v) => {
   const map = { today: today, tom: addDays(today, 1), week: nextMonday(), clear: null };
@@ -6674,7 +6350,7 @@ const acts = {
   },
   vpdf(a) {
     const t = S.tasks[a.dataset.id]; if (!t) return; const txt = videoText(t);
-    const h = "<!doctype html><meta charset=utf-8><title>" + esc(t.title).slice(0, 80) + "</title><style>body{font:14pt/1.5 Arial,sans-serif;margin:18mm;white-space:pre-wrap}h1{font-size:18pt;margin:0 0 8pt}.u{color:#555;font-size:11pt;margin-bottom:14pt}</style><h1>" + esc(t.title) + "</h1><div class=u>" + esc(ytUrl(t.note)) + "</div>" + esc(txt.replace(/^[^\n]*\n[^\n]*\n\n/, ""));
+    const h = "<!doctype html><meta charset=utf-8><title>" + esc(t.title).slice(0, 80) + "</title><style>body{font:14pt/1.5 Arial,sans-serif;margin:18mm;white-space:pre-wrap}h1{font-size:18pt;margin:0 0 8pt}.u{color:#555;font-size:11pt;margin-bottom:14pt}</style><h1>" + esc(t.title) + "</h1><div class=u>" + esc(ytOf(t)) + "</div>" + esc(txt.replace(/^[^\n]*\n[^\n]*\n\n/, ""));
     let fr = document.getElementById("vpdf-fr"); if (fr) fr.remove(); fr = document.createElement("iframe"); fr.id = "vpdf-fr"; fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(fr);
     fr.srcdoc = h; fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); toast("В окне печати выбери «Сохранить как PDF»"); } catch (e) { toast("Печать недоступна в этом браузере"); } };
   },
@@ -7271,32 +6947,50 @@ const noteLinksHTML = n => {
 const noteView = t => { const m = vLine(t.note); return m ? String(t.note).slice(m[0].length).replace(/^\n+/, "") : (t.note || ""); };
 const noteSet = (t, v) => { const m = vLine(t.note); return m ? m[1] + "\n\n" + v : v; };
 const ytUrl = n => { if (isLite()) return ""; const m = plainNote(n).match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/[^\s]+/i); return m ? m[0] : ""; };
-function videoCatchup() {   // видео в очереди без пересказа догоняем автоматически (не больше 2 попыток на видео)
-  if (!S.user || document.hidden) return; PR.vtry = PR.vtry || {};
-  const t = Object.values(S.tasks).find(x => !x.done && !x.parent_id && !VB[x.id] && ytUrl(x.note) && !/Смысл видео ━━/.test(x.note || "") && (PR.vtry[x.id] || 0) < 2);
-  if (t) videoSummary(t.id);
+/* Пересказ видео: способы по очереди, пока не получится. Память о попытках — PR.vt[id] {n, at — когда снова, e — почему не вышло}; без срока давности:
+   10 мин → 1 ч → 6 ч → раз в сутки. Пересказ «по открытым источникам» (VWEAK) считается черновым: раз в сутки (до 5 раз) пробуем заменить полным. */
+const VWEAK = "Само видео нейронка посмотреть не смогла", VST = [["video", "смотрю видео"], ["lite", "длинное, смотрю в сжатом виде"], ["text", "беру расшифровку речи"], ["web", "ищу в открытых источниках"]];
+const vHas = t => /Смысл видео ━━/.test(t.note || ""), vWeak = t => vHas(t) && String(t.note).indexOf(VWEAK) > 0;
+const vMem = id => (PR.vt || {})[id] || { n: 0, at: 0, e: "" };
+function vMemSet(id, m) { const o = {}; Object.keys(PR.vt || {}).forEach(k => { if (S.tasks[k] && !S.tasks[k].done) o[k] = PR.vt[k]; }); if (m) o[id] = m; else delete o[id]; PR.vt = o; delete PR.vtry; savePrefs(); }
+function videoCatchup() {   // догоняем сами, по одному
+  if (!S.user || document.hidden || !navigator.onLine || Object.keys(VB).length) return; const now = Date.now();
+  const L = Object.values(S.tasks).filter(x => !x.done && !x.parent_id && ytOf(x) && (!vHas(x) || (vWeak(x) && vMem(x.id).n < 5)) && vMem(x.id).at <= now).sort((a, b) => vHas(a) - vHas(b) || vMem(a.id).n - vMem(b.id).n);
+  if (L[0]) videoSummary(L[0].id, true);
 }
-const videoText = t => { const m = /━━ Смысл видео ━━\n([\s\S]*)$/.exec(t.note || ""); return "Видео: " + t.title + "\nСсылка: " + ytUrl(t.note) + "\n\n" + (m ? m[1].trim() : ""); };
-const VB = {};   // id → true, пока идёт запрос пересказа (у каждого видео свой, кнопки других не блокируются)
-async function videoSummary(id) {
-  const t = S.tasks[id]; if (!t) return; const url = ytUrl(t.note); if (!url) return;
+function vInfoHTML(t) {   // карточка видео: что с пересказом и действия
+  if (!ytOf(t)) return ""; const m = vMem(t.id), has = vHas(t), b = (a, s, x, tt) => '<button type="button" class="btn2" data-a="' + a + '" data-id="' + t.id + '"' + (tt ? ' title="' + tt + '"' : "") + ">" + ic(s, 15) + x + "</button>";
+  if (VB[t.id]) return '<div class="vinf">' + ic("clock", 15) + "<span>Готовлю пересказ: " + esc(VB[t.id]) + "</span></div>";
+  const d = new Date(m.at), at = m.at > Date.now() ? (isoLocal(d) === todayISO() ? "в " : dShort(isoLocal(d)) + " в ") + hm(d.getHours() * 60 + d.getMinutes()) : "в ближайшие минуты";
+  const s = has && !vWeak(t) ? "" : has ? (m.n < 5 ? "Пересказ собран по открытым источникам. Полный попробую " + at : "Пересказ собран по открытым источникам") : m.e ? "Пересказа пока нет: " + esc(m.e) + ". Попробую снова " + at : "Пересказа пока нет, сделаю сам " + at;
+  return (s ? '<div class="vinf">' + ic("clock", 15) + "<span>" + s + "</span></div>" : "") + '<div class="vbt">' + b("vsum", "repeat", has ? "Пересказать заново" : "Пересказать сейчас") + (has ? b("vpdf", "dl", "PDF", "Сохранить пересказ как PDF") + b("vcopy", "copy", "В ИИ Google", "Скопировать текст и открыть режим ИИ Google") : "") + "</div>";
+}
+const ytOf = t => ytUrl(t.note) || ytUrl(t.title).replace(/[),.;]+$/, "");   // ссылка в заметке или прямо в названии
+const videoText = t => { const m = /━━ Смысл видео ━━\n([\s\S]*)$/.exec(t.note || ""); return "Видео: " + t.title + "\nСсылка: " + ytOf(t) + "\n\n" + (m ? m[1].trim() : ""); };
+const VB = {};   // id → чем занят сейчас, пока идёт запрос пересказа (у каждого видео свой, кнопки других не блокируются)
+const vErr = e => /quota|rate|429|exceed/i.test(e) ? "у Gemini кончился бесплатный лимит" : /demand|overload|unavailable|503/i.test(e) ? "Gemini перегружен" : /удалено|неверная/.test(e) ? "видео удалено или ссылка неверная" : /private|permission|403/i.test(e) ? "видео закрыто для просмотра" : /вовремя|Abort|timeout/i.test(e) ? "нейронка не успела ответить" : /fetch|network/i.test(e) ? "нет связи" : String(e).replace(/\s*\[[^\]]*\]\s*$/, "").slice(0, 90);
+async function videoSummary(id, auto) {
+  const t = S.tasks[id]; if (!t) return; const url = ytOf(t); if (!url) return;
   if (VB[id]) { toast("Пересказ этого видео уже запрашивается…"); return; }
-  VB[id] = true; render();
+  VB[id] = VST[0][1]; render(); const had = vHas(t), errs = []; let ok = null;
   try {
-    const ses = (await sb.auth.getSession()).data.session; if (!ses) throw new Error("Нет входа");
-    let r, j = {};
-    for (let k = 0; k < 2; k++) {   // у бесплатного Gemini бывают перегрузки — пробуем до 4 раз
-      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 150000);
-      try { r = await fetch(cfg.url + "/functions/v1/video", { method: "POST", signal: ac.signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + ses.access_token, apikey: cfg.key }, body: JSON.stringify({ url }) }); } catch (e) { throw new Error(e && e.name === "AbortError" ? "Gemini не ответил за 2,5 минуты" : e); } finally { clearTimeout(tm); }
-      if (r.status === 404) throw new Error("Функция video ещё не создана"); j = {}; try { j = await r.json(); } catch (e) {}
-      if (r.ok || !/high demand|overload|unavailable|try again|503|429|quota/i.test(j.error || "")) break;
-      toast("Gemini перегружен, повторяю…"); await new Promise(z => setTimeout(z, 4000 + k * 4000));
+    for (const [stage, label] of VST) {
+      if (stage === "web" && had) break;   // пересказ (хотя бы черновой) уже есть: поиском его не затираем
+      VB[id] = label; render(); let r, j = {};
+      try {
+        const ses = (await sb.auth.getSession()).data.session; if (!ses) throw new Error("Нет входа");
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 155000);
+        try { r = await fetch(cfg.url + "/functions/v1/video", { method: "POST", signal: ac.signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + ses.access_token, apikey: cfg.key }, body: JSON.stringify({ url, stage, title: t.title }) }); j = await r.json().catch(() => ({})); } finally { clearTimeout(tm); }
+        if (r.ok && j.text) { ok = Object.assign({ how: stage }, j); break; } errs.push(j.error || "ошибка " + r.status);
+      } catch (e) { errs.push(String((e && e.name === "AbortError") ? "AbortError" : (e && e.message) || e)); if (!navigator.onLine) break; }
     }
-    if (!r.ok) throw new Error(j.error || "Ошибка " + r.status);
-    let txt = String(j.text || ""); const mm = /^\s*МИНУТ:\s*(\d{1,4})[^\n]*\n?/i.exec(txt); if (mm) txt = txt.slice(mm[0].length).trim();
-    const cur = S.tasks[id]; if (cur) { const patch = { note: (cur.note || "").replace(/\n*━━ Смысл видео ━━[\s\S]*$/, "") + "\n\n━━ Смысл видео ━━\n" + txt }; if (mm && +mm[1] > 0) patch.est_minutes = Math.min(+mm[1], 999); upd(id, patch); }
-    toast("Готово: пересказ в заметке");
-  } catch (e) { PR.vtry = PR.vtry || {}; PR.vtry[id] = (PR.vtry[id] || 0) + 1; savePrefs(); toast("Не вышло: " + ((e && e.message) || e)); }
+    if (ok) {
+      let txt = String(ok.text || ""); const mm = /^\s*МИНУТ:\s*(\d{1,4})[^\n]*\n?/i.exec(txt); if (mm) txt = txt.slice(mm[0].length).trim(); const weak = ok.how === "web"; if (weak) txt = "⚠ " + VWEAK + ". Это собрано по описанию и открытым источникам, детали могут не совпадать.\n\n" + txt;
+      const cur = S.tasks[id]; if (cur) { const patch = { note: (cur.note || "").replace(/\n*━━ Смысл видео ━━[\s\S]*$/, "") + "\n\n━━ Смысл видео ━━\n" + txt }; if (mm && +mm[1] > 0 && !weak) patch.est_minutes = Math.min(+mm[1], 999); upd(id, patch); }
+      vMemSet(id, weak ? { n: 0, at: Date.now() + 864e5, e: vErr(errs[0] || "") } : null); toast(weak ? "Пересказал по открытым источникам, полный попробую завтра" : "Готово: пересказ в заметке");
+    }
+  } catch (e) { errs.push(String((e && e.message) || e)); }
+  if (!ok) { const m = vMem(id), n = m.n + 1, main = errs.find(x => /удалено|неверная/.test(x)) || errs[0] || "нет ответа", wait = had ? 1440 : [10, 60, 360, 1440][Math.min(n - 1, 3)]; vMemSet(id, { n, at: Date.now() + wait * 6e4, e: vErr(main) }); if (!auto) toast("Пока не вышло: " + vErr(main) + ". Попробую ещё сам", { ms: 6000 }); }
   delete VB[id]; render(); setTimeout(videoCatchup, 800);
 }
 let AI_LAST = "";
@@ -8224,7 +7918,6 @@ function init() {
     else if (id === "recform") doRecSave();
     else if (id === "mfaform") mfaGateSubmit();
     else if (id === "dtpform") dtpActs.dok();
-    else daySubmit(id);
   });
   app.addEventListener("contextmenu", e => {
     const r = e.target.closest(".taskrow"), c = e.target.closest(".chip[data-lid]"), gh = e.target.closest(".ghead[data-g]");
@@ -8262,7 +7955,6 @@ function init() {
     if (id === "fm-dir") { let v = e.target.value; if (!v) return; if (v === "__new") { v = fAskName(""); if (!v) { render(); return; } fAddDir(v); } const dir = v === "__root" ? "" : v, l = fPicked(); l.forEach(x => { const t = S.tasks[x.t.id], k = t.files.findIndex(f => f.path === x.f.path); if (k >= 0) fSetDir(t, k, dir); }); ui.fm = null; toast("Перенесено файлов: " + l.length + (dir ? " → «" + dir + "»" : " в корень")); render(); return; }
     if (id === "f-dir") { const sl = ui.fsel, t = sl && S.tasks[sl.t]; if (!t || !t.files || !t.files[sl.i]) return; let v = e.target.value; if (v === "__new") { v = fAskName(""); if (!v) { render(); return; } fAddDir(v); } fSetDir(t, sl.i, v); toast(v ? "Перенесено в «" + v + "»" : "Файл в корне"); render(); return; }
     if (id === "f-name") { const sl = ui.fsel, t = sl && S.tasks[sl.t], nm = e.target.value.trim().slice(0, 200); if (t && t.files && t.files[sl.i] && nm) { const fl = t.files.map((x, k) => k === sl.i ? Object.assign({}, x, { name: nm }) : x); ui.st = undefined; upd(t.id, t.files.length === 1 ? { files: fl, title: nm } : { files: fl }); } render(); return; }
-    if (id === "s-showday") { PR.showDay = e.target.checked; if (!PR.showDay && view === "day") goView(HOME()); savePrefs(); render(); return; }
     if (id === "s-rit") { PR.ritOff = !e.target.checked; if (e.target.checked) PR.ritHide = false; savePrefs(); render(); return; }
     if (id === "s-myday") { PR.myday = e.target.checked; savePrefs(); render(); return; }
     if (id === "s-bgfile") { const f = e.target.files && e.target.files[0]; if (f) bgFromFile(f); return; }
@@ -8283,7 +7975,6 @@ function init() {
     if (ui.nl && e.target.id === "nl-n") { ui.nl.name = e.target.value; return; }
     if (ui.nl && e.target.id === "nl-g") { ui.nl.ng = e.target.value; return; }
     if (ui.nl && e.target.id === "nl-c") { const v = e.target.value.trim(); if (v) { ui.nl.icon = v; document.querySelectorAll(".nl-i.on").forEach(x => x.classList.remove("on")); } return; }
-    if (e.target.id === "ds-q") { dayInput("ds-q", e.target.value); return; }
     if (e.target.id === "b24-url") { ui.b24v = e.target.value; return; }
     if (e.target.id === "lnc-t") { if (/^\d{2}:\d{2}$/.test(e.target.value)) { LNC.t = e.target.value; lncSave(); } return; }
     if (e.target.id === "qa-input") { ui.qaText = e.target.value; const sb = document.querySelector(".qsend"); if (sb) sb.classList.toggle("on", !!e.target.value.trim()); undDraw("qa"); return; }   // черновик текста не теряется при выборе даты/времени
@@ -8329,12 +8020,11 @@ function init() {
   /* Esc, когда курсор не в поле: меню журнала и окна питания (на шаг назад, потом закрыть) */
   function escView() {
     if (!ui.pop && document.activeElement && document.activeElement.id === "q") { if (ui.q || sfOn()) { srchEnd(); render(); const q = $("q"); if (q) q.blur(); } else document.activeElement.blur(); srpDraw(); return true; }
-    if (!ui.pop && view === "search" && !selId && !mIds().length && !ui.settings && !ui.nl && !ui.dsheet && !document.querySelector(".lbox")) { ui.msearch = false; srchEnd(); render(); return true; }
+    if (!ui.pop && view === "search" && !selId && !mIds().length && !ui.settings && !ui.nl && !document.querySelector(".lbox")) { ui.msearch = false; srchEnd(); render(); return true; }
     if (ui.pop || FVW || document.querySelector(".lbox")) return false;
     if (TM.ed) { const v = i => ($(i) || {}).value || "", t0 = TM.ed.id && TM.tasks.find(x => x.id === TM.ed.id), ch = t0 ? v("tme-t") !== t0.title || v("tme-n") !== (t0.note || "") || v("tme-d") !== (t0.due || "") : v("tme-t") || v("tme-n"); if (ch && !confirm("Закрыть без сохранения?")) return true; TM.ed = null; render(); return true; }
     if (ui.nl) { ui.nl = null; render(); return true; }
     if (ui.mv && !ui.mv.busy) { ui.mv = null; render(); return true; }
-    if (ui.dsheet) { ui.dsheet = null; render(); return true; }
     if (ui.rit) { acts.ritclose(); return true; }
     if (ui.settings && !isMobile() && !ui.keyRec) { ui.settings = false; render(); return true; }
     if (ui.settings) return false;
@@ -8426,7 +8116,7 @@ function init() {
   setInterval(() => { if (!document.hidden) bkTick(); }, 120000); setTimeout(() => bkTick(), 25000);
   setInterval(() => { checkReminders(); if (S.user && todayISO() !== today) renderSoon(); ritMaybe(); ngLoad(); ngTick(); }, 20000); setTimeout(() => { ngLoad(true); ngTick(); }, 3500); setTimeout(ritMaybe, 4000);
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !CFG0.TEST) navigator.serviceWorker.register("sw.js").catch(() => {});
-  window.addEventListener("popstate", onBack); document.addEventListener("keydown", e => { if (!ui.trg || e.ctrlKey || e.metaKey || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return; const K = { "1": "today", "2": "tom", "3": "week", "4": "d7", "0": "clear", "d": "done", "в": "done", "Delete": "del" }[e.key]; if (K) { e.preventDefault(); trgApply(K); } else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); acts.trgskip(); } else if (e.key === "ArrowLeft") { e.preventDefault(); trgBack(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ui.trg = null; render(); } }, true); let fT = 0; document.addEventListener("pointerdown", () => { fDown = true; clearTimeout(fT); fT = setTimeout(() => { fDown = false; syncHistory(); }, 6000); }, true); ["pointerup", "pointercancel", "touchend"].forEach(ev => document.addEventListener(ev, () => { if (fDown) { fDown = false; setTimeout(syncHistory, 0); syncHistory(); } }, true)); app.addEventListener("pointerdown", dayPointerDown); swipeInit(app); ptrInit(app); desktopInit(app); listDragInit(app); subDragInit(app);
+  window.addEventListener("popstate", onBack); document.addEventListener("keydown", e => { if (!ui.trg || e.ctrlKey || e.metaKey || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return; const K = { "1": "today", "2": "tom", "3": "week", "4": "d7", "0": "clear", "d": "done", "в": "done", "Delete": "del" }[e.key]; if (K) { e.preventDefault(); trgApply(K); } else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); acts.trgskip(); } else if (e.key === "ArrowLeft") { e.preventDefault(); trgBack(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ui.trg = null; render(); } }, true); let fT = 0; document.addEventListener("pointerdown", () => { fDown = true; clearTimeout(fT); fT = setTimeout(() => { fDown = false; syncHistory(); }, 6000); }, true); ["pointerup", "pointercancel", "touchend"].forEach(ev => document.addEventListener(ev, () => { if (fDown) { fDown = false; setTimeout(syncHistory, 0); syncHistory(); } }, true)); swipeInit(app); ptrInit(app); desktopInit(app); listDragInit(app); subDragInit(app);
   { const first = () => { document.removeEventListener("click", first, true); setTimeout(syncHistory, 0); }; document.addEventListener("click", first, true); }
   try { const q = new URLSearchParams(location.search); if (q.get("url") || q.get("text") || q.get("title")) { pendingShare = { title: q.get("title") || "", text: q.get("text") || "", url: q.get("url") || "" }; history.replaceState(null, "", location.pathname); } } catch (e) {}
   try { const q = new URLSearchParams(location.search); if (q.get("add")) { pendingAdd = true; voiceAuto = q.get("add") !== "0" && q.get("voice") !== "0"; q.delete("add"); q.delete("voice"); const r = q.toString(); history.replaceState(null, "", location.pathname + (r ? "?" + r : "")); } else if (jget("mytasks_openadd", false) && !q.get("t") && !q.get("url") && !q.get("text")) { pendingAdd = true; voiceAuto = true; } } catch (e) {}
@@ -8434,7 +8124,7 @@ function init() {
   if ("serviceWorker" in navigator && !CFG0.TEST) navigator.serviceWorker.addEventListener("message", ev => { const d = ev.data; if (d && d.type === "open" && d.id) { pendingOpen = d.id; render(); } if (d && d.type === "wga") { try { window.__wgGo && window.__wgGo(d.gap); } catch (e) {} } if (d && d.type === "ng") { try { ngLoad(true); NG.snooze = 0; setTimeout(ngTick, 300); } catch (e) {} } });
   try { if (isMobile() && !new URLSearchParams(location.search).get("app") && !pendingShare && !pendingOpen) ui.left = true; } catch (e) {}   // обычный запуск с телефона — главное меню, «назад» закрывает приложение, как все
   applyTheme(); boot();
-  setTimeout(videoCatchup, 6000); setTimeout(checkBuild, 1500); setInterval(checkBuild, 300000);
+  setTimeout(videoCatchup, 6000); setInterval(videoCatchup, 600000); setTimeout(checkBuild, 1500); setInterval(checkBuild, 300000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
 }
 /* самообновление: сверяем BUILD с build.txt на сервере и перезагружаемся, если вышла новая версия (старая вкладка не «залипает») */
@@ -8465,7 +8155,7 @@ async function checkBuild() {
   } catch (e) {}
 }
 ["jrmk", "jrsum", "jran", "jrhist", "jrxl", "jrimp"].forEach(n => { const f = acts[n]; acts[n] = function () { jrState().menu = false; jrState().tg = false; const r = f.apply(this, arguments); if (n === "jrxl" || n === "jrimp") render(); return r; }; });
-if (CFG0.TEST) window.__t = { setSb: v => { sb = v; }, TM, mvOpen, themeFx, TRK, trkMetroPath, trkMetroGraph, trkMetro, trkBuild, trkPack, trkUnpack, trkRuns, trkSimplify, localParse, TM, S, getP: () => P, flush, loadAll, getView: () => view, todayISO, addDays, addTask, toggleDone, nextDue, acts, render, ui, PR, goView, setMyDay, upd, checkReminders, sortItems, groupItems, matches, buildIcs, gcalUrl, parseTimeText, pushOn, buildXlsx, reportRows, dayBlocks, daySubmit, addLogX: addLog, NG, ngTick, ngShow, ngBoxHTML, ngBadge, wkRows, wkLd, wkMon, wkCheck, wkBarHTML, wkLists };
+if (CFG0.TEST) window.__t = { setSb: v => { sb = v; }, TM, mvOpen, themeFx, TRK, trkMetroPath, trkMetroGraph, trkMetro, trkBuild, trkPack, trkUnpack, trkRuns, trkSimplify, localParse, TM, S, getP: () => P, flush, loadAll, getView: () => view, todayISO, addDays, addTask, toggleDone, nextDue, acts, render, ui, PR, goView, setMyDay, upd, checkReminders, sortItems, groupItems, matches, buildIcs, gcalUrl, parseTimeText, pushOn, addLogX: addLog, NG, ngTick, ngShow, ngBoxHTML, ngBadge, wkRows, wkLd, wkMon, wkCheck, wkBarHTML, wkLists };
 let ASRM = null, asrLoading = false;   // «Расшифровка» (asr.js): тоже лениво
 function loadAsr() {
   if (asrLoading || ASRM) return; asrLoading = true;
@@ -8558,7 +8248,7 @@ let PLM = null, plLoading = false;   // «Личный план» — ленив
 const persOk = t => { const l = S.lists[t.list_id]; if (l && (l.group_name === ARCH || /работ/i.test(l.name) || l.name === "↻ Копии плана")) return false; return !catMain(t); };   // личное = не рабочее (та же граница, что у ссылки руководителю)
 function loadPers() {
   if (plLoading || PLM) return; plLoading = true;
-  const ok = () => { try { PLM = window.PERS_INIT({ PR, dayOff: dayFree, dayOf, minOf, lite: isLite, S, ic, esc, $, render, toast, mtopHTML, upd, toggleDone, todayISO, addDays, parseISO, pad2, acts, isPers: persOk, wkMon, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Личный план»"); } plLoading = false; render(); };
+  const ok = () => { try { PLM = window.PERS_INIT({ hab: d => WKPM && WKPM.hab ? WKPM.hab(d) : [], PR, dayOff: dayFree, dayOf, minOf, lite: isLite, S, ic, esc, $, render, toast, mtopHTML, upd, toggleDone, todayISO, addDays, parseISO, pad2, acts, isPers: persOk, wkMon, sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «Личный план»"); } plLoading = false; render(); };
   if (window.PERS_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "personal.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { plLoading = false; toast("Нет связи: «Личный план» не загрузился"); }; document.head.appendChild(sc);
 }
