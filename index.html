@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "26.12 16:47";
+const BUILD = "27.12 18:43";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -3287,7 +3287,6 @@ const jrCSS = `
 .jr-prev{font-size:calc(11.3px*var(--z,1));color:var(--sub);padding:6px 2px 4px;min-height:1.3em}
 .jr-hint{font-size:calc(12.2px*var(--z,1));color:var(--sub);margin:4px 0 8px}
 .jr-sql{background:rgba(128,128,128,.12);padding:8px 10px;border-radius:8px;font-size:calc(11.3px*var(--z,1));white-space:pre-wrap;margin:0 0 8px;user-select:all}
-.jr-nudge{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--acc);border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:calc(12.2px*var(--z,1))}
 .jr-day{display:flex;justify-content:space-between;gap:8px;padding:14px 6px 4px;font-weight:600;font-size:calc(12.2px*var(--z,1));border-bottom:1px solid var(--ln)}
 .jr-sum{font-weight:400;color:var(--sub)}
 .jr-it{display:grid;grid-template-columns:84px 44px minmax(0,1fr) 280px 22px;gap:6px 10px;padding:7px 6px;border-radius:8px;cursor:default;align-items:start;font-size:calc(12.2px*var(--z,1))}
@@ -3329,9 +3328,7 @@ const jrCSS = `
 .jr-chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .jr-day .linkbtn{margin-left:8px}
 .linkbtn{background:none;border:0;color:var(--acc);cursor:pointer;padding:2px 0;font-size:calc(11.3px*var(--z,1))}
-.jr-box .btn,.jr-nudge .btn{height:34px;min-height:0;padding:0 14px;font-size:calc(12.2px*var(--z,1))}
-.jr-nudge{margin-top:6px;flex-wrap:nowrap;padding:3px 6px 3px 12px;min-height:0}
-.jr-nudge .btn{height:30px}
+.jr-box .btn{height:34px;min-height:0;padding:0 14px;font-size:calc(12.2px*var(--z,1))}
 .jr-tr{display:flex;align-items:center;gap:10px}
 .jr-tr>span{font-size:22px;color:var(--sub)}
 .jr-tb{flex:1;border:1.5px solid var(--ln);background:var(--solid,transparent);color:var(--tx);border-radius:14px;padding:8px 10px;cursor:pointer;font-size:calc(22px*var(--z,1));font-weight:600;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;line-height:1.25}
@@ -3436,7 +3433,7 @@ const jrCSS = `
 .rit-b{border:1px solid var(--ln);background:transparent;color:var(--acc);border-radius:16px;padding:6px 11px;font-size:calc(12.5px*var(--z,1));cursor:pointer}.rit-ft{display:flex;margin-top:16px;position:sticky;bottom:0;padding:8px 0;background:var(--solid)}
 .jr-edd{display:flex;gap:8px;margin:-4px 0 8px;flex-wrap:wrap}
 .jr-ai{border:1px solid var(--acc);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:calc(14px*var(--z,1));line-height:1.55;background:var(--sel)}
-@media(max-width:760px){.jr-sr{font-size:calc(15px*var(--z,1));grid-template-columns:96px 1fr auto}.jr-ul,.jr-ai{font-size:calc(16px*var(--z,1))}.jr-st{font-size:calc(16px*var(--z,1))}.jr-it{font-size:calc(18px*var(--z,1));padding:12px 6px;grid-template-columns:auto auto minmax(0,1fr) 22px}.jr-it .jr-t{grid-column:1/-1;grid-row:2}.jr-it .jr-tg{grid-column:1/4;grid-row:3}.jr-it .jr-pen{grid-column:4;grid-row:1}.jr-w{font-size:calc(18px*var(--z,1))}.jr-d,.jr-c{font-size:calc(15.5px*var(--z,1))}.jr-tot{font-size:calc(16px*var(--z,1))}.jr-hint,.jr-prev{font-size:calc(15px*var(--z,1))}.linkbtn{font-size:calc(16px*var(--z,1));padding:10px 4px}.jr-box .btn,.jr-nudge .btn{height:44px;font-size:calc(16px*var(--z,1))}.jr-big{font-size:19px!important}.jr-chip{font-size:calc(16px*var(--z,1))}.jr-tb{font-size:calc(26px*var(--z,1))}.jr-nl{font-size:calc(17px*var(--z,1))}.jr-day{font-size:calc(17px*var(--z,1))}.jr-wc{font-size:30px}.jr-empty{font-size:calc(16px*var(--z,1))}#jr-tx{flex:1 1 100%!important}.jr-it{grid-template-columns:auto auto minmax(0,1fr) 22px}.jr-it .jr-t{grid-column:1/-1;grid-row:2}.jr-it .jr-tg{grid-column:1/4;grid-row:3}.jr-it .jr-pen{grid-column:4;grid-row:1}.jr-d{grid-column:1;grid-row:2}.jr-t{grid-column:2;grid-row:1/3}.jr-f .inp[type=date]{flex:1}}
+@media(max-width:760px){.jr-sr{font-size:calc(15px*var(--z,1));grid-template-columns:96px 1fr auto}.jr-ul,.jr-ai{font-size:calc(16px*var(--z,1))}.jr-st{font-size:calc(16px*var(--z,1))}.jr-it{font-size:calc(18px*var(--z,1));padding:12px 6px;grid-template-columns:auto auto minmax(0,1fr) 22px}.jr-it .jr-t{grid-column:1/-1;grid-row:2}.jr-it .jr-tg{grid-column:1/4;grid-row:3}.jr-it .jr-pen{grid-column:4;grid-row:1}.jr-w{font-size:calc(18px*var(--z,1))}.jr-d,.jr-c{font-size:calc(15.5px*var(--z,1))}.jr-tot{font-size:calc(16px*var(--z,1))}.jr-hint,.jr-prev{font-size:calc(15px*var(--z,1))}.linkbtn{font-size:calc(16px*var(--z,1));padding:10px 4px}.jr-box .btn{height:44px;font-size:calc(16px*var(--z,1))}.jr-big{font-size:19px!important}.jr-chip{font-size:calc(16px*var(--z,1))}.jr-tb{font-size:calc(26px*var(--z,1))}.jr-nl{font-size:calc(17px*var(--z,1))}.jr-day{font-size:calc(17px*var(--z,1))}.jr-wc{font-size:30px}.jr-empty{font-size:calc(16px*var(--z,1))}#jr-tx{flex:1 1 100%!important}.jr-it{grid-template-columns:auto auto minmax(0,1fr) 22px}.jr-it .jr-t{grid-column:1/-1;grid-row:2}.jr-it .jr-tg{grid-column:1/4;grid-row:3}.jr-it .jr-pen{grid-column:4;grid-row:1}.jr-d{grid-column:1;grid-row:2}.jr-t{grid-column:2;grid-row:1/3}.jr-f .inp[type=date]{flex:1}}
 `;
 const nuCSS = `
 .rg{width:100%;display:block;overflow:visible}.rg-p{fill:var(--solid);stroke:var(--ln)}.rg-in{fill:color-mix(in srgb,var(--sub) 6%,var(--solid))}.rg-t{fill:none;stroke:color-mix(in srgb,var(--sub) 15%,transparent);stroke-width:13}.rg-a{fill:none;stroke-width:13}.rg-n{font-size:34px;font-weight:700;text-anchor:middle;fill:var(--tx);letter-spacing:-.02em}.rg-s{font-size:12.5px;text-anchor:middle;fill:var(--sub)}
@@ -3487,12 +3484,6 @@ const nuCSS = `
 .jr-pg{max-width:900px;margin:0 auto;padding:0 2px 60px}
 .jr-tabs{display:flex;align-items:center;gap:8px;margin:0 0 6px}.jr-tabs .ibtn{margin-left:auto;width:40px;height:40px}.jr-tabs .ibtn.on{color:var(--acc)}
 .jr-dt{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:#4f86d9}.jr-dt.u{background:#2f9e6b}.jr-dt.n{background:#8a96a3}.jr-dt.x{background:#d9534f}.jr-dt.w{background:#b3bfcc}
-.jr-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:26px;align-items:center;margin:0 0 14px}
-.jr-dial{display:grid;grid-template-columns:184px minmax(0,1fr);gap:22px;align-items:center;padding:8px 6px}.jr-dial .rg-a{cursor:pointer;transition:stroke-width .15s}.jr-dial .rg-a:hover{stroke-width:17}.jr-dial .rg-n{font-size:28px}.rg-h{font-size:11px;text-anchor:middle;fill:var(--sub)}.rg-now{stroke:var(--tx);stroke-width:2;stroke-linecap:round;fill:none}
-.jr-lg p{display:flex;align-items:center;gap:9px;margin:0;padding:5px 0;font-size:calc(14px*var(--z,1))}.jr-lg b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}.jr-lg .wk{border-top:1px solid var(--ln);margin-top:5px;padding-top:9px;color:var(--sub)}
-#main .jr-cmp{border-radius:14px;padding:12px 16px 14px;margin:0;border-color:color-mix(in srgb,var(--acc) 30%,var(--ln))}
-.jr-tl2{display:flex;align-items:center;gap:4px;font-size:calc(16px*var(--z,1))}.jr-tl2>span{color:var(--sub)}.jr-tm{border:0;background:none;color:var(--tx);font:inherit;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 7px;border-radius:8px;cursor:pointer;margin-left:-4px}.jr-tl2 .jr-tm:nth-of-type(2){margin-left:0}.jr-tm:hover{background:var(--hov)}.jr-tm.ph{color:var(--acc)}.jr-tl2 small{color:var(--sub);font-size:calc(13.5px*var(--z,1));margin-left:6px;min-width:0}.jr-tl2 small.wr{color:#c2410c}#app.dk .jr-tl2 small.wr{color:#ffab7a}.jr-tl2 .ibtn{margin-left:auto;color:var(--sub);flex:none}
-#main .jr-cmp .jr-big{width:100%;box-sizing:border-box;border:0;border-bottom:1.5px solid var(--ln);border-radius:0;background:none;padding:8px 2px;height:44px;box-shadow:none;outline:0;font-size:calc(16px*var(--z,1))!important}#main .jr-cmp .jr-big:focus{border-bottom-color:var(--acc)}
 .jr-t3{grid-template-columns:repeat(var(--n,1),minmax(0,1fr));margin:0}#main .jr-act{margin-top:12px;gap:10px}.jr-act .jr-t3{flex:1 1 90px;min-width:0}#main .jr-act .jr-t3 .inp{height:40px;box-sizing:border-box;font-size:calc(14.5px*var(--z,1))}#main .jr-act .jr-go{flex:0 0 auto;width:auto;height:40px!important;padding:0 18px;font-size:calc(14.5px*var(--z,1))!important}
 #main .jr-vrow.mini{gap:0}#main .jr-vrow.mini .jr-vb{width:38px;height:40px;padding:0;border:0;background:none;display:grid;place-items:center}.jr-vrow.mini .jr-dt{width:20px;height:20px;transition:transform .15s,box-shadow .15s;opacity:.85}.jr-vrow.mini .on .jr-dt{opacity:1;transform:scale(1.1);box-shadow:0 0 0 2px var(--solid),0 0 0 4px currentColor}
 .jr-vb{display:inline-flex;align-items:center;justify-content:center;gap:8px}
@@ -3502,8 +3493,43 @@ const nuCSS = `
 .jr-mbk{position:fixed;inset:0;z-index:58}.jr-mn{position:absolute;right:14px;top:54px;z-index:59;width:300px;max-width:calc(100vw - 20px);background:var(--solid);border:1px solid var(--ln);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.2);padding:5px}.jr-mn button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:var(--tx);font:inherit;text-align:left;padding:9px 11px;border-radius:8px;cursor:pointer}.jr-mn button:hover{background:var(--hov)}.jr-mn svg{color:var(--sub);flex:none}.jr-mn b{display:block;font-weight:600;font-size:calc(14px*var(--z,1))}.jr-mn small{color:var(--sub);font-size:calc(12.5px*var(--z,1))}#main{position:relative}
 .jr-auto{border:1px solid var(--ln);background:none;padding:8px 14px;margin:0 0 12px;border-radius:12px;font-size:calc(14px*var(--z,1))}.jr-auto .btn{background:none;color:var(--acc);border:0;padding:0 4px;height:32px;min-height:0}
 .jr-sph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}.jr-sph .dn2{margin:0}
-@media(max-width:1180px){.jr-top{grid-template-columns:1fr;gap:12px}}
-@media(max-width:760px){.jr-tabs .sg2{flex:1}.jr-tabs .sg2 button{flex:1;padding:9px 6px}.jr-tabs .ibtn{width:44px}.jr-top{gap:10px;margin-bottom:10px}.jr-dial{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;padding:8px 6px 6px 10px}#main .jr-list{padding:2px 14px}#main .jr-it:not(.jr-ed){padding:12px 0;font-size:calc(15.5px*var(--z,1))}.jr-fold{padding:14px 0}.jr-sph .dn2{flex:1 1 100%}.jr-sph .sg2{flex:1}.jr-sph .sg2 button{flex:1;padding:9px}#main .jr-act{gap:6px}#main .jr-act .jr-go{padding:0 14px}.jr-mn{top:56px;right:8px}#main .jr-act .jr-t3 .inp{font-size:16px}}
+@media(max-width:760px){.jr-tabs .sg2{flex:1}.jr-tabs .sg2 button{flex:1;padding:9px 6px}.jr-tabs .ibtn{width:44px}#main .jr-list{padding:2px 14px}#main .jr-it:not(.jr-ed){padding:12px 0;font-size:calc(15.5px*var(--z,1))}.jr-fold{padding:14px 0}.jr-sph .dn2{flex:1 1 100%}.jr-sph .sg2{flex:1}.jr-sph .sg2 button{flex:1;padding:9px}#main .jr-act{gap:6px}#main .jr-act .jr-go{padding:0 14px}.jr-mn{top:56px;right:8px}#main .jr-act .jr-t3 .inp{font-size:16px}}
+/* ---------- день журнала: полоса, список, строка ввода ---------- */
+#app{--jfw:color-mix(in srgb,var(--sub) 34%,var(--solid))}
+.jr-pg.jfp{max-width:1180px}.mhead .jr-tabs{margin:0 0 0 8px;flex:1}.mhead .jr-tabs .ibtn{width:36px;height:36px}
+.jf-nav{display:flex;align-items:center;gap:4px;margin:2px 0 12px;flex-wrap:wrap}.jf-nav .ibtn{width:38px;height:38px;flex:none}.jf-nav .ibtn.r svg{transform:scaleX(-1)}.jf-nav label{position:relative;font-size:calc(18px*var(--z,1));font-weight:650;padding:5px 10px;border-radius:9px;cursor:pointer;min-width:250px;text-align:center}.jf-nav label:hover{background:var(--hov)}.jf-nav label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.jf-nav.pd label{cursor:default;background:none}
+.jf-wk{display:flex;gap:4px;margin-left:auto}.jf-wk button{width:50px;border:0;background:none;color:var(--tx);font:inherit;padding:5px 0 6px;border-radius:10px;cursor:pointer;line-height:1.2}.jf-wk small{display:block;font-size:calc(12px*var(--z,1));color:var(--sub)}.jf-wk b{font-size:calc(15px*var(--z,1));font-weight:600}.jf-wk button:hover{background:var(--hov)}.jf-wk .on{background:var(--solid)!important;box-shadow:0 1px 4px rgba(0,0,0,.18)}.jf-wk .ft{opacity:.5}
+.jf-wk i{display:block;height:4px;margin:4px 8px 0;border-radius:2px;background:color-mix(in srgb,var(--sub) 24%,transparent);overflow:hidden}.jf-wk u{display:block;height:100%;background:var(--acc)}
+.jf-card{background:var(--solid);border:1px solid var(--ln);border-radius:14px;margin:0 0 12px;font-size:calc(14px*var(--z,1));font-variant-numeric:tabular-nums}.jf-top{padding:14px 18px 10px}.jf-ls{padding:3px 0;overflow:hidden}
+.jf-sum{display:flex;gap:4px 22px;flex-wrap:wrap;margin:0 0 11px;color:var(--sub)}.jf-sum b{color:var(--tx);font-weight:650;margin-left:6px}.jf-sum span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px;background:var(--c)}.jf-sum .e::before{background:none;box-shadow:inset 0 0 0 1.5px var(--sub)}
+.jf-s{position:relative;height:56px;border-radius:9px;background:color-mix(in srgb,var(--sub) 9%,transparent)}.jf-s>button,.jf-s>span{position:absolute;top:0;height:100%;box-sizing:border-box;padding:0;overflow:hidden;font:inherit;cursor:pointer;border:0}
+.jf-b{background:var(--c);color:#fff;border-radius:5px;box-shadow:inset 0 0 0 1px var(--solid);text-align:left;transition:filter .15s}.jf-b:hover{filter:brightness(1.08)}.jf-b.w{color:var(--tx)}.jf-s .jf-b.on{box-shadow:inset 0 0 0 1px var(--solid),inset 0 0 0 3px var(--tx)}.jf-s .jf-b span{display:block;padding:8px 9px;font-weight:600;font-size:calc(13px*var(--z,1));line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jf-b small{display:block;font-weight:400;font-size:calc(12px*var(--z,1));opacity:.95}
+.jf-g{background:none;color:var(--acc);border:1.5px dashed color-mix(in srgb,var(--acc) 50%,transparent)!important;border-radius:6px;display:grid;place-items:center;transition:background .15s}.jf-g svg{display:block}.jf-g:hover,.jf-g.on{background:color-mix(in srgb,var(--acc) 13%,transparent)}.jf-g.on{border:1.5px solid var(--acc)!important}.jf-g.ld:not(.on){border-color:transparent!important}.jf-g.ld:not(.on):not(:hover) svg{opacity:0}
+.jf-now{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--tx);pointer-events:none}
+.jf-ax{position:relative;height:18px;margin-top:4px;font-size:calc(12px*var(--z,1));color:var(--sub)}.jf-ax span{position:absolute;transform:translateX(-50%)}.jf-ax span:last-child{transform:translateX(-100%)}
+.jf-r{position:relative;display:grid;grid-template-columns:112px minmax(0,1fr) 140px 92px 76px;gap:12px;align-items:center;width:100%;min-height:42px;padding:4px 18px;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer}.jf-ls>:last-child{border-bottom:0}.jf-r:hover{background:var(--hov)}.jf-r::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:4px;border-radius:0 3px 3px 0;background:var(--c)}
+.jf-r .t,.jf-r .g,.jf-r .v{color:var(--sub);white-space:nowrap}.jf-r .g{overflow:hidden;text-overflow:ellipsis}.jf-r .g,.jf-r .v{font-size:calc(13px*var(--z,1))}.jf-r .n{font-weight:600;overflow-wrap:anywhere;line-height:1.35}.jf-r .n small{font-weight:400;font-size:calc(13px*var(--z,1));color:var(--sub);margin:0 5px 0 8px}.jf-r .n svg{vertical-align:-3px;color:var(--sub)}.jf-r .d{text-align:right;white-space:nowrap}
+.jf-r.gap{grid-template-columns:112px minmax(0,1fr) 76px;color:var(--acc);min-height:38px}.jf-r.gap .t{color:inherit}.jf-r.gap .n{font-weight:400}.jf-w{background:color-mix(in srgb,var(--sub) 5%,transparent)}.jf-w .jf-r{min-height:36px}.jf-w .jf-r .n{font-weight:400}
+.jf-ls>.jr-it{padding-left:18px!important;padding-right:18px!important}
+.jf-f{position:relative;padding:12px 18px;border-bottom:1px solid var(--ln);background:color-mix(in srgb,var(--acc) 7%,var(--solid));animation:jff .18s ease-out}@keyframes jff{from{opacity:.4}}.jf-f::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:4px;border-radius:0 3px 3px 0;background:var(--acc)}
+.jf-1{display:flex;gap:8px;align-items:center}.jf-1>i{font-style:normal;color:var(--sub);margin:0 -3px}#main .jf-1 input{height:40px;min-height:0;box-sizing:border-box;min-width:0;margin:0;padding:0 11px;border:1.5px solid color-mix(in srgb,var(--sub) 34%,transparent);border-radius:9px;background:var(--solid);color:var(--tx);font:inherit;font-size:calc(14px*var(--z,1))}#main .jf-1 input:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 16%,transparent)}
+#main .jf-1 .hh{width:70px;padding:0;text-align:center;font-weight:600}#main .jf-1 .hh::placeholder{font-weight:400}#main .jf-1 .hh.au{color:var(--acc)}#main #jf-tx{flex:1;font-size:calc(16px*var(--z,1))}#main #jf-g{width:136px}#main #jf-g.au{color:var(--sub);font-style:italic}
+.jf-v{display:flex;gap:2px;flex:none}.jf-v button{width:34px;height:40px;border:0;background:none;padding:0;display:grid;place-items:center;border-radius:9px;cursor:pointer}.jf-v i{width:17px;height:17px;border-radius:50%;background:var(--c);opacity:.38;transition:opacity .15s,box-shadow .15s}.jf-v button:hover i{opacity:.8}.jf-v .on i{opacity:1;box-shadow:0 0 0 2.5px var(--solid),0 0 0 4.5px var(--c)}
+.jf-go{height:40px!important;min-height:0;padding:0 18px!important;flex:none;font-size:calc(14px*var(--z,1))!important}
+.jf-2{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px;min-height:30px;font-size:calc(13px*var(--z,1));color:var(--sub)}.jf-2 .sp{flex:1}.jf-len{margin-right:4px}.jf-c{border:1px solid var(--ln);background:var(--solid);color:var(--tx);font:inherit;border-radius:8px;padding:5px 11px;cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jf-c:hover{border-color:var(--acc)}.jf-c.lim{color:var(--acc);font-weight:600}.jf-er{color:#b9322e;font-weight:600}#app.dk .jf-er{color:#ff9d94}
+.jf-l{border:0;background:none;color:var(--acc);font:inherit;font-weight:600;padding:6px 8px;border-radius:7px;cursor:pointer}.jf-l:hover{background:var(--hov)}.jf-l.del{color:#b9322e}#app.dk .jf-l.del{color:#ff9d94}
+.jf-two{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:12px;align-items:start}.jf-top h3{margin:0 0 10px;font-size:calc(15px*var(--z,1));font-weight:650}
+.jf-d{display:grid;grid-template-columns:52px minmax(0,1fr) 54px;gap:12px;align-items:center;width:100%;border:0;background:none;color:var(--tx);font:inherit;text-align:left;padding:2.5px 0;cursor:pointer}.jf-d.ax{cursor:default}.jf-d>span{color:var(--sub);white-space:nowrap}.jf-d.we>span{color:var(--tx);font-weight:600}.jf-d:not(.ax):hover>span{color:var(--acc)}.jf-d>b{text-align:right;font-weight:600}.jf-d .no{font-weight:400;color:var(--sub);font-size:calc(13px*var(--z,1))}
+.jf-d>i{position:relative;display:block;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--sub) 9%,transparent)}.jf-d u{position:absolute;top:0;height:100%;background:var(--c);box-shadow:inset -1px 0 0 var(--solid)}
+.jf-t{display:grid;grid-template-columns:minmax(0,112px) minmax(0,1fr) auto 46px;gap:10px;align-items:center;padding:4px 0}.jf-t>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jf-t u{display:block;height:11px;border-radius:4px;background:color-mix(in srgb,var(--acc) 76%,transparent)}.jf-t b{font-weight:600}.jf-t em{font-style:normal;color:var(--sub);font-size:calc(12px*var(--z,1));text-align:right}.jf-nt{margin:8px 0 2px;color:var(--sub);font-size:calc(12px*var(--z,1))}
+.jf-fo>button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:var(--tx);font:inherit;text-align:left;padding:12px 16px;cursor:pointer;border-radius:14px}.jf-fo>button:hover{background:var(--hov)}.jf-fo>button b{font-weight:650}.jf-fo>button span{color:var(--sub);font-size:calc(13px*var(--z,1))}.jf-fo svg{color:var(--sub);flex:none}.jf-fb{padding:2px 16px 14px}
+@media(max-width:1000px) and (min-width:761px){#main #jf-g{width:96px}.jf-r{grid-template-columns:104px minmax(0,1fr) 90px 70px}.jf-r .v{display:none}.jf-two{grid-template-columns:1fr}}
+@media(max-width:760px){.jf-nav{gap:2px}.jf-nav .ibtn{width:44px;height:44px}.jf-nav label{flex:1;min-width:0;font-size:calc(16.5px*var(--z,1));white-space:nowrap;padding:8px 2px}.jf-nav .dn2t{display:none}.jf-nav.pd .sg2{width:100%;margin-top:4px}.jf-nav.pd .sg2 button{flex:1;padding:8px}.jf-wk{width:100%;margin:0;gap:2px}.jf-wk button{flex:1;width:auto;min-width:0;padding:7px 0 8px}
+.jf-top{padding:12px 12px 8px}.jf-card{font-size:calc(15px*var(--z,1))}.jf-sum{gap:4px 16px;font-size:calc(14px*var(--z,1))}.jf-s{height:46px}.jf-s .jf-b span{padding:6px}
+.jf-r{grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;min-height:56px;padding:8px 14px}.jf-r .n{grid-area:1/1;font-size:calc(16px*var(--z,1))}.jf-r .d{grid-area:1/2;align-self:start}.jf-r .t{grid-area:2/1;font-size:calc(14px*var(--z,1))}.jf-r .g{grid-area:2/2;font-size:calc(14px*var(--z,1));max-width:42vw}.jf-r .v{display:none}.jf-r.gap{grid-template-columns:104px minmax(0,1fr) auto;gap:10px;min-height:50px;align-items:center}.jf-r.gap .t,.jf-r.gap .n,.jf-r.gap .d{grid-area:auto;align-self:center;font-size:inherit}.jf-w .jf-r{min-height:50px}
+.jf-f{padding:12px 14px}.jf-1{flex-wrap:wrap}#main .jf-1 input{height:46px;font-size:16px}#main #jf-tx{flex:1 1 100%;order:-1;font-size:16px}#main .jf-1 .hh{width:74px}#main #jf-g{flex:1 1 90px;width:auto}.jf-v button{width:44px;height:46px}.jf-go{flex:1!important;height:46px!important;font-size:16px!important}.jf-c{padding:9px 13px;font-size:calc(15px*var(--z,1))}.jf-2{font-size:calc(14px*var(--z,1))}.jf-l{padding:10px 12px;font-size:calc(15px*var(--z,1))}
+.jf-two{grid-template-columns:1fr;gap:0}.jf-d{grid-template-columns:44px minmax(0,1fr) 48px;gap:8px;padding:3.5px 0;font-size:calc(14px*var(--z,1))}.jf-fo>button{padding:14px;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.jf-f{animation:none}}
 /* ---------- «Сегодня» ---------- */
 .td{max-width:1240px;margin:0 auto;padding:0 0 60px;font-size:calc(14px*var(--z,1))}
 .td-h{display:flex;align-items:baseline;gap:12px;padding:16px 0 12px}.td-h h1{margin:0;font-size:calc(24px*var(--z,1));font-weight:700;letter-spacing:-.01em}.td-h span{color:var(--sub);font-size:calc(14.5px*var(--z,1))}
@@ -6196,7 +6222,7 @@ function innerLayers0() {
   if (view === "know" && KNM && !ui.left) return KNM.layers();
   if (view === "trk" && !ui.left) return (TRK.menu ? 1 : 0) + (trkFull() ? 1 : 0);
   if (view === "food" && ui.nu && ui.nu.sheet) return ["grams", "custom", "scan", "quick"].indexOf(ui.nu.sheet) >= 0 ? 2 : 1;
-  if (view === "journal" && ui.jr) return (ui.jr.wh ? 1 : 0) + (ui.jr.menu ? 1 : 0) + (ui.jr.sr ? 1 : 0) + (ui.jr.mk ? 1 : 0) + (ui.jr.tg ? 1 : 0) + (ui.jr.hist ? 1 : 0) + (ui.jr.sum ? 1 : 0) + (ui.jr.an ? 1 : 0) + (ui.jr.edit ? 1 : 0) + (ui.jr.mode === "p" ? 1 : 0);
+  if (view === "journal" && ui.jr) return (ui.jr.wh ? 1 : 0) + (ui.jr.menu ? 1 : 0) + (ui.jr.sr ? 1 : 0) + (ui.jr.mk ? 1 : 0) + (ui.jr.tg ? 1 : 0) + (ui.jr.hist ? 1 : 0) + (ui.jr.sum ? 1 : 0) + (ui.jr.an ? 1 : 0) + (ui.jr.edit ? 1 : 0) + (ui.jr.f && ui.jr.f.ed ? 1 : 0) + (ui.jr.mode === "p" ? 1 : 0);
   return 0;
 }
 function innerBack() {
@@ -6206,7 +6232,7 @@ function innerBack() {
   if (view === "know" && KNM && !ui.left && !ui.settings && !ui.pop && KNM.back()) return true;
   if (view === "trk" && !ui.left && !ui.settings && !ui.pop) { if (TRK.menu) { TRK.menu = false; return true; } if (trkFull()) { TRK.fsT(); return true; } }
   if (view === "food" && ui.nu && ui.nu.sheet) { const N = ui.nu; if (["grams", "custom", "scan", "quick"].indexOf(N.sheet) >= 0) { nuScanStop(); N.sheet = "pick"; N.f = {}; } else nuClose(); return true; }
-  if (view === "journal" && ui.jr) { const J = ui.jr; if (J.wh) J.wh = null; else if (J.menu) J.menu = false; else if (J.sr) J.sr = false; else if (J.mk) J.mk = false; else if (J.tg) J.tg = false; else if (J.sum) J.sum = false; else if (J.an) J.an = false; else if (J.edit) J.edit = null; else if (J.mode === "p") J.mode = "t"; else if (J.hist) J.hist = false; else return false; return true; }
+  if (view === "journal" && ui.jr) { const J = ui.jr; if (J.wh) J.wh = null; else if (J.menu) J.menu = false; else if (J.sr) J.sr = false; else if (J.mk) J.mk = false; else if (J.tg) J.tg = false; else if (J.sum) J.sum = false; else if (J.an) J.an = false; else if (J.edit) J.edit = null; else if (J.f && J.f.ed) { J.fno = J.f.day; J.f = null; } else if (J.mode === "p") J.mode = "t"; else if (J.hist) J.hist = false; else return false; return true; }
   return false;
 }
 function syncHistory() {
@@ -6675,29 +6701,6 @@ const jrDM = (a, b) => { if (!a || !b) return 0; const x = a.split(":"), y = b.s
 const jrDate = (day, t) => { const d = parseISO(day), p = t.split(":"); d.setHours(+p[0], +p[1], 0, 0); return d; };
 const jrShort = iso => iso ? iso.slice(8) + "." + iso.slice(5, 7) : "";
 const jrDur = m => Math.floor(m / 60) + ":" + pad2(m % 60);
-function jrParse(tx) {
-  const T = "(\\d{1,2})[:.](\\d{2})";
-  let m, st = null, en = null, s = String(tx || "");
-  if ((m = s.match(new RegExp("^\\s*(?:с\\s+)?" + T + "\\s*[-–—]\\s*" + T + "\\s*[,.:;\\-–—]?\\s*([\\s\\S]*)$")))) { st = jrHM(m[1], m[2]); en = jrHM(m[3], m[4]); if (st && en) s = m[5]; else { st = en = null; } }
-  else if ((m = s.match(new RegExp("^\\s*(?:до|по)\\s+" + T + "\\s*[,.:;\\-–—]?\\s*([\\s\\S]*)$", "i")))) { en = jrHM(m[1], m[2]); if (en) s = m[3]; }
-  return { st, en, tx: s.trim() };
-}
-function jrLastEnd(day) {
-  let best = null;
-  for (const id in S.time_log) { const l = S.time_log[id]; if (jrKind(l) === "t" && l.end_at && dayOf(l.end_at) === day && (!best || l.end_at > best)) best = l.end_at; }
-  return best ? hm(minOf(best)) : "";
-}
-function jrPlan() {
-  const J = jrState(), p = jrParse(J.tx), day = J.date || J.vd || todayISO();   // день записи = тот, что открыт на экране (раньше всегда «сегодня»)
-  return { day, st: p.st || (J.st && J.stm ? J.st : jrLastEnd(day)), en: p.en || J.en || "", tx: p.tx };
-}
-function jrPrevText() {
-  const J = jrState(); if (J.mode === "p") return "";
-  const q = jrPlan(), td = q.day === todayISO(); if (!q.st) return "укажи начало"; if (!q.en && !td) return "укажи конец";
-  const en = q.en || nowHM(), dm = jrDM(q.st, en); if (!dm) return q.en ? "начало и конец совпадают" : "";
-  if (en < q.st && dm > 720) return q.en ? "конец раньше начала" : "начало ещё не наступило";
-  return (/^\s*(с\s+|до\s+|по\s+)?\d{1,2}[:.]\d\d/i.test(J.tx || "") ? q.st + "–" + (q.en || "сейчас") + ", " : "") + fmtDurM(dm);
-}
 function jrList() {
   const J = jrState(), all = Object.values(S.time_log).filter(l => jrDay(l));
   if (J.per === "r") { const keep = new Set(Array.from(new Set(all.map(jrDay))).sort().reverse().slice(0, 7)); return all.filter(l => keep.has(jrDay(l))); }   // последние 7 дней, в которые есть записи
@@ -6712,22 +6715,205 @@ function jrItem(l) {
   const vn = l.wcat ? "работа" : { u: "полезно", n: "нейтрально", x: "зря" }[l.val] || "без оценки";
   return '<div class="jr-it" data-a="jredit" data-id="' + l.id + '"><i class="jr-dt ' + (l.wcat ? "w" : JV && l.val || "o") + '" title="' + vn + '"></i><span class="jr-w">' + when + '</span><span class="jr-t"><span class="jr-tx">' + esc(l.title) + "</span>" + (l.wcat ? (J.hist ? '<small title="Рабочая запись: ' + esc(l.wcat) + '. В итоги журнала не входит, разбор — в «План недели» → аналитика">работа</small>' : "") : l.cat ? "<small>" + esc(jrTagsOf(l.cat).join(", ")) + "</small>" : "") + '</span><span class="jr-d">' + dur + "</span></div>";
 }
-/* сутки кругом: полночь сверху, цвет — оценка, работа серым; нажал на отрезок — правишь запись */
-const JCOL = { u: "#2f9e6b", n: "#8a96a3", x: "#d9534f", o: "#4f86d9", w: "#b3bfcc" };
-function jrDial(arr, day) {
-  const at = (iso, end) => { const d = dayOf(iso); return d < day ? 0 : d > day ? 1440 : minOf(iso) || (end ? 0 : 0); }, sum = { u: 0, n: 0, x: 0, o: 0, w: 0 }; let segs = "";
-  arr.filter(l => jrKind(l) === "t" && l.start_at && l.end_at).sort((a, b) => (a.start_at < b.start_at ? -1 : 1)).forEach(l => {
-    const k = l.wcat ? "w" : JV && l.val || "o", m = Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000)); sum[k] += m;
-    const a = at(l.start_at), b = at(l.end_at, 1); if (b - a < 1) return;
-    segs += ringArc(a / 1440, Math.max(b - 2, a + 3) / 1440, JCOL[k], 'data-a="jredit" data-id="' + l.id + '"').replace("/>", "><title>" + esc(l.title) + ", " + hm(minOf(l.start_at)) + "–" + hm(minOf(l.end_at)) + "</title></path>");
+/* ---------- день журнала: полоса суток + список с утра к вечеру + одна строка ввода (она же правка) ----------
+   J.f — строка ввода: { day, at (место в списке), a (начало, минуты), lim (докуда свободно), en (конец | null), tx, tg, v,
+   mt/mv — тег/оценка заданы руками, ed — id правимой записи, auto — открылась сама (пока не тронута, пересчитывается), ra/rb — что набрано в полях времени } */
+const JF_GAP = 10, WDF = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"], MGEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const JFC = { u: "#2f9e6b", n: "#8494a4", x: "#d9534f", o: "#5b8bd6" }, jfK = l => l.wcat ? "w" : JV && l.val || "o", jfVN = { u: "полезно", n: "нейтрально", x: "зря", o: JV ? "без оценки" : "", w: "работа" };
+const jfHM = m => { m = ((m % 1440) + 1440) % 1440; return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60); };
+const jfNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const jfStyle = k => "--c:" + (JFC[k] || "var(--jfw)");
+/* записи дня в минутах от полуночи; ночная запись продолжается за 1440, хвост вчерашней ночи — в leak */
+function jfDay(day) {
+  const td = day === todayISO(), pd = addDays(day, -1), rec = [], per = []; let leak = 0;
+  for (const id in S.time_log) {
+    const l = S.time_log[id], d = jrDay(l); if (d !== day && d !== pd) continue;
+    if (jrKind(l) === "p") { if (d === day) per.push(l); continue; }
+    const a = minOf(l.start_at), b = l.end_at ? a + Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000)) : td && d === day ? Math.max(a, jfNow()) : a;
+    if (d === pd) { if (b > 1440 && b < 2880) leak = Math.max(leak, b - 1440); } else rec.push({ id, a, b, l, k: jfK(l), open: !l.end_at });
+  }
+  rec.sort((x, y) => x.a - y.a || x.b - y.b);
+  const rows = [], gaps = []; let end = leak || null;
+  rec.forEach(r => {
+    if (end != null && r.a - end >= JF_GAP) gaps.push([end, r.a]);
+    const p = rows[rows.length - 1];
+    if (r.k === "w" && p && p.w && r.a - p.b <= 60) { p.w.push(r); if (r.a - p.b >= JF_GAP) gaps.pop(); p.b = Math.max(p.b, r.b); }   // рабочие записи подряд — одна строка
+    else rows.push(r.k === "w" ? { a: r.a, b: r.b, w: [r] } : { a: r.a, b: r.b, r });
+    end = Math.max(end || 0, r.b);
   });
-  const me = sum.u + sum.n + sum.x + sum.o, dur = m => Math.floor(m / 60) + ":" + pad2(m % 60);
-  const hrs = [0, 6, 12, 18].map(h => '<text x="' + (100 + 95 * Math.sin(h / 12 * Math.PI)).toFixed(0) + '" y="' + (104 - 95 * Math.cos(h / 12 * Math.PI)).toFixed(0) + '" class="rg-h">' + h + "</text>").join("");
-  const now = day === todayISO() ? (() => { const d = new Date(), t = (d.getHours() * 60 + d.getMinutes()) / 1440 * 2 * Math.PI, P = r => (100 + r * Math.sin(t)).toFixed(1) + " " + (100 - r * Math.cos(t)).toFixed(1); return '<path class="rg-now" d="M' + P(66) + "L" + P(86) + '"><title>Сейчас</title></path>'; })() : "";
-  const big = me >= 60 ? Math.floor(me / 60) + " ч" + (me % 60 ? " " + pad2(me % 60) : "") : me + " мин";
-  const row = (k, t) => '<p><i class="jr-dt ' + k + '"></i>' + t + "<b>" + dur(sum[k]) + "</b></p>";
-  return '<section class="jr-dial"><svg class="rg" viewBox="0 0 200 200" role="img" aria-label="Сутки по кругу"><defs><linearGradient id="jrsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28365f"/><stop offset=".5" stop-color="#f0c9a0"/><stop offset="1" stop-color="#bfe0f5"/></linearGradient></defs><circle cx="100" cy="100" r="61" fill="url(#jrsky)" opacity=".28"/><circle class="rg-t" cx="100" cy="100" r="76"/>' + segs + now + hrs + '<text x="100" y="101" class="rg-n">' + big + '</text><text x="100" y="121" class="rg-s">личного времени</text></svg><div class="jr-lg">' + (JV ? row("u", "Полезно") + row("n", "Нейтрально") + row("x", "Зря") : "") + (sum.o ? row("o", JV ? "Без оценки" : "Записано") : "") + (sum.w ? row("w", "Работа").replace("<p>", '<p class="wk">') : "") + "</div></section>";
+  return { day, td, rec, per, rows, gaps, leak, tail: end, hi: td ? Math.max(jfNow(), 0) : day > todayISO() ? 0 : 1440 };
 }
+let _jfi = null;   // что и как записывал раньше: название → тег, оценка, во сколько обычно
+function jfIdx() {
+  const n = Object.keys(S.time_log).length; if (_jfi && _jfi.n === n && Date.now() - _jfi.at < 30000) return _jfi;
+  const m = {}, from = addDays(todayISO(), -365), now = Date.now();
+  Object.values(S.time_log).filter(l => !l.wcat && l.title && l.start_at && l.end_at && dayOf(l.start_at) >= from).sort((a, b) => a.start_at < b.start_at ? -1 : 1).forEach(l => {
+    const k = nrm(l.title.trim()); if (!k) return; const o = m[k] || (m[k] = { t: l.title.trim(), n: 0, cat: "", val: "", h: [] });
+    o.n++; o.t = l.title.trim(); if (l.cat) o.cat = l.cat; if (l.val) o.val = l.val; o.h.push([minOf(l.start_at), Math.pow(.5, (now - new Date(l.start_at)) / 864e5 / 30), new Date(l.start_at).getDay() % 6 === 0]);
+  });
+  const st = x => Array.from(new Set(x.split(/[^а-яa-z0-9ё]+/).filter(w => w.length > 3).map(w => w.slice(0, 5))));
+  Object.keys(m).forEach(k => { m[k].s = st(k); });
+  return _jfi = { n, at: Date.now(), m, st };
+}
+function jfGuess(tx) {
+  const I = jfIdx(), k = nrm(tx.trim()); if (k.length < 3) return null; if (I.m[k]) return I.m[k];
+  const q = I.st(k); if (!q.length) return null; const c = {}, v = {}; let ct = 0, vt = 0;
+  Object.values(I.m).forEach(o => { const h = q.filter(w => o.s.indexOf(w) >= 0).length; if (!h) return; const w = h / q.length * Math.min(o.n, 6); if (o.cat) { c[o.cat] = (c[o.cat] || 0) + w; ct += w; } if (o.val) { v[o.val] = (v[o.val] || 0) + w; vt += w; } });
+  const top = (o, t, s) => { const b = Object.keys(o).sort((x, y) => o[y] - o[x])[0]; return b && o[b] / t >= s ? b : ""; };
+  return { cat: top(c, ct, .55), val: top(v, vt, .75) };
+}
+/* что обычно делал в это время дня: частота со свежестью, ближе по часам — выше */
+function jfOften(F, D, n) {
+  const I = jfIdx(), q = nrm(jfParse(F.tx).t), we = parseISO(F.day).getDay() % 6 === 0, have = new Set(D.rec.map(r => nrm(r.l.title.trim())));
+  return Object.keys(I.m).filter(k => q ? k !== q && k.indexOf(q) >= 0 : !have.has(k)).map(k => { const o = I.m[k]; return [o, o.h.reduce((s, h) => { const d = Math.abs(h[0] - F.a); return s + h[1] * (Math.min(d, 1440 - d) <= 90 ? 4 : 1) * (h[2] === we ? 1 : .15); }, 0) + (q && k.indexOf(q) === 0 ? 50 : 0)]; })
+    .filter(x => q || x[0].n > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+}
+/* «завтрак 9:10», «зал 1,5ч», «ужин 1ч 20м», «ютуб до 11», «9:00-10:30 завтрак», «до 10:30 обед» */
+function jfParse(s) {
+  s = String(s || ""); const T = "(\\d{1,2})[:.](\\d{2})", mm = (h, m) => +h < 24 && +m < 60 ? +h * 60 + +m : null; let m, x, y;
+  if ((m = s.match(new RegExp("^\\s*(?:с\\s+)?" + T + "\\s*(?:[-–—]|до)\\s*" + T + "\\s*[,.:;–—-]?\\s*([\\s\\S]*)$", "i"))) && (x = mm(m[1], m[2])) != null && (y = mm(m[3], m[4])) != null) return { a: x, b: y, t: m[5].trim() };
+  if ((m = s.match(new RegExp("^\\s*(?:до|по)\\s+" + T + "\\s*[,.:;–—-]?\\s*([\\s\\S]*)$", "i"))) && (x = mm(m[1], m[2])) != null) return { b: x, t: m[3].trim() };
+  if ((m = s.match(new RegExp("^([\\s\\S]*?\\S)\\s+" + T + "\\s*[-–—]\\s*" + T + "\\s*$"))) && (x = mm(m[2], m[3])) != null && (y = mm(m[4], m[5])) != null) return { a: x, b: y, t: m[1].trim() };
+  if ((m = s.match(new RegExp("^([\\s\\S]*?\\S)\\s+(?:до\\s+)?" + T + "\\s*$", "i"))) && (x = mm(m[2], m[3])) != null) return { b: x, t: m[1].trim() };
+  if ((m = s.match(/^([\s\S]*?\S)\s+до\s+(\d{1,2})\s*$/i)) && (x = mm(m[2], 0)) != null) return { b: x, t: m[1].trim() };
+  if ((m = s.match(/^([\s\S]*?\S)\s+(полчаса|полтора часа|(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:ч|час|часа|часов)\.?)?\s*(?:(\d{1,3})\s*(?:м|мин|минут[аы]?)\.?)?)\s*$/i)) && m[2]) { const d = /^полчаса/i.test(m[2]) ? 30 : /^полтора/i.test(m[2]) ? 90 : Math.round((m[3] ? parseFloat(m[3].replace(",", ".")) * 60 : 0) + (+m[4] || 0)); if (d > 0 && d <= 960) return { du: d, t: m[1].trim() }; }
+  return { t: s.trim() };
+}
+/* поле «конец»: «10:30», «1030», «10», «40м», «1,5ч», «40» (больше 23 — минуты) */
+function jfTime(s, a) {
+  s = String(s || "").trim(); let m; if (!s) return null;
+  if ((m = s.match(/^(\d{1,2})[:.\s](\d{2})$/)) || (m = s.match(/^(\d{1,2})(\d{2})$/))) return +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+  if ((m = s.match(/^(\d{1,2})$/))) return +m[1] < 24 ? +m[1] * 60 : a == null ? null : { du: +m[1] };
+  const p = jfParse("x " + s); return p.du && a != null ? { du: p.du } : null;
+}
+/* конец раньше начала: «до 8» вечером — 20:00, «1:30» ночью — следующие сутки */
+const jfFix = (a, b) => b == null || b > a ? b : b < 720 && b + 720 > a && b + 720 - a <= 240 ? b + 720 : b + 1440 - a <= 720 ? b + 1440 : b;
+function jfCalc() {
+  const F = jrState().f, p = F.ed && F.tx === F.orig ? { t: F.tx } : jfParse(F.tx), g = F.mt && F.mv ? null : jfGuess(p.t), a = p.a != null ? p.a : F.a, td = F.day === todayISO();
+  let b = p.du ? a + p.du : p.b != null ? jfFix(a, p.b) : F.en == null ? null : F.en.du ? a + F.en.du : jfFix(a, F.en), now = false;
+  if (b == null && td && !F.ed && F.lim == null) { b = jfNow(); now = true; }   // сегодня и дальше пусто — «по сейчас»
+  return { a, b, now, t: p.t, tg: F.mt ? F.tg : g && g.cat || "", v: F.mv ? F.v : g && g.val || "", pa: p.a != null, pb: p.du != null || p.b != null };
+}
+function jfBad(c, D) {
+  if (c.b == null) return ""; const F = jrState().f; if (c.b <= c.a) return c.now ? "начало ещё не наступило" : "конец раньше начала"; if (c.b - c.a > 960) return "больше 16 часов, проверь время";
+  const h = D.rec.find(r => r.id !== F.ed && r.a < c.b && r.b > c.a); return h ? "!Накладывается на «" + h.l.title + "», " + jfHM(h.a) + "–" + jfHM(h.b) : D.leak > c.a && !F.ed ? "!Накладывается на вчерашнюю ночную запись, она до " + jfHM(D.leak) : "";
+}
+function jfOpen(D, a, lim, o) { const J = jrState(); J.f = Object.assign({ day: D.day, at: a, a, lim, en: null, tx: "", tg: "", v: "", mt: false, mv: false, ed: null, auto: false }, o || {}); J.fno = null; }
+/* во сколько обычно начинается такой день (будни отдельно, выходные отдельно) */
+function jfStart(day) {
+  const we = x => { const w = parseISO(x).getDay(); return w === 0 || w === 6; }, k = we(day), from = addDays(day, -60), f = {};
+  Object.values(S.time_log).forEach(l => { const d = jrDay(l); if (!d || d < from || d >= day || jrKind(l) !== "t" || we(d) !== k) return; const m = minOf(l.start_at); if (m >= 240 && m < 840 && (f[d] == null || m < f[d])) f[d] = m; });
+  const a = Object.values(f).sort((x, y) => x - y); return a.length ? Math.round(a[a.length >> 1] / 5) * 5 : 480;
+}
+function jfAuto(D) {
+  const J = jrState(); J.f = null; if (!JX || J.fno === D.day || D.day > todayISO()) return;
+  if (!D.td && D.gaps.length) return jfOpen(D, D.gaps[0][0], D.gaps[0][1], { auto: true });
+  const t = D.tail != null ? D.tail : D.td ? Math.min(jfStart(D.day), Math.max(0, jfNow() - 60)) : jfStart(D.day);
+  if (D.td || t < 1380) jfOpen(D, t, null, { auto: true });
+}
+function jfNext(D, b) {   // после записи: ближайшее пустое место дальше по дню
+  const n = D.gaps.find(g => g[1] > b); if (n) return jfOpen(D, Math.max(n[0], b), n[1]);
+  const t = Math.max(b, D.tail || 0); if (D.td || t < 1440 - JF_GAP) jfOpen(D, t, null); else { jrState().f = null; jrState().fno = D.day; }
+}
+const jfDur = m => m >= 60 ? Math.floor(m / 60) + " ч" + (m % 60 ? " " + pad2(m % 60) : "") : m + " мин";
+function jfHint(c, D) {
+  const F = jrState().f, bad = jfBad(c, D), act = document.activeElement, half = act && act.id === "jf-b" && /^\d{0,3}$/.test(act.value), ov = bad[0] === "!";
+  const n = isMobile() ? 4 : 7, len = c.b != null && c.b > c.a ? '<span class="jf-len">' + jfDur(c.b - c.a) + "</span>" : "";
+  return (bad && !half && (F.tx.trim() || F.ed || F.rb) ? '<span class="jf-er">' + esc(ov ? bad.slice(1) : bad) + (ov ? ". Нажми ещё раз, если так и надо" : "") + "</span>" : len) +
+    (F.ed ? '<span class="sp"></span><button class="jf-l del" data-a="jfdel">Удалить</button><button class="jf-l" data-a="jfx">Отмена</button>' :
+      (F.lim != null && c.b == null && F.lim > c.a ? '<button class="jf-c lim" data-a="jflim">до ' + jfHM(F.lim) + ", весь пропуск</button>" : "") + jfOften(F, D, n).map(o => '<button class="jf-c" data-a="jfpick" data-t="' + esc(o.t) + '">' + esc(o.t) + "</button>").join(""));
+}
+function jfForm(D) {
+  const F = jrState().f, c = jfCalc();
+  return '<div class="jf-f" id="jf"><div class="jf-1"><input id="jf-a" class="hh" inputmode="numeric" autocomplete="off" value="' + esc(F.ra != null ? F.ra : jfHM(c.a)) + '" aria-label="Начало" title="Начало. Подставляется само: конец предыдущей записи"><i>–</i><input id="jf-b" class="hh' + (c.pb ? " au" : "") + '" inputmode="numeric" autocomplete="off" value="' + esc(F.rb != null ? F.rb : c.b != null && !c.now ? jfHM(c.b) : "") + '" placeholder="' + (c.now || (D.td && F.lim == null && !F.ed) ? "сейчас" : "конец") + '" aria-label="Конец" title="Можно 10:30, 1030 или длительность: 40м, 1,5ч">' +
+    '<input id="jf-tx" autocomplete="off" enterkeyhint="send" value="' + esc(F.tx) + '" aria-label="Что делал" placeholder="' + (D.rec.length ? "Что делал? Например: зал 1,5ч" : "Что делал с утра? Например: завтрак 9:10") + '">' +
+    '<input id="jf-g" class="' + (F.mt ? "" : "au") + '" list="jr-tl" autocomplete="off" value="' + esc(c.tg) + '" placeholder="Тег" aria-label="Тег">' +
+    (JV ? '<div class="jf-v">' + JV_OPTS.map(o => '<button data-a="jfv" data-v="' + o[0] + '" class="' + (c.v === o[0] ? "on" : "") + '" style="' + jfStyle(o[0]) + '" title="' + o[2] + '" aria-label="' + o[2] + '" aria-pressed="' + (c.v === o[0]) + '"><i></i></button>').join("") + "</div>" : "") +
+    '<button class="btn jf-go" data-a="jfok">' + (F.ed ? "Сохранить" : "Записать") + '</button></div><div class="jf-2" id="jf-2">' + jfHint(c, D) + "</div></div>" + (JV ? "" : jrValSetup());
+}
+function jfLive() {   // печатает — меняем только подсказки, без перерисовки экрана
+  const F = jrState().f, c = jfCalc(), D = jfDay(F.day), A = document.activeElement, q = $; if (!q("jf")) return;
+  if (A !== q("jf-a")) { F.ra = null; q("jf-a").value = jfHM(c.a); } if (A !== q("jf-b")) { F.rb = null; q("jf-b").value = c.b != null && !c.now ? jfHM(c.b) : ""; } q("jf-b").classList.toggle("au", c.pb);
+  if (A !== q("jf-g")) q("jf-g").value = c.tg; q("jf-g").classList.toggle("au", !F.mt);
+  document.querySelectorAll("#jf .jf-v button").forEach(b => { const on = b.dataset.v === c.v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); q("jf-2").innerHTML = jfHint(c, D);
+}
+function jfInput(el) {
+  const F = jrState().f; if (!F) return; F.auto = false; F.force = "";
+  if (el.id === "jf-tx") F.tx = el.value;
+  else if (el.id === "jf-g") { F.tg = el.value; F.mt = true; }
+  else if (el.id === "jf-a") { F.ra = el.value; const v = jfTime(el.value); if (typeof v === "number") F.a = v; }
+  else if (el.id === "jf-b") { F.rb = el.value; F.en = jfTime(el.value, F.a); }
+  jfLive();
+}
+document.addEventListener("focusin", e => { if (/^jf-[abg]$/.test(e.target.id || "")) e.target.select(); });   // время и тег заменяются целиком
+document.addEventListener("focusout", e => { if (/^jf-[ab]$/.test(e.target.id || "") && jrState().f) setTimeout(() => { if (jrState().f && $("jf")) jfLive(); }, 0); });
+const jfFocus = id => setTimeout(() => { const x = $(id || "jf-tx"); if (!x) return; x.focus({ preventScroll: true }); try { x.setSelectionRange(x.value.length, x.value.length); } catch (e) {} const f = $("jf"); if (f) f.scrollIntoView({ block: "nearest" }); }, 0);
+const jfClear = () => ["jf-tx", "jf-a", "jf-b", "jf-g"].forEach(i => { const x = $(i); if (x) x.value = ""; if (x && document.activeElement === x && i !== "jf-tx") x.blur(); });   // иначе render() вернёт в поле старый текст
+function jfSave() {
+  const J = jrState(), F = J.f; if (!F || !JX) return; const c = jfCalc(), D = jfDay(F.day);
+  if (!c.t) { jfFocus("jf-tx"); toast("Напиши, что делал"); return; }
+  if (c.b == null) { const e = $("jf-b"); if (document.activeElement === e) toast(F.rb ? "Не понял время. Примеры: 10:30, 1030, 40м, 1,5ч" : "Впиши, до скольких"); jfFocus("jf-b"); return; }
+  const bad = jfBad(c, D), sig = c.a + "|" + c.b; if (bad && (bad[0] !== "!" || F.force !== sig)) { if (bad[0] === "!") F.force = sig; if (document.activeElement && document.activeElement.id === "jf-b") document.activeElement.blur(); jfLive(); return; }
+  const s = jrDate(F.day, jfHM(c.a)), o = Object.assign({ title: c.t.charAt(0).toUpperCase() + c.t.slice(1), start_at: s.toISOString(), end_at: new Date(s.getTime() + (c.b - c.a) * 60000).toISOString(), cat: jrCleanTag(c.tg.split(",").map(t => t.trim() && jrCanon(t.trim())).join(",")) || null }, JV ? { val: c.v || null } : {});
+  if (F.ed) { const l = S.time_log[F.ed]; if (l) { if (o.title.toLowerCase() === String(l.title).toLowerCase()) o.title = l.title; updLog(F.ed, o); } J.f = null; J.fno = F.day; }
+  else { if (o.cat == null) delete o.cat; if (!o.val) delete o.val; addLog(Object.assign({ kind: "t" }, o)); }
+  _jfi = null; jfClear(); if (!F.ed) jfNext(jfDay(F.day), c.b); render(); if (!F.ed && J.f) jfFocus();
+}
+function jfStrip(D) {
+  const F = jrState().f, first = D.rec.length ? D.rec[0].a : F && F.at != null ? F.at : 480, lo = Math.min(420, Math.floor(first / 60) * 60, D.td ? Math.floor(jfNow() / 60) * 60 : 1440), P = m => (Math.min(m, 1440) - lo) / (1440 - lo) * 100, W = (a, b) => "left:" + P(Math.max(a, lo)).toFixed(3) + "%;width:" + Math.max(.35, P(b) - P(Math.max(a, lo))).toFixed(3) + "%"; let h = "";
+  if (D.leak > lo) h += '<span class="jf-b w" style="' + W(lo, D.leak) + ";" + jfStyle("w") + '" title="Запись со вчерашней ночи, до ' + jfHM(D.leak) + '"></span>';
+  const gap = (a, b, c) => { const on = F && !F.ed && F.at >= a && F.at < b; return '<button class="jf-g' + (c || "") + (on ? " on" : "") + '" style="' + W(a, b) + '" data-a="jfgap" data-s="' + a + '" data-e="' + (b >= D.hi && !D.rec.some(r => r.a >= b) ? "" : b) + '" title="Записать ' + jfHM(a) + "–" + (b === 1440 ? "24:00" : jfHM(b)) + '" aria-label="Пусто, записать с ' + jfHM(a) + '">' + (P(b) - P(a) > 3 ? ic("plus", 18) : "") + "</button>"; };
+  const g0 = Math.max(lo, D.leak); if (D.day <= todayISO()) { if (D.rec.length && first - g0 >= JF_GAP) h += gap(g0, first, " ld"); D.gaps.forEach(g => { if (g[0] >= first || D.leak > lo) h += gap(g[0], g[1]); }); const t = D.tail != null ? D.tail : F && !F.ed ? F.at : jfStart(D.day); if (D.hi - t >= 5) h += gap(t, D.hi); }
+  D.rows.forEach(x => {
+    const w = P(x.b) - P(Math.max(x.a, lo)), k = x.w ? "w" : x.r.k, t = x.w ? "Работа" : x.r.l.title;
+    h += '<button class="jf-b ' + k + (F && !x.w && F.ed === x.r.id ? " on" : "") + '" style="' + W(x.a, x.b) + ";" + jfStyle(k) + '" ' + (x.w ? 'data-a="jrwo"' : 'data-a="jfed" data-id="' + x.r.id + '"') + ' title="' + esc(t) + ", " + jfHM(x.a) + "–" + jfHM(x.b) + '">' + (w > (isMobile() ? 13 : 5) ? "<span>" + esc(t) + "<small>" + jfDur(x.w ? x.w.reduce((s, r) => s + r.b - r.a, 0) : x.b - x.a) + "</small></span>" : "") + "</button>";
+  });
+  let ax = ""; const st = isMobile() && lo < 300 ? 180 : 120; for (let m = Math.ceil(lo / st) * st; m <= 1440; m += st) ax += '<span style="left:' + P(m).toFixed(2) + '%">' + m / 60 + "</span>";
+  return '<div class="jf-s">' + h + (D.td ? '<i class="jf-now" style="left:' + P(jfNow()).toFixed(2) + '%" title="Сейчас"></i>' : "") + '</div><div class="jf-ax">' + ax + "</div>";
+}
+const jfLeg = s => '<div class="jf-sum">' + [["u", "Полезно"], ["n", "Нейтрально"], ["x", "Зря"], ["o", JV ? "Без оценки" : "Записано"], ["w", "Работа"]].map(x => s[x[0]] ? '<span style="' + jfStyle(x[0]) + '">' + x[1] + "<b>" + jrDur(s[x[0]]) + "</b></span>" : "").join("") + (s.g ? '<span class="e">Пропуски<b>' + jrDur(s.g) + "</b></span>" : "") + "</div>";
+function jfRow(r) {
+  const l = r.l, c = r.k !== "w" && l.cat ? jrTagsOf(l.cat).join(", ") : "";
+  return '<button class="jf-r" data-a="jfed" data-id="' + r.id + '" style="' + jfStyle(r.k) + '"><span class="t">' + jfHM(r.a) + " – " + (r.open ? "…" : jfHM(r.b)) + '</span><span class="n">' + esc(l.title) + '</span><span class="g">' + esc(r.k === "w" ? l.wcat : c) + '</span><span class="v">' + (r.k === "w" ? "" : jfVN[r.k]) + '</span><span class="d">' + (r.open ? "идёт" : jfDur(r.b - r.a)) + "</span></button>";
+}
+function jfDayHTML(day) {
+  const J = jrState(), D = jfDay(day), pr = J.f && !J.f.tx && !J.f.ed && J.f.auto;
+  if (!J.f || J.f.day !== day || pr || (J.f.ed && !S.time_log[J.f.ed])) jfAuto(D);
+  const F = J.f, s = { u: 0, n: 0, x: 0, o: 0, w: 0, g: D.gaps.reduce((a, g) => a + g[1] - g[0], 0) }; D.rec.forEach(r => { s[r.k] += r.b - r.a; });
+  let h = D.per.map(jrItem).join(""), put = !F; const form = () => { put = true; return jfForm(D); };
+  const gl = D.gaps.slice(); let end = D.leak || null;
+  const gapRow = g => '<button class="jf-r gap" data-a="jfgap" data-s="' + g[0] + '" data-e="' + g[1] + '"><span class="t">' + jfHM(g[0]) + " – " + jfHM(g[1]) + '</span><span class="n"><b>Пусто.</b> Записать</span><span class="d">' + jfDur(g[1] - g[0]) + "</span></button>";
+  const before = a => { while (gl.length && gl[0][1] <= a) { const g = gl.shift(); if (!put && !F.ed && F.at >= g[0] && F.at < g[1]) h += form(); else h += gapRow(g); } if (!put && !F.ed && F.at < a) h += form(); };
+  D.rows.forEach(x => {
+    before(x.a);
+    if (x.r) { h += F && F.ed === x.r.id ? form() : jfRow(x.r); return; }
+    const n = x.w.length, op = J.wo || (F && x.w.some(r => r.id === F.ed));
+    h += '<button class="jf-r wk" data-a="jrwo" aria-expanded="' + !!op + '" style="' + jfStyle("w") + '" title="Рабочие записи не входят в итоги журнала. Нажми, чтобы ' + (op ? "свернуть" : "раскрыть") + '"><span class="t">' + jfHM(x.a) + " – " + jfHM(x.b) + '</span><span class="n">Работа<small>' + n + " " + (n % 10 === 1 && n % 100 !== 11 ? "запись" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "записи" : "записей") + "</small>" + ic(op ? "chevd" : "chevr", 16) + '</span><span class="g"></span><span class="v"></span><span class="d">' + jfDur(x.w.reduce((q, r) => q + r.b - r.a, 0)) + "</span></button>" + (op ? '<div class="jf-w">' + x.w.map(r => F && F.ed === r.id ? form() : jfRow(r)).join("") + "</div>" : "");
+  });
+  if (!put && !F.ed) h += form(); else if (JX && day <= todayISO() && !(F && F.at >= (D.tail || 0)) && D.hi - (D.tail || 0) >= 5) h += '<button class="jf-r gap" data-a="jfgap" data-s="' + (D.tail != null ? D.tail : jfStart(day)) + '" data-e=""><span class="t">с ' + jfHM(D.tail != null ? D.tail : jfStart(day)) + '</span><span class="n">Продолжить день</span><span class="d"></span></button>';
+  if (!h) h = '<div class="jr-empty">' + (day > todayISO() ? "Этот день ещё не наступил" : "За этот день записей нет") + "</div>";
+  return '<div class="jf-card jf-top">' + (D.rec.length ? jfLeg(s) : "") + jfStrip(D) + '</div><div class="jf-card jf-ls">' + h + "</div>" + jrTagList();
+}
+/* шапка дня: дата, стрелки и дни недели — под днём видно, сколько часов записано */
+function jfNav(day) {
+  const d = parseISO(day), t = todayISO(), rel = day === t ? "Сегодня, " : day === addDays(t, -1) ? "Вчера, " : day === addDays(t, 1) ? "Завтра, " : "", m0 = jrMon(day), sum = {};
+  Object.values(S.time_log).forEach(l => { const k = jrDay(l); if (k >= m0 && k <= addDays(m0, 6)) sum[k] = (sum[k] || 0) + (jrKind(l) === "p" ? 0 : jrMinOf(l)); });
+  return '<div class="jf-nav"><button class="ibtn" data-a="jrdprev" title="День раньше" aria-label="День раньше">' + ic("arrowl", 20) + '</button><label title="Выбрать дату">' + rel + WDF[d.getDay()] + " " + d.getDate() + " " + MGEN[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "") + '<input type="date" id="jr-vd" value="' + day + '"></label><button class="ibtn r" data-a="jrdnext" title="День позже" aria-label="День позже">' + ic("arrowl", 20) + "</button>" + (day !== t ? '<button class="dn2t" data-a="jrvtoday">Сегодня</button>' : "") +
+    '<div class="jf-wk">' + [0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(m0, i), n = sum[x] || 0; return '<button data-a="jfday" data-d="' + x + '" class="' + (x === day ? "on" : "") + (x > t ? " ft" : "") + '" title="' + (n ? "Записано " + jfDur(n) : x > t ? "" : "Пусто") + '"><small>' + WDS[parseISO(x).getDay()] + "</small><b>" + parseISO(x).getDate() + '</b><i><u style="width:' + Math.min(100, Math.round(n / 9.6)) + '%"></u></i></button>'; }).join("") + "</div></div>";
+}
+/* неделя и месяц: каждый день одной полосой */
+function jfPeriod(R, cur, prev) {
+  const mo = R.p === "m", t = todayISO(), by = {}, s = { u: 0, n: 0, x: 0, o: 0, w: 0 }; let lo = 420;
+  Object.values(S.time_log).forEach(l => { const d = jrDay(l); if (!d || d < R.from || d >= R.to || jrKind(l) !== "t" || !l.end_at) return; const a = minOf(l.start_at), b = a + jrMinOf(l), k = jfK(l); (by[d] = by[d] || []).push([a, b, k, l.title]); s[k] += b - a; });
+  const st = Object.values(by).map(a => Math.min.apply(null, a.map(x => x[0]))).sort((a, b) => a - b); if (st.length && st[Math.floor(st.length * .1)] < lo) lo = Math.floor(st[Math.floor(st.length * .1)] / 60) * 60;
+  const P = m => Math.max(0, (Math.min(m, 1440) - lo) / (1440 - lo) * 100); let rows = "";
+  for (let d = R.from; d < R.to && d <= t; d = addDays(d, 1)) { const a = by[d] || [], me = a.reduce((q, x) => q + (x[2] === "w" ? 0 : x[1] - x[0]), 0), dt = parseISO(d); rows += '<button class="jf-d' + (dt.getDay() === 0 || dt.getDay() === 6 ? " we" : "") + '" data-a="jfday" data-d="' + d + '" title="Открыть день"><span>' + WDS[dt.getDay()] + ", " + dt.getDate() + '</span><i style="height:' + (mo ? 14 : 32) + 'px">' + a.sort((x, y) => (x[2] === "w" ? 0 : 1) - (y[2] === "w" ? 0 : 1)).map(x => '<u style="left:' + P(x[0]).toFixed(2) + "%;width:" + Math.max(.3, P(x[1]) - P(x[0])).toFixed(2) + "%;" + jfStyle(x[2]) + '" title="' + esc(x[3]) + ", " + jfHM(x[0]) + "–" + jfHM(x[1]) + '"></u>').join("") + "</i><b" + (me ? ">" + jrDur(me) : ' class="no">' + (a.length ? "работа" : "пусто")) + "</b></button>"; }
+  let ax = ""; for (let m = Math.ceil(lo / 180) * 180; m <= 1440; m += 180) ax += '<span style="left:' + P(m).toFixed(2) + '%">' + m / 60 + "</span>";
+  const cats = Object.keys(cur.cat).sort((a, b) => cur.cat[b] - cur.cat[a]), top = cats.slice(0, 10), rest = cats.slice(10).reduce((q, c) => q + cur.cat[c], 0), mx = Math.max(1, cur.cat[top[0]] || 1), pw = mo ? "прошлым месяцем" : "прошлой неделей";
+  const line = (n, v, d) => '<div class="jf-t"><span title="' + esc(n) + '">' + esc(n) + '</span><i><u style="width:' + (v / mx * 100).toFixed(1) + '%"></u></i><b>' + jrDur(v) + "</b><em" + (d ? ' title="По сравнению с ' + pw + (R.part ? ", за те же дни" : "") + '">' + (d > 0 ? "+" : "−") + jrDur(Math.abs(d)) : ">") + "</em></div>";
+  return '<div class="jf-two"><div class="jf-card jf-top">' + jfLeg(s) + (rows ? rows + '<div class="jf-d ax"><span></span><div class="jf-ax">' + ax + "</div><b></b></div>" : '<div class="jr-empty">Этот период ещё не наступил</div>') + '</div><div class="jf-card jf-top"><h3>' + (jrState().allw ? "На что ушло время" : "На что ушло личное время") + "</h3>" + (top.map(c => line(c, cur.cat[c], prev.tot ? cur.cat[c] - (prev.cat[c] || 0) : 0)).join("") + (rest ? line("остальное", rest, 0) : "") || '<div class="jr-empty">Записей пока нет</div>') + (prev.tot && cats.length ? '<p class="jf-nt">Справа разница с ' + pw + (R.part ? ", за те же дни" : "") + "</p>" : "") + "</div></div>";
+}
+const jfFold = (k, t, sub, body) => { const o = (jrState().op || {})[k]; return '<div class="jf-card jf-fo"><button data-a="jffold" data-v="' + k + '" aria-expanded="' + !!o + '">' + ic(o ? "chevd" : "chevr", 18) + "<b>" + t + "</b><span>" + sub + "</span></button>" + (o ? '<div class="jf-fb">' + body() + "</div>" : "") + "</div>"; };
 const JV_OPTS = [["u", "", "Полезно"], ["n", "", "Нейтрально"], ["x", "", "Зря"]];
 function jrDDHTML(l) {
   const J = jrState(), q = nrm(J.qi || ""), have = jrTagsOf(l.cat), all = jrTagsTop().filter(t => !have.some(h => nrm(h) === nrm(t)) && (!q || nrm(t).indexOf(q) >= 0)).slice(0, 9);
@@ -6789,52 +6975,33 @@ function journalMainHTML(vi) {
   let setup = "";
   if (!JX) setup = '<div class="jr-box"><b>Одноразовая настройка базы</b><div class="jr-hint">Скопируй SQL → Supabase → SQL Editor → Run, потом «Проверить». До этого запись в журнал отключена.</div><pre class="jr-sql">' + esc(JX_SQL) + '</pre><div class="jr-f"><button class="btn" data-a="jrcopy">Скопировать SQL</button><button class="btn ghost" data-a="jrcheck">Проверить</button></div></div>';
   let add = "";
-  if (JX) {
-    const df = J.date || today0;
-    if (J.mode === "p") add = '<div class="jr-box"><div class="jr-f"><input type="date" id="jr-d1" class="inp" value="' + (J.d1 || yest) + '"><span>–</span><input type="date" id="jr-d2" class="inp" value="' + esc(J.d2 || "") + '" title="Конец периода (необязательно)"></div>' +
-      '<div class="jr-f" style="margin-top:8px"><input id="jr-tx" class="inp" style="flex:1;min-width:0" placeholder="Коротко за день или период" autocomplete="off" enterkeyhint="send" value="' + esc(J.tx) + '"><button class="btn" data-a="jradd">Добавить</button></div>' + '<div style="height:8px"></div>' + jrTag3("", J.cat) + '<div class="jr-sug" id="jr-sug">' + jrSugHTML() + "</div>" + jrTagList() + (JV ? jrValBtns(J.val, "jrv") : "") +
-      '<div class="jr-f" style="margin-top:6px"><button class="linkbtn" data-a="jrmode" data-v="t">← Запись со временем</button></div></div>';
-    else {
-      const q = jrPlan();
-      const dm0 = q.st ? jrDM(q.st, q.en || nowHM()) : 0, warn = q.st && (q.en || df === today0) && dm0 > 720;
-      add = '<div class="jr-box jr-cmp"><div class="jr-tl2"><button class="jr-tm' + (q.st ? "" : " ph") + '" data-a="jrwheel" data-k="st" title="Поменять начало">' + (q.st || "начало") + '</button><span>–</span><button class="jr-tm" data-a="jrwheel" data-k="en" title="Поменять конец">' + (q.en || (df === today0 ? "сейчас" : "конец")) + '</button><small id="jr-prev" class="' + (warn ? "wr" : "") + '">' + esc(jrPrevText()) + '</small><button class="ibtn" data-a="jrmode" data-v="p" title="Записать за целый день или период, без времени" aria-label="Запись за день или период">' + ic("cal", 18) + "</button></div>" +
-        (df !== today0 ? '<div class="jr-hint">Запись за ' + jrShort(df) + ' <button class="linkbtn" data-a="jrtoday">на сегодня</button></div>' : "") +
-        '<input id="jr-tx" class="inp jr-big" placeholder="Что делал?" autocomplete="off" enterkeyhint="send" value="' + esc(J.tx) + '"><div class="jr-act">' + jrTag3("", J.cat) + (JV ? jrValBtns(J.val, "jrv", "mini") : "") + '<button class="btn jr-go" data-a="jradd">Записать</button></div><div class="jr-sug" id="jr-sug">' + jrSugHTML() + "</div>" + jrTagList() + (JV ? "" : jrValSetup()) + "</div>";
-    }
-  }
-  let nudge = "";
-  if (JX && !J.nudgeOff && all.length && !all.some(l => { const d = jrDay(l); return d === yest || (jrKind(l) === "p" && l.d2 && d <= yest && l.d2 >= yest) || (jrKind(l) === "t" && l.end_at && dayOf(l.end_at) === yest); }))
-    nudge = '<div class="jr-nudge">Вчера (' + WDS[parseISO(yest).getDay()] + ", " + jrShort(yest) + ') пусто<span style="flex:1"></span><button class="btn" data-a="jrfill">Добить</button><button class="ibtn" data-a="jrnudgeoff" title="Не сегодня" style="width:30px;height:30px">' + ic("x", 16) + '</button></div>';
+  if (JX && J.mode === "p") add = '<div class="jr-box"><div class="jr-hint">Запись без времени: за целый день или период</div><div class="jr-f"><input type="date" id="jr-d1" class="inp" value="' + (J.d1 || J.vd) + '"><span>–</span><input type="date" id="jr-d2" class="inp" value="' + esc(J.d2 || "") + '" title="Конец периода (необязательно)"></div>' +
+    '<div class="jr-f" style="margin:8px 0"><input id="jr-tx" class="inp" style="flex:1;min-width:0" placeholder="Коротко за день или период" autocomplete="off" enterkeyhint="send" value="' + esc(J.tx) + '"></div>' + jrTag3("", J.cat) + jrTagList() + (JV ? jrValBtns(J.val, "jrv") : "") +
+    '<div class="jr-f" style="margin-top:10px"><button class="btn" data-a="jradd">Добавить</button><button class="btn ghost" data-a="jrmode" data-v="t">Отмена</button></div></div>';
   let body = "", lastMo = "", lastWk = "";
   const mAgg = {}; if (J.hist) all.forEach(l => { const d = jrDay(l), m = d.slice(0, 7), o = mAgg[m] || (mAgg[m] = { n: 0, t: 0 }); o.n++; o.t += jrMinOf(l); });
-  shown.forEach(d => {
+  if (J.hist) shown.forEach(d => {
     const arr = (byDay[d] || []).sort((a, b) => ((b.start_at || "") + b.id).localeCompare((a.start_at || "") + a.id));   // свежие записи — сверху
     const sum = arr.reduce((s, l) => s + (jrKind(l) === "t" && l.end_at ? Math.max(0, Math.round((new Date(l.end_at) - new Date(l.start_at)) / 60000)) : 0), 0);
     const dd = parseISO(d), rel = d === today0 ? "Сегодня, " : d === yest ? "Вчера, " : "";
-    if (!J.hist) {
-      const my = arr.filter(l => !l.wcat), wk = arr.filter(l => l.wcat), wo = J.wo || wk.some(l => l.id === J.edit);
-      body += '<section class="jr-list">' + my.map(jrItem).join("") + (wk.length ? '<button class="jr-fold" data-a="jrwo" aria-expanded="' + !!wo + '" title="Рабочие записи не входят в итоги журнала">' + ic(wo ? "chevd" : "chevr", 16) + "Работа, " + wk.length + " " + (wk.length % 10 === 1 && wk.length % 100 !== 11 ? "запись" : wk.length % 10 >= 2 && wk.length % 10 <= 4 && (wk.length % 100 < 12 || wk.length % 100 > 14) ? "записи" : "записей") + "<span>" + fmtDurM(wk.reduce((s, l) => s + jrMinOf(l), 0)) + "</span></button>" + (wo ? wk.map(jrItem).join("") : "") : "") + "</section>"; return;
-    }
     const mo = d.slice(0, 7), wkS = jrMon(d);
     if (mo !== lastMo) { lastMo = mo; lastWk = ""; const ma = mAgg[mo] || { n: 0, t: 0 }; body += '<div class="jr-mo">' + MFULL[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "<span>" + ma.n + " зап." + (ma.t ? " · " + fmtDurM(ma.t) : "") + "</span></div>"; }
     if (wkS !== lastWk) { lastWk = wkS; const wd = jrWeekData(wkS), vt = wd.val.u + wd.val.n + wd.val.x; body += '<div class="jr-wk">Неделя ' + jrShort(wkS) + "–" + jrShort(addDays(wkS, 6)) + "<span>" + (wd.tot ? fmtDurM(wd.tot) : "") + (JV && vt ? " · полезно " + pc(wd.val.u, wd.tot) + "%, зря " + pc(wd.val.x, wd.tot) + "%" : "") + "</span></div>"; }
     body += '<div class="jr-day"><span>' + rel + WDS[dd.getDay()] + ", " + dd.getDate() + " " + MONS[dd.getMonth()] + (dd.getFullYear() !== new Date().getFullYear() ? " " + dd.getFullYear() : "") + '</span><span class="jr-sum">' + (sum ? "записано " + fmtDurM(sum) : "") + (JX ? ' <button class="linkbtn" data-a="jrday" data-d="' + d + '" title="Дописать в этот день">＋ дописать</button>' : "") + "</span></div>" + arr.map(jrItem).join("");
   });
   if (days.length > shown.length) body += '<div style="text-align:center;padding:10px"><button class="btn ghost" data-a="jrmore">Показать ещё (' + (days.length - shown.length) + " дн.)</button></div>";
-  if (!J.hist && !byDay[J.vd]) body = '<div class="jr-empty">За этот день записей нет</div>';
-  else if (!shown.length) body = '<div style="text-align:center;padding:30px 10px;color:var(--sub)">За выбранный период записей нет' + (all.length ? '<div style="margin-top:6px;font-size:calc(11.3px*var(--z,1))">последняя запись: ' + jrShort(all.map(jrDay).sort().pop()) + '</div><div style="margin-top:10px"><button class="btn ghost" data-a="jrper" data-v="all">Показать все записи</button></div>' : "") + "</div>";
-  const vdd = parseISO(J.vd), vrel = J.vd === today0 ? "Сегодня" : J.vd === yest ? "Вчера" : J.vd === addDays(today0, 1) ? "Завтра" : WDS[vdd.getDay()];
-  const nav = '<div class="dn2"><button class="ibtn" data-a="jrdprev" title="День раньше">' + ic("arrowl", 20) + "</button><label>" + (vrel === WDS[vdd.getDay()] ? vrel + ", " + vdd.getDate() + " " + MONS[vdd.getMonth()] : vrel) + '<input type="date" id="jr-vd" value="' + J.vd + '"></label><button class="ibtn r" data-a="jrdnext" title="День позже">' + ic("arrowl", 20) + "</button>" + (J.vd !== today0 ? '<button class="dn2t" data-a="jrvtoday">Сегодня</button>' : "") + "</div>";
+  if (J.hist && !shown.length) body = '<div style="text-align:center;padding:30px 10px;color:var(--sub)">За выбранный период записей нет' + (all.length ? '<div style="margin-top:6px;font-size:calc(11.3px*var(--z,1))">последняя запись: ' + jrShort(all.map(jrDay).sort().pop()) + '</div><div style="margin-top:10px"><button class="btn ghost" data-a="jrper" data-v="all">Показать все записи</button></div>' : "") + "</div>";
   const wheel = J.wh ? jrWheelHTML() : "";
   function jrMonthChips(all) { const m = {}; all.forEach(l => { const k = jrDay(l).slice(0, 7); m[k] = (m[k] || 0) + 1; }); const ks = Object.keys(m).sort().reverse(); let y = ""; return '<button class="jr-chip' + (!J.hm ? " on" : "") + '" data-a="jrmo" data-v="">Все</button>' + ks.map(k => { const yy = k.slice(0, 4), lab = MSH[+k.slice(5) - 1] + (yy !== new Date().getFullYear() + "" ? " " + yy.slice(2) : ""); return '<button class="jr-chip' + (J.hm === k ? " on" : "") + '" data-a="jrmo" data-v="' + k + '">' + lab + ' <small>' + m[k] + "</small></button>"; }).join(""); }
   const chips = [["r", "Недавние"], ["7", "7 дней"], ["30", "30 дней"], ["all", "Всё"]].map(o => '<button class="jr-chip' + (J.per === o[0] ? " on" : "") + '" data-a="jrper" data-v="' + o[0] + '">' + o[1] + "</button>").join("");
   const isDay = !(J.mk || J.sum || J.an || J.tg || (J.cz && !J.cz.sum) || J.sr || J.hist);
   const inner = J.mk ? jrMarkHTML() : J.sum ? jrSummaryHTML() : J.an ? jrAnalyticsHTML() : J.tg ? '<div class="jr-chips"><button class="jr-chip" data-a="jrtags">← К дню</button></div>' + jrTagsHTML() : J.cz && !J.cz.sum ? jrCzHTML() : J.sr ? (JRSM ? JRSM.html() : '<div class="jr-empty">Загружаю поиск…</div>') :
-    J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">Аналитика</button><label class="jr-chip jr-jmp">Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" + setup + add + body :
-    nav + setup + nudge + '<div class="jr-top">' + jrDial(byDay[J.vd] || [], J.vd) + add + "</div>" + jrAutoBar() + body;
-  const an = isDay && J.seen !== J.vd; if (isDay) J.seen = J.vd;
-  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, '<button class="ibtn" data-a="jrmenu" title="Меню журнала" aria-label="Меню журнала">' + ic("dots", 22) + "</button>") + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1><span style="color:#8764b8;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1><span class="sp"></span><button class="tool" data-a="jrmenu" title="Разметка, темы, аналитика, история, Excel">' + ic("dots", 18) + " Ещё</button></div>" + (JX ? '<input type="file" id="jr-file" accept=".json,application/json" hidden>' : "") +
-    (J.menu ? jrMenuHTML() : "") + '<div class="scroll" id="list"><div class="jr-pg' + (an ? " an" : "") + '">' + (isDay || J.sum || J.sr ? jrTabsHTML() : "") + inner + "</div></div>" + wheel + "</div>";
+    J.hist ? '<div class="jr-chips"><button class="jr-chip" data-a="jrhist">← К дню</button><button class="jr-chip" data-a="jran">Аналитика</button><label class="jr-chip jr-jmp">Перейти к дню<input type="date" id="jr-jump"></label></div><div class="jr-chips jr-mch">' + jrMonthChips(all) + "</div>" + setup + body :
+    jfNav(J.vd) + setup + add + jfDayHTML(J.vd);
+  if (isDay && J.seen !== J.vd) { J.seen = J.vd; setTimeout(() => { const x = $("jf"), l = $("list"); if (!x || !l) return; if (J.vd === todayISO() && x.getBoundingClientRect().bottom > l.getBoundingClientRect().bottom) x.scrollIntoView({ block: "center" }); if (!isMobile() && !selId && !ui.pop && !ui.settings && (!document.activeElement || document.activeElement === document.body)) { const t = $("jf-tx"); if (t) t.focus({ preventScroll: true }); } }, 0); }
+  const tabs = isDay || J.sum || J.sr ? jrTabsHTML() : "", mob = isMobile();
+  return '<div id="main" class="pane" style="flex:1">' + mtopHTML(vi, 1, '<button class="ibtn" data-a="jrmenu" title="Меню журнала" aria-label="Меню журнала">' + ic("dots", 22) + "</button>") + '<div class="mhead' + (isMobile() ? " mhide" : "") + '"><h1><span style="color:#8764b8;display:inline-flex">' + ic(vi.svg, 24) + "</span><span>" + esc(vi.name) + '</span></h1>' + (mob ? "" : tabs) + (!mob && tabs ? "" : '<span class="sp"></span>') + '<button class="tool" data-a="jrmenu" title="Разметка, темы, аналитика, история, Excel">' + ic("dots", 18) + " Ещё</button></div>" + (JX ? '<input type="file" id="jr-file" accept=".json,application/json" hidden>' : "") +
+    (J.menu ? jrMenuHTML() : "") + '<div class="scroll" id="list"><div class="jr-pg' + (isDay || J.sum ? " jfp" : "") + '">' + (mob ? tabs : "") + inner + "</div></div>" + wheel + "</div>";
 }
 function jrWheelHTML() {
   const w = ui.jr.wh, col = (id, n) => '<div class="jr-wcw"><div class="jr-wsq"></div><div class="jr-wc" id="' + id + '"><div class="jr-wp"></div>' + Array.from({ length: WC * n }, (_, i) => "<div>" + pad2(i % n) + "</div>").join("") + '<div class="jr-wp"></div></div></div>';
@@ -6862,7 +7029,7 @@ function jrTagsHTML() {
 }
 function jrMenuHTML() {
   const n = JV ? jrUnval().length : 0, it = (a, i, t, x) => '<button data-a="' + a + '">' + ic(i, 18) + "<span><b>" + t + "</b><small>" + x + "</small></span></button>";
-  return '<div class="jr-mbk" data-a="jrmenu"></div><div class="jr-mn">' + it("jrmk", "ccheck", "Разметка" + (n ? " (" + n + ")" : ""), "Поставить тег и оценку старым записям") + it("jrhist", "list", "История", "Все записи подряд, по месяцам") + it("jran", "sort", "Аналитика", "Графики за любой период") + it("jrtags", "tag", "Темы", "Переименовать и объединить") + it("jrxl", "dl", "Выгрузить в Excel", "Весь журнал одним файлом") + (JX ? it("jrimp", "fplus", "Импорт", "Загрузить записи из файла .json") : "") + "</div>";
+  return '<div class="jr-mbk" data-a="jrmenu"></div><div class="jr-mn">' + (JX ? it("jrper0", "cal", "Запись без времени", "За целый день или период") : "") + it("jrmk", "ccheck", "Разметка" + (n ? " (" + n + ")" : ""), "Поставить тег и оценку старым записям") + it("jrhist", "list", "История", "Все записи подряд, по месяцам") + it("jran", "sort", "Аналитика", "Графики за любой период") + it("jrtags", "tag", "Темы", "Переименовать и объединить") + it("jrxl", "dl", "Выгрузить в Excel", "Весь журнал одним файлом") + (JX ? it("jrimp", "fplus", "Импорт", "Загрузить записи из файла .json") : "") + "</div>";
 }
 function jrInput(el) {
   const J = jrState();
@@ -6871,24 +7038,9 @@ function jrInput(el) {
   const ct = /^jr-(e-)?ct([012])$/.exec(el.id); if (ct) { const v = [0, 1, 2].map(i => ($("jr-" + (ct[1] || "") + "ct" + i) || {}).value || "").filter(x => x.trim()).join(", "); if (ct[1]) J.e.cat = v; else J.cat = v; return; }
   const m = /^jr-(e-)?(\w+)$/.exec(el.id); if (!m) return;
   if (m[1]) { J.e[m[2]] = el.value; if (/^(date|d1|d2)$/.test(m[2])) render(); return; }
-  J[m[2]] = el.value; if (m[2] === "st") J.stm = true; if (m[2] === "date") J.st = null; if (m[2] === "vd") { if (!el.value) return; render(); return; }
-  const pv = $("jr-prev"); if (pv) pv.textContent = jrPrevText();
-  if (m[2] === "tx") { const sg = $("jr-sug"); if (sg) sg.innerHTML = jrSugHTML(); }
+  J[m[2]] = el.value; if (m[2] === "vd") { if (!el.value) return; render(); return; }
 }
 const jrMon = iso => addDays(iso, -((parseISO(iso).getDay() + 6) % 7));
-// подсказка темы по похожим прошлым записям (взвешенно: редкие слова весят больше); показывается чипом, пока печатаешь
-function jrSuggest(tx) {
-  const stem = w => w.slice(0, 5), tk = x => Array.from(new Set(String(x || "").toLowerCase().replace(/ё/g, "е").split(/[^а-яa-z0-9]+/).filter(w => w.length >= 3).map(stem)));
-  const q = tk(tx); if (!q.length) return [];
-  const logs = Object.values(S.time_log).filter(l => l.cat && l.title).slice(-800), df = {}, rows = logs.map(l => { const t = tk(l.title); t.forEach(k => { df[k] = (df[k] || 0) + 1; }); return { t: new Set(t), tags: jrTagsOf(l.cat) }; });
-  const N = Math.max(2, rows.length), sc = {}; let tot = 0;
-  rows.forEach(r => { let m = 0; q.forEach(k => { if (r.t.has(k)) m += Math.log(1 + N / df[k]); }); if (m > 0) r.tags.forEach(t => { sc[t] = (sc[t] || 0) + m; tot += m; }); });
-  return Object.keys(sc).sort((a, b) => sc[b] - sc[a]).filter(t => sc[t] / tot >= .3 && sc[t] >= 1.5).slice(0, 2);
-}
-function jrSugHTML() {
-  const J = jrState(), a = jrSuggest(J.tx).filter(t => !jrHasTag(J.cat, t)); if (!a.length || J.mode === "x") return "";
-  return '<span class="jr-sg">Похоже на</span>' + a.map(t => '<button class="jr-chip" data-a="jrsug" data-t="' + esc(t) + '">' + esc(t) + "</button>").join("");
-}
 function jrGuessCat(tx) {
   const toks = String(tx || "").toLowerCase().split(/[^а-яa-z0-9ё]+/).filter(w => w.length >= 4).map(w => w.slice(0, 5)); if (!toks.length) return null;
   const cn = {}; let tot = 0;
@@ -7126,46 +7278,6 @@ const jrGoals = () => { const d = jrUS("goals"); return d && d.goals || []; };
 const jrGoalsMoved = old => jrUS("goals", { goals: [], moved: old });   // список целей теперь один — раздел «Цели» (goals.js переносит старые сам), прежние лежат в moved
 const jrRevGet = (p, from) => jrUS("rev:" + p + ":" + from) || {};
 function jrRevSave(p, from, k, v) { const d = Object.assign({}, jrRevGet(p, from), { p, from }); d[k] = v; jrUS("rev:" + p + ":" + from, d); }
-// ---- «дашборд» итогов: KPI со спарклайном, кольцо оценок, тепловая карта часов (дизайн-язык Bklit, на чистом SVG/CSS) ----
-function jrDash(R, cur, prev) {
-  if (!cur.tot) return "";
-  const days = []; for (let d = R.from; d < R.to; d = addDays(d, 1)) days.push(d);
-  const dm = {}, hh = {}; days.forEach(d => { dm[d] = 0; hh[d] = new Array(24).fill(0); });
-  Object.values(S.time_log).forEach(l => {
-    const d = jrDay(l); if (!(d in dm) || !jrMine(l)) return; const m = jrMinOf(l); if (!m) return; dm[d] += m;
-    let t = new Date(l.start_at).getTime(); const e = new Date(l.end_at).getTime();
-    while (t < e) { const dt = new Date(t), h = dt.getHours(), nx = Math.min(e, new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), h + 1).getTime()); hh[d][h] += (nx - t) / 60000; t = nx; }
-  });
-  const vals = days.map(d => dm[d]), mx = Math.max.apply(null, vals.concat([1])), W = 100, H = 30, st = W / Math.max(1, vals.length - 1);
-  const pts = vals.map((v, i) => [vals.length === 1 ? W / 2 : i * st, H - 3 - v / mx * (H - 8)]), ln = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
-  const spark = '<svg class="jd-sp" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><defs><linearGradient id="jdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs><path d="' + ln + " L" + pts[pts.length - 1][0].toFixed(1) + " " + H + " L" + pts[0][0].toFixed(1) + " " + H + ' Z" fill="url(#jdg)"/><path class="jd-line" d="' + ln + '" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
-  const dl = (a, b) => b ? '<em class="' + (a >= b ? "jd-up" : "jd-dn") + '">' + (a >= b ? "▲ " : "▼ ") + Math.abs(Math.round((a - b) / b * 100)) + "%</em>" : "";
-  const v = cur.val, rated = v.u + v.n + v.x, pv = prev.val, prated = pv.u + pv.n + pv.x, Pu = rated ? Math.round(v.u / rated * 100) : 0, Pp = prated ? Math.round(pv.u / prated * 100) : 0;
-  const kpi = '<div class="jd-k"><div class="jd-kl">Записано</div><div class="jd-kv">' + fmtDurM(cur.tot) + " " + dl(cur.tot, prev.tot) + "</div>" + spark + "</div>" +
-    '<div class="jd-k"><div class="jd-kl">Дней с записями</div><div class="jd-kv">' + cur.days + '<small> из ' + Math.min(R.n, days.filter(d => d <= todayISO()).length) + "</small></div>" +
-    '<div class="jd-bars">' + days.map((d, i) => '<i style="height:' + Math.max(6, vals[i] / mx * 100) + '%;opacity:' + (vals[i] ? 1 : .22) + '" title="' + jrShort(d) + (vals[i] ? " · " + fmtDurM(vals[i]) : "") + '"></i>').join("") + "</div></div>";
-  let ring = "";
-  if (JV && rated) {
-    const C = 2 * Math.PI * 38, seg = [["u", "var(--jd-u)"], ["n", "var(--jd-n)"], ["x", "var(--jd-x)"]]; let off = 0;
-    const arcs = seg.map(x => { const f = v[x[0]] / rated; if (!f) return ""; const len = Math.max(0, f * C - (f < 1 ? 3 : 0)), o = off; off += f * C; return '<circle class="jd-arc" cx="50" cy="50" r="38" fill="none" stroke="' + x[1] + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + len.toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + (-o).toFixed(1) + '" style="--len:' + len.toFixed(1) + '" transform="rotate(-90 50 50)"/>'; }).join("");
-    ring = '<div class="jd-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="var(--ln)" stroke-width="11" opacity=".5"/>' + arcs + '<text x="50" y="49" text-anchor="middle" class="jd-rt">' + Pu + '%</text><text x="50" y="63" text-anchor="middle" class="jd-rs">полезное</text></svg>' +
-      '<div class="jd-lg"><div><i style="background:var(--jd-u)"></i>Полезное ' + fmtDurM(v.u) + '</div><div><i style="background:var(--jd-n)"></i>Нейтральное ' + fmtDurM(v.n) + '</div><div><i style="background:var(--jd-x)"></i>Бесполезное ' + fmtDurM(v.x) + "</div>" + (prated ? '<div class="jd-cmp">полезного ' + (Pu >= Pp ? "больше" : "меньше") + " на " + Math.abs(Pu - Pp) + " п.п. чем в прошлый раз</div>" : "") + "</div></div>";
-  }
-  let heat = "";
-  if (R.p === "w") {
-    const hmx = Math.max.apply(null, days.map(d => Math.max.apply(null, hh[d])).concat([1]));
-    heat = '<div class="jd-hm"><div class="jd-hl"></div>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23].map(h => '<div class="jd-hh">' + (h % 6 === 0 ? h : "") + "</div>").join("") +
-      days.map(d => '<div class="jd-hl">' + WDS[parseISO(d).getDay()] + "</div>" + hh[d].map((m, h) => '<i style="--a:' + (m ? (.14 + .86 * Math.min(1, m / Math.max(30, hmx))).toFixed(2) : 0) + '" title="' + WDS[parseISO(d).getDay()] + " " + pad2(h) + ":00" + (m ? " · " + fmtDurM(Math.round(m)) : "") + '"></i>').join("")).join("") + "</div>";
-  }
-  return '<div class="jr-sbox jd"><div class="jd-row">' + kpi + "</div>" + ring + (heat ? '<div class="jr-st" style="margin-top:12px">Когда я работаю</div>' + heat : "") + "</div>";
-}
-function jrGlance(cur, R) {
-  if (!JV || !cur.tot) return "";
-  const v = cur.val, rated = v.u + v.n + v.x, P = k => rated ? Math.round(v[k] / rated * 100) : 0;
-  if (!rated) return '<div class="jr-sbox jr-gl"><div class="jr-st">Одним взглядом</div><div class="jr-hint">Оцените записи <i class=jr-u3u></i><i class=jr-u3n></i><i class=jr-u3x></i> в «Разметке» — здесь появится доля полезного.</div></div>';
-  return '<div class="jr-sbox jr-gl"><div class="jr-st">Одним взглядом</div><div class="jr-gn"><div class="u"><b>' + P("u") + '%</b><span><i class=jr-u3u></i> полезное<br>' + fmtDurM(v.u) + '</span></div><div class="n"><b>' + P("n") + '%</b><span><i class=jr-u3n></i> нейтральное<br>' + fmtDurM(v.n) + '</span></div><div class="x"><b>' + P("x") + '%</b><span><i class=jr-u3x></i> бесполезное<br>' + fmtDurM(v.x) + '</span></div></div>' +
-    (rated < cur.tot * 0.8 ? '<div class="jr-hint">Оценено только ' + Math.round(rated / cur.tot * 100) + "% записанного времени — доли считаются по оценённому.</div>" : "") + '</div>';
-}
 function jrReview3(R, cur, prev) {   // обзор за 10 минут: цифра → пожиратель → одно изменение
   if (!cur.tot || R.p !== "w") return "";
   const v = cur.val, rated = v.u + v.n + v.x, ch = jrRevGet(R.p, R.from).change;
@@ -7188,9 +7300,7 @@ function jrReviewHTML(R) {
 function jrSummaryHTML() {
   const J = jrState(); if (!J.sw) J.sw = jrMon(todayISO());
   const R = jrRange(), cur = jrWeekData(R.from, R.to), prev = jrWeekData(R.pfrom, R.pto), lab = R.lab;
-  const cats = Object.keys(Object.assign({}, cur.cat, prev.cat)).sort((a, b) => (cur.cat[b] || 0) - (cur.cat[a] || 0)), mx = Math.max.apply(null, cats.map(c => Math.max(cur.cat[c] || 0, prev.cat[c] || 0)).concat([1]));
-  const sg = d => d > 0 ? '<span class="jr-up">+' + fmtDurM(d) + "</span>" : d < 0 ? '<span class="jr-dn">−' + fmtDurM(-d) + "</span>" : "";
-  const rows = cats.map(c => { const a = cur.cat[c] || 0, b = prev.cat[c] || 0; return '<div class="jr-sr"><div class="jr-sn">' + esc(c) + '</div><div class="jr-sb"><i style="width:' + (a / mx * 100) + '%"></i><u style="width:' + (b / mx * 100) + '%"></u></div><div class="jr-sv"><b>' + fmtDurM(a) + "</b> " + sg(a - b) + "</div></div>"; }).join("");
+  const cats = Object.keys(Object.assign({}, cur.cat, prev.cat)).sort((a, b) => (cur.cat[b] || 0) - (cur.cat[a] || 0));
   const el = Math.min(R.n, Math.max(1, Math.round((parseISO(todayISO()) - parseISO(R.from)) / 864e5) + 1)), ins = [];
   if (cur.tot) {
     const top = cats[0], sh = Math.round((cur.cat[top] || 0) / cur.tot * 100); ins.push("Больше всего времени — «" + top + "»: " + sh + "% (" + fmtDurM(cur.cat[top]) + ").");
@@ -7206,11 +7316,10 @@ function jrSummaryHTML() {
     }
     const nc = cur.cat["без категории"] || 0; if (nc / cur.tot > 0.3) ins.push("Без категории " + Math.round(nc / cur.tot * 100) + "% времени — выводы будут точнее, если проставить категории.");
   } else ins.push(R.p === "m" ? "За этот месяц записей со временем пока нет." : "За эту неделю записей со временем пока нет.");
-  return '<div class="jr-sph"><div class="dn2"><button class="ibtn" data-a="jrswp" title="Раньше">' + ic("arrowl", 20) + "</button><label style=\"cursor:default\">" + lab + '</label><button class="ibtn r" data-a="jrswn" title="Позже">' + ic("arrowl", 20) + '</button></div><div class="sg2"><button class="' + (J.allw ? "" : "on") + '" data-a="jrallw" data-v="">Личное</button><button class="' + (J.allw ? "on" : "") + '" data-a="jrallw" data-v="1" title="Вместе с рабочими записями">Всё</button></div></div>' +
-    jrReview3(R, cur, prev) + jrDash(R, cur, prev) + jrGlance(cur, R) + '<div class="jr-sbox"><div class="jr-st">Итого записано: <b>' + fmtDurM(cur.tot) + '</b></div>' + jrValBar(cur) + (rows || '<div class="jr-empty">Нет записей со временем</div>') + '<div class="jr-leg"><i></i> ' + (R.p === "m" ? "этот месяц" : "эта неделя") + ' <u></u> ' + (R.part ? "те же дни " + (R.p === "m" ? "прошлого месяца" : "прошлой недели") : R.p === "m" ? "прошлый" : "прошлая") + '</div></div>' + jrReviewHTML(R) +
-    '<div class="jr-sbox"><div class="jr-st">Что видно по цифрам</div><ul class="jr-ul">' + ins.map(x => "<li>" + x + "</li>").join("") + "</ul></div>" +
-    jrPeriodList(R) +
-    '<button class="btn jr-go" data-a="jrmk">Разметка записей</button>' + (R.p === "w" ? '<button class="btn jr-go" data-a="jrai">ИИ-разбор недели</button>' : "") + aiBox(J.ai) + jrCzHTML();
+  return '<div class="jf-nav pd"><button class="ibtn" data-a="jrswp" title="Раньше" aria-label="Раньше">' + ic("arrowl", 20) + "</button><label>" + lab + '</label><button class="ibtn r" data-a="jrswn" title="Позже" aria-label="Позже">' + ic("arrowl", 20) + '</button><div class="sg2" style="margin-left:auto"><button class="' + (J.allw ? "" : "on") + '" data-a="jrallw" data-v="" title="Итоги по темам считать только по личным записям">Личное</button><button class="' + (J.allw ? "on" : "") + '" data-a="jrallw" data-v="1" title="Вместе с рабочими записями">Всё</button></div></div>' +
+    jfPeriod(R, cur, prev) +
+    jfFold("rev", "Выводы", ins[0] ? esc(ins[0]) : "", () => '<ul class="jr-ul">' + ins.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>" + jrReview3(R, cur, prev) + jrReviewHTML(R) + (R.p === "w" ? '<button class="btn ghost" data-a="jrai">ИИ-разбор недели</button>' : "") + aiBox(J.ai)) +
+    jfFold("list", "Записи за период", "с фильтром по оценке и теме", () => jrPeriodList(R)) + (J.cz ? jrCzHTML() : "");
 }
 function jrPeriodList(R) {   // сами записи за выбранную неделю/месяц: пробежаться глазами, отфильтровать по оценке и теме
   const J = jrState(), f = J.sf || (J.sf = { val: "", tag: "" });
@@ -7286,27 +7395,17 @@ async function jrImport(file) {
     toast("Импортировано: " + n + (skip ? " · уже было: " + skip : "")); render();
   } catch (e) { toast("Не удалось прочитать файл"); }
 }
+const jfGo = d => { const J = jrState(); J.vd = d; J.sum = false; J.hist = false; J.sr = false; J.mk = false; J.an = false; J.f = null; J.fno = null; J.edit = null; J.wo = false; jfClear(); const l0 = $("list"); if (l0) l0.scrollTop = 0; render(); if (!isMobile()) jfFocus(); };
 Object.assign(acts, {
   jrmode(a) { const J = jrState(); J.mode = a.dataset.v; J.tx = ""; render(); },
-  jrnow() { const J = jrState(), n = new Date(); J.en = pad2(n.getHours()) + ":" + pad2(n.getMinutes()); if (!J.date) J.date = J.vd || todayISO(); render(); setTimeout(() => { const x = $("jr-tx"); if (x) x.focus(); }, 0); },
   jradd() {
     const J = jrState(); if (!JX) return;
     if (J.mode === "p") {
-      const d1 = J.d1 || addDays(todayISO(), -1), tx = (J.tx || "").trim();
+      const d1 = J.d1 || J.vd || todayISO(), tx = (J.tx || "").trim();
       if (!tx) { toast("Напиши, что было"); return; }
       addLog(Object.assign({ title: tx, kind: "p", d1, d2: J.d2 && J.d2 > d1 ? J.d2 : null, start_at: null, end_at: null }, jrCleanTag(J.cat) ? { cat: jrCleanTag(J.cat) } : {}, JV && J.val ? { val: J.val } : {}));
-      J.cat = ""; J.val = ""; J.tx = ""; { const x0 = $("jr-tx"); if (x0) x0.value = ""; } J.mode = "t"; J.d1 = null; J.d2 = ""; J.date = d1; toast("Записано"); render(); return;
+      J.cat = ""; J.val = ""; J.tx = ""; { const x0 = $("jr-tx"); if (x0) x0.value = ""; } J.mode = "t"; J.d1 = null; J.d2 = ""; J.vd = d1; toast("Записано"); render(); return;
     }
-    const q = jrPlan();
-    if (!q.tx) { toast("Напиши, что делал"); return; }
-    if (!q.st) { toast("Укажи начало"); return; }
-    if (!q.en) { if (q.day === todayISO()) q.en = nowHM(); else { toast("Укажи конец записи"); return; } }
-    const dm = jrDM(q.st, q.en); if (!dm) { toast("Начало и конец совпадают"); return; }
-    if (q.en < q.st && dm > 720) { toast("Конец раньше начала — проверь время (иначе выйдет " + fmtDurM(dm) + ")"); return; }   // переход через полночь допускаем только до 12 ч
-    const s = jrDate(q.day, q.st), e = new Date(s.getTime() + dm * 60000);
-    const gc = jrGuessCat(q.tx); const ct = jrCleanTag(J.cat) || gc; addLog(Object.assign({ title: q.tx, kind: "t", start_at: s.toISOString(), end_at: e.toISOString() }, ct ? { cat: ct } : {}, JV && J.val ? { val: J.val } : {}));
-    J.cat = ""; J.val = ""; J.tx = ""; { const x0 = $("jr-tx"); if (x0) x0.value = ""; } J.en = ""; J.vd = q.day; J.date = q.day; J.st = null; J.stm = false;
-    toast(q.st + "–" + q.en + " · " + fmtDurM(dm)); render(); setTimeout(() => { const x = $("jr-tx"); if (x) x.focus(); }, 0);
   },
   jredit(a) {
     const l = S.time_log[a.dataset.id]; if (!l) return; const J = jrState(); J.edit = l.id;
@@ -7328,23 +7427,22 @@ Object.assign(acts, {
   },
   jrdel() { const J = jrState(), l = S.time_log[J.edit]; if (!l) return; if (!confirm("Удалить запись?")) return; delLog(l.id); J.edit = null; toast("Удалено"); render(); },
   jrper(a) { const J = jrState(); J.per = a.dataset.v; J.lim = 40; render(); },
-  jrday(a) { const J = jrState(); J.mode = "t"; J.date = a.dataset.d; J.st = null; J.en = ""; render(); setTimeout(() => { const x = $("jr-tx"); if (x) { x.focus(); x.scrollIntoView({ block: "center" }); } }, 0); },
+  jrday(a) { const J = jrState(); J.hist = false; J.vd = a.dataset.d; J.f = null; J.fno = null; render(); jfFocus(); },
   jrwheel(a) {
-    const J = jrState(), k = a.dataset.k, q = jrPlan(), v = (k === "est" ? J.e.st : k === "een" ? J.e.en || J.e.st : k === "st" ? q.st : q.en) || nowHM(), p = v.split(":");
+    const J = jrState(), k = a.dataset.k, v = (k === "est" ? J.e.st : J.e.en || J.e.st) || nowHM(), p = v.split(":");
     J.wh = { k, h: +p[0], m: +p[1] }; render();
   },
   jrnop() {},
-  jrtab(a) { const J = jrState(); J.sr = false; J.menu = false; J.mk = false; J.an = false; J.hist = false; J.cz = null; J.sum = true; J.ai = null;
-    if (a.dataset.v === "m") { J.sp = "m"; J.sm = jrMonthShift(todayISO().slice(0, 8) + "01", -1); } else { J.sp = "w"; J.sw = addDays(jrMon(todayISO()), -7); }   // сразу прошлая завершённая неделя/месяц; стрелками можно к текущей
+  jrtab(a) { const J = jrState(); J.sr = false; J.menu = false; J.mk = false; J.an = false; J.hist = false; J.cz = null; J.sum = true; J.ai = null; { const l0 = $("list"); if (l0) l0.scrollTop = 0; }
+    if (a.dataset.v === "m") { J.sp = "m"; J.sm = (J.vd || todayISO()).slice(0, 8) + "01"; } else { J.sp = "w"; J.sw = jrMon(J.vd || todayISO()); }   // та неделя или месяц, где открыт день
     render(); },
   jrsfv(a) { const J = jrState(); (J.sf || (J.sf = {})).val = a.dataset.v; render(); },
   jrsft(a) { const J = jrState(); (J.sf || (J.sf = {})).tag = a.dataset.v; render(); },
   jrtags() { const J = jrState(); J.tg = !J.tg; J.menu = false; J.mk = false; J.sum = false; J.an = false; J.hist = false; render(); },
   jrtagren(a) { const t = a.dataset.t, n = prompt("Новое название для темы «" + t + "».\nЕсли такая тема уже есть — они сольются. Пусто — убрать тему из записей.", t); if (n === null) return; if (!n.trim() && !confirm("Убрать тему «" + t + "» из всех записей?")) return; const c = jrTagRename(t, n); toast("Обновлено записей: " + c); render(); },
   jrtagmerge(a) { const c = jrTagRename(a.dataset.a1, a.dataset.b); toast("Слито, записей: " + c); render(); },
-  jreater(a) { const J = jrState(); J.sf = { val: a.dataset.x === "1" ? "x" : "", tag: a.dataset.t }; render(); setTimeout(() => { const e = $("jr-plist"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); },
+  jreater(a) { const J = jrState(); (J.op || (J.op = {})).list = true; J.sf = { val: a.dataset.x === "1" ? "x" : "", tag: a.dataset.t }; render(); setTimeout(() => { const e = $("jr-plist"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); },
   jrgoch() { const e = document.querySelector('.jr-rv[data-k="change"]'); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => e.focus(), 300); } },
-  jrsug(a) { const J = jrState(); J.cat = jrTagToggle(J.cat, a.dataset.t); render(); const x = $("jr-tx"); if (x) { x.focus(); } },
   jrgod() { const J = jrState(); J.sum = false; J.sr = false; J.hist = false; J.an = false; J.tg = false; J.mk = false; J.menu = false; render(); },
   jrwo() { const J = jrState(); J.wo = !J.wo; render(); },
   jrsum() { const J = jrState(); J.sum = !J.sum; J.ai = null; render(); },
@@ -7377,22 +7475,33 @@ Object.assign(acts, {
     c.items.forEach(it => { if (!it.on) return; const p = {}, v = jrTagsOf((it.cat || "").toLowerCase()).join(", "); if (v) p.cat = v; if (JV && it.val) p.val = it.val; if (Object.keys(p).length) { updLog(it.id, p); n++; } });
     J.cz = null; const left = jrToMark().length; toast("Размечено: " + n + (left ? " · осталось " + left : "")); render();
   },
-  jrvtoday() { const J = jrState(); J.vd = todayISO(); J.date = null; J.st = null; render(); },
+  jrvtoday() { jfGo(todayISO()); },
   jrczx() { jrState().cz = null; render(); },
   jrwcancel() { jrState().wh = null; render(); },
   jrwnow() { const J = jrState(), n = new Date(); jrWStep("h", 0, n.getHours()); jrWStep("m", 0, n.getMinutes()); },
-  jrwok() { const J = jrState(), w = J.wh; if (!w) return; const v = pad2(w.h) + ":" + pad2(w.m); if (w.k === "est") J.e.st = v; else if (w.k === "een") J.e.en = v; else if (w.k === "st") { J.st = v; J.stm = true; } else J.en = v; J.wh = null; render(); setTimeout(() => { const x = $("jr-tx"); if (x && !isMobile() && !J.edit) x.focus(); }, 0); },
-  jrtoday() { const J = jrState(); J.date = todayISO(); J.st = null; render(); },
+  jrwok() { const J = jrState(), w = J.wh; if (!w) return; const v = pad2(w.h) + ":" + pad2(w.m); if (w.k === "est") J.e.st = v; else J.e.en = v; J.wh = null; render(); },
   jreday(a) { const J = jrState(); if (J.e && J.e.date) { J.e.date = addDays(J.e.date, +a.dataset.d); render(); } },
-  jrdprev() { const J = jrState(); J.vd = addDays(J.vd || todayISO(), -1); J.date = null; J.st = null; render(); },
-  jrdnext() { const J = jrState(); J.vd = addDays(J.vd || todayISO(), 1); J.date = null; J.st = null; render(); },
+  jrdprev() { jfGo(addDays(jrState().vd || todayISO(), -1)); },
+  jrdnext() { jfGo(addDays(jrState().vd || todayISO(), 1)); },
+  jfday(a) { jfGo(a.dataset.d); },
+  jfgap(a) { const D = jfDay(jrState().vd), e = a.dataset.e; jfOpen(D, +a.dataset.s, e ? +e : null); render(); jfFocus(); },
+  jfed(a) {
+    const l = S.time_log[a.dataset.id], J = jrState(); if (!l || !JX) return; const D = jfDay(jrDay(l)), r = D.rec.find(x => x.id === l.id); if (!r) return;
+    J.vd = D.day; jfOpen(D, r.a, null, { ed: l.id, en: l.end_at ? r.b : null, tx: l.title, tg: l.cat || "", v: l.val || "", mt: true, mv: true, orig: l.title }); render(); jfFocus();
+  },
+  jfok() { jfSave(); },
+  jfx() { const J = jrState(), d = J.f && J.f.day; J.f = null; J.fno = d; jfClear(); render(); },
+  jfdel() { const J = jrState(), F = J.f, l = F && S.time_log[F.ed]; if (!l) return; const keep = Object.assign({}, l); delLog(l.id); J.f = null; J.fno = F.day; jfClear(); render(); toast("Удалено: " + keep.title, { buttons: [["Вернуть", () => { addLog(keep); render(); }]], ms: 8000 }); },
+  jflim() { const F = jrState().f; if (!F) return; F.en = F.lim; F.rb = null; F.auto = false; const b = $("jf-b"); if (b) b.blur(); jfLive(); jfFocus(); },
+  jfpick(a) { const F = jrState().f; if (!F) return; const p = jfParse(F.tx), tail = p.du || p.b != null || p.a != null ? F.tx.trim().slice(F.tx.trim().indexOf(p.t) + p.t.length) : ""; F.tx = a.dataset.t + tail; F.auto = false; F.mt = F.mv = false; const x = $("jf-tx"); if (x) x.value = F.tx; jfLive(); const c = jfCalc(); if (!isMobile() || c.b == null) jfFocus(c.b == null || c.now ? "jf-b" : "jf-tx"); },
+  jfv(a) { const F = jrState().f; if (!F) return; F.v = jfCalc().v === a.dataset.v ? "" : a.dataset.v; F.mv = true; F.auto = false; jfLive(); },
+  jffold(a) { const J = jrState(), o = J.op || (J.op = {}); o[a.dataset.v] = !o[a.dataset.v]; render(); },
+  jrper0() { const J = jrState(); J.menu = false; J.sum = J.mk = J.an = J.tg = J.hist = J.sr = false; J.mode = "p"; J.d1 = null; J.d2 = ""; J.tx = ""; J.cat = ""; J.val = ""; render(); setTimeout(() => { const x = $("jr-tx"); if (x) x.focus(); }, 0); },
   jrhist() { jrState().menu = false; const J = jrState(); J.hist = !J.hist; if (J.hist) { J.per = "all"; J.hm = null; J.lim = 60; J.an = false; } render(); },
   jrmo(a) { const J = jrState(); J.hm = a.dataset.v || null; J.lim = 60; render(); const l = $("list"); if (l) l.scrollTop = 0; },
   jran() { jrState().menu = false; const J = jrState(); J.an = !J.an; J.sum = false; render(); },
   jranp(a) { jrState().anp = a.dataset.v; render(); },
   jrmore() { jrState().lim += 40; render(); },
-  jrfill() { const J = jrState(); J.mode = "p"; J.d1 = addDays(todayISO(), -1); J.d2 = ""; J.tx = ""; render(); setTimeout(() => { const x = $("jr-tx"); if (x) x.focus(); }, 0); },
-  jrnudgeoff() { jrState().nudgeOff = true; render(); },
   jrxl() { jrState().menu = false; jrXlsx(); render(); },
   jrmenu() { const J = jrState(); J.menu = !J.menu; render(); },
   jrimp() { jrState().menu = false; const f = $("jr-file"); if (f) f.click(); },
@@ -7995,6 +8104,7 @@ function init() {
   let qt;
   app.addEventListener("input", e => {
     if (e.target.id === "newtask") { (ui.dd || (ui.dd = newDD())).text = e.target.value; undDraw("nt"); }
+    if (e.target.id && e.target.id.indexOf("jf-") === 0) { jfInput(e.target); return; }
     if (e.target.id && e.target.id.indexOf("jr-") === 0) { jrInput(e.target); return; }
     if (e.target.id && e.target.id.indexOf("nu-") === 0) { nuInput(e.target); return; }
     if (e.target.id === "fq") { ui.fq = e.target.value; clearTimeout(qt); qt = setTimeout(renderSoon, 130); return; }
@@ -8031,7 +8141,8 @@ function init() {
       if (id === "qa-input") { e.preventDefault(); submitQA(); return; }   // поле в несколько строк, но Enter добавляет
       if (id === "d-title") { e.preventDefault(); e.target.blur(); }
       if (id === "p-est") { e.preventDefault(); const ok = document.querySelector('[data-k="estok"]'); if (ok) ok.click(); return; }
-      if (id && /^jr-(tx|st|en|date|d1|d2|cat)$/.test(id)) { e.preventDefault(); acts.jradd(); return; }
+      if (id && /^jf-(a|b|tx|g)$/.test(id)) { e.preventDefault(); acts.jfok(); return; }
+      if (id && /^jr-(tx|d1|d2|ct0)$/.test(id)) { e.preventDefault(); acts.jradd(); return; }
       if (id === "jr-qi") { e.preventDefault(); if (ui.jr && ui.jr.qt) { if (!(ui.jr.qi || "").trim()) { ui.jr.qt = null; render(); } else acts.jrqok({ dataset: { id: ui.jr.qt } }); } return; }
       if (id && id.indexOf("jr-e-") === 0) { e.preventDefault(); acts.jrsave(); return; }
       if (id === "nu-g") { e.preventDefault(); (ui.nu && ui.nu.sheet === "edit" ? acts.nuesave : acts.nuok)(); return; }
@@ -8039,6 +8150,7 @@ function init() {
       if (id === "nu-bc") { e.preventDefault(); acts.nubc(); return; }
     }
     if (e.key === "Escape") {
+      if (e.target.id && e.target.id.indexOf("jf-") === 0) { e.preventDefault(); if (!escView()) e.target.blur(); return; }
       if (ui.qa && !ui.pop) { e.preventDefault(); acts.qax(); return; }
       if (escView()) { e.preventDefault(); return; }
       if (ui.jr && ui.jr.qt) { ui.jr.qt = null; render(); return; }
@@ -8060,7 +8172,7 @@ function init() {
     if (view === "trk") { if (TRK.menu) { TRK.menu = false; render(); return true; } if (trkFull()) { TRK.fsT(); return true; } }
     if (view === "know" && KNM && KNM.back()) { render(); return true; }
     if (view === "files" && !FVW && !document.querySelector(".lbox")) { if (ui.fm) { ui.fm = null; render(); return true; } if (ui.fsel) { ui.fsel = null; render(); return true; } }
-    if (view === "journal" && ui.jr && ui.jr.menu) { ui.jr.menu = false; render(); return true; }
+    if (view === "journal" && ui.jr) { const J = ui.jr; if (J.menu) { J.menu = false; render(); return true; } if (J.f && !J.sum && !J.hist && (J.f.ed || J.f.tx || J.f.rb || J.f.mt)) { if (J.f.ed) acts.jfx(); else { J.f = null; jfClear(); render(); jfFocus(); } return true; } }
     if (view === "food" && ui.nu && ui.nu.sheet) { if (["grams", "custom", "scan"].indexOf(ui.nu.sheet) >= 0) acts.nuback(); else nuClose(); return true; }
     if (ui.noteFull) { ui.noteFull = false; render(); return true; }
     if (selId && !mIds().length && !ui.qa && !ui.trg) { selId = null; render(); return true; }   // раньше Esc закрывал карточку, только если курсор стоял внутри неё
