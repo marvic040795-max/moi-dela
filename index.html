@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "28.12 08:06";
+const BUILD = "28.12 09:01";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -816,20 +816,20 @@ function setSync(state, msg) { sync = { state, msg: msg || "" }; updateSyncUI();
 function netPill() {
   let b = document.getElementById("netpill");
   if (!b) {
-    if (!document.getElementById("netpill-css")) { const st = document.createElement("style"); st.id = "netpill-css"; st.textContent = "#netpill{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8000;font:600 11px/1 system-ui,sans-serif;padding:5px 9px;border-radius:12px;background:rgba(255,255,255,.92);color:#166534;border:1px solid rgba(22,101,52,.25);box-shadow:0 1px 6px rgba(0,0,0,.15);pointer-events:none;white-space:nowrap}#netpill::before{content:\"\";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}#netpill.off::before{background:#fff}#netpill.off{background:#b45309;color:#fff;border-color:#b45309}"; document.head.appendChild(st); }
-    b = document.createElement("div"); b.id = "netpill"; document.body.appendChild(b);
+    if (!document.getElementById("netpill-css")) { const st = document.createElement("style"); st.id = "netpill-css"; st.textContent = "#netpill{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8000;font:600 11px/1 system-ui,sans-serif;padding:5px 9px;border-radius:12px;background:rgba(255,255,255,.92);color:#166534;border:1px solid rgba(22,101,52,.25);box-shadow:0 1px 6px rgba(0,0,0,.15);cursor:pointer;white-space:nowrap}#netpill::before{content:\"\";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}#netpill.off::before{background:#fff}#netpill.off{background:#b45309;color:#fff;border-color:#b45309}"; document.head.appendChild(st); }
+    b = document.createElement("div"); b.id = "netpill"; b.title = "Нажми: что ещё не отправлено"; b.onclick = () => syncWhy(); document.body.appendChild(b);
   }
   const off = navigator.onLine === false || (sync.state === "err" && /нет связи|офлайн/i.test(sync.msg || ""));
   const n = typeof pendCount === "function" && S.user ? pendCount() : 0;
-  const bad = off || (n && sync.state === "err");
+  const bad = off || (n && failN > 1);
   b.className = bad ? "off" : "";
-  b.textContent = (off ? "офлайн" : bad ? "не отправляется" : "онлайн") + (n ? " · ждёт отправки: " + n : ""); b.style.display = "";
+  b.textContent = (off ? "офлайн" + (n ? ", ждёт отправки: " + n : "") : bad ? "не отправлено: " + n + ", почему?" : n ? "онлайн, отправляю: " + n : "онлайн"); b.style.display = "";
   document.querySelectorAll(".npi").forEach(e => { const h = npIn(); if (e.outerHTML !== h) e.outerHTML = h; });
 }
 // на телефоне связь видна в шапке под названием: плавающая плашка внизу закрывала кнопки
 function npIn() {
-  const off = navigator.onLine === false || (sync.state === "err" && /нет связи|офлайн/i.test(sync.msg || "")), n = S.user ? pendCount() : 0, bad = off || (n && sync.state === "err");
-  return '<span class="npi' + (bad ? " off" : "") + '">' + (off ? "офлайн" : bad ? "не отправляется" : "онлайн") + (n ? " · ждёт: " + n : "") + "</span>";
+  const off = navigator.onLine === false || (sync.state === "err" && /нет связи|офлайн/i.test(sync.msg || "")), n = S.user ? pendCount() : 0, bad = off || (n && failN > 1);
+  return '<span class="npi' + (bad ? " off" : "") + '">' + (off ? "офлайн" + (n ? ", ждёт: " + n : "") : bad ? "не отправлено: " + n : n ? "отправляю: " + n : "онлайн") + "</span>";
 }
 function updateSyncUI() {
   netPill();
@@ -842,26 +842,53 @@ function updateSyncUI() {
 function scheduleFlush() { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 600); }
 function mark(tbl, id, op) { if (tbl === "time_log") { logDirty = true; _ja = null; } if (tbl === "tasks" && op === "u" && !PB[id] && BASE[id]) { PB[id] = BASE[id]; savePB(); } P.uid = S.user.id; P[tbl][id] = op; savePending(); persistSoon(); scheduleFlush(); updateSyncUI(); }
 
-async function pushGroup(tbl, op) {
-  const ids = Object.keys(P[tbl]).filter(id => P[tbl][id] === op);
-  for (let i = 0; i < ids.length; i += 200) {
-    const chunk = ids.slice(i, i + 200);
-    const isT = tbl === "tasks", b0 = {}; if (isT) chunk.forEach(id => { if (PB[id]) b0[id] = PB[id]; if (op === "u" && S.tasks[id]) baseSet(S.tasks[id]); delete PB[id]; });
-    FLY.t[tbl] = {}; FLY.b = b0; chunk.forEach(id => { FLY.t[tbl][id] = op; delete P[tbl][id]; });
-    savePending(); if (isT) savePB();
-    let err = null;
-    try {
-      let r;
-      if (op === "u") {
-        if (isT) await mergeTasks(chunk, b0);
-        const rows = chunk.map(id => S[tbl][id]).filter(Boolean).map(o => { const w = toRow(tbl, o); if (isT) BASE[o.id] = JSON.stringify(w); return w; });
-        if (!rows.length) { delete FLY.t[tbl]; FLY.b = {}; savePending(); if (isT) savePB(); continue; }
-        r = await sb.from(tbl).upsert(rows, { onConflict: "id" });
-      } else r = await sb.from(tbl).delete().in("id", chunk);
-      err = r && r.error;
-    } catch (e) { err = e; }
-    delete FLY.t[tbl]; FLY.b = {}; if (!err) { savePending(); if (isT) savePB(); }
-    if (err) { chunk.forEach(id => { if (!P[tbl][id]) P[tbl][id] = op; if (b0[id]) PB[id] = b0[id]; }); savePending(); if (isT) savePB(); throw err; }
+/* отправка: одна плохая запись не держит очередь. Пачку с ошибкой делим пополам, пока не найдём виновницу; её пробуем починить (связь с удалённой задачей, списком, дубль ключа), остальное уходит */
+const BADS = {};   // «таблица:id» → текст ошибки, пока запись не ушла
+const isNet = e => /fetch|network|Load failed|abort/i.test(String((e && e.message) || e)) || navigator.onLine === false;
+const isAuth = e => !!e && (e.status === 401 || /JWT|PGRST30[13]/i.test((e.code || "") + " " + (e.message || "")));
+const isDown = e => !!e && e.code !== "57014" && (e.status >= 500 || e.status === 429);
+const isSchema = e => !!e && /PGRST204|PGRST205|42703|42P01|42501/.test(e.code || "");   // нет колонки, таблицы или прав: делить пачку бесполезно
+async function pushChunk(tbl, op, chunk) {
+  const isT = tbl === "tasks", b0 = {}; if (isT) chunk.forEach(id => { if (PB[id]) b0[id] = PB[id]; if (op === "u" && S.tasks[id]) baseSet(S.tasks[id]); delete PB[id]; });
+  FLY.t[tbl] = {}; FLY.b = b0; chunk.forEach(id => { FLY.t[tbl][id] = op; delete P[tbl][id]; });
+  savePending(); if (isT) savePB();
+  let err = null;
+  try {
+    let r = null;
+    if (op === "u") {
+      if (isT) await mergeTasks(chunk, b0);
+      const rows = chunk.map(id => S[tbl][id]).filter(Boolean).map(o => { const w = toRow(tbl, o); if (isT) BASE[o.id] = JSON.stringify(w); return w; });
+      if (rows.length) r = await sb.from(tbl).upsert(rows, { onConflict: "id" });
+    } else r = await sb.from(tbl).delete().in("id", chunk);
+    if (r && r.error) { err = r.error; try { err.status = r.status; } catch (e) {} }
+  } catch (e) { err = e || new Error("ошибка"); }
+  delete FLY.t[tbl]; FLY.b = {};
+  chunk.forEach(id => { if (!err) delete BADS[tbl + ":" + id]; else { if (!P[tbl][id]) P[tbl][id] = op; if (b0[id]) PB[id] = b0[id]; } });
+  savePending(); if (isT) savePB(); return err;
+}
+async function fixRow(tbl, op, id, e) {   // true — запись поправлена, можно пробовать ещё раз
+  const m = String((e && e.message) || "") + " " + String((e && e.details) || ""), o = S[tbl] && S[tbl][id];
+  if (e && e.code === "23505" && op === "u" && o && (tbl === "user_settings" || tbl === "weight_log")) {   // та же настройка уже создана на другом устройстве под другим номером
+    const r = await sb.from(tbl).upsert([Object.assign({ user_id: S.user.id }, toRow(tbl, o))], { onConflict: tbl === "weight_log" ? "user_id,day" : "user_id,key" }); return !r.error;
+  }
+  if (!e || e.code !== "23503") return false;
+  if (op === "d") { if (tbl !== "tasks" || !/time_log/.test(m)) return false; const r = await sb.from("time_log").update({ task_id: null }).eq("task_id", id); return !r.error; }
+  if (!o) return false;
+  if (tbl === "time_log" && o.task_id && /task/.test(m)) { o.task_id = null; logDirty = true; _ja = null; persistSoon(); return true; }   // дело удалено (например, план пересобран) — запись журнала остаётся без связи
+  if (tbl === "tasks" && o.parent_id && /parent/.test(m)) { if (P.tasks[o.parent_id]) return !(await pushChunk("tasks", "u", [o.parent_id])); o.parent_id = null; persistSoon(); return true; }
+  if (tbl === "tasks" && o.list_id && /list/.test(m)) { if (S.lists[o.list_id] && P.lists[o.list_id] !== "d") { const r = await sb.from("lists").upsert([toRow("lists", S.lists[o.list_id])], { onConflict: "id" }); if (!r.error) return true; } return healOrphanTasks(); }
+  return false;
+}
+async function pushGroup(tbl, op, bad) {
+  const ids = Object.keys(P[tbl]).filter(id => P[tbl][id] === op), Q = [], fixed = {}; for (let i = 0; i < ids.length; i += 200) Q.push(ids.slice(i, i + 200));
+  while (Q.length) {
+    const c = Q.shift(), err = await pushChunk(tbl, op, c); if (!err) continue;
+    if (isNet(err) || isDown(err)) throw err;
+    if (isAuth(err)) { if (bad.auth) throw err; bad.auth = true; const r = await sb.auth.refreshSession(); if (r && r.error) throw err; Q.unshift(c); continue; }
+    if (isSchema(err)) { bad.push({ tbl, n: c.length, e: err }); c.forEach(id => { BADS[tbl + ":" + id] = errText(err); }); continue; }
+    if (c.length > 1) { const h = c.length >> 1; Q.unshift(c.slice(0, h), c.slice(h)); continue; }
+    if (!fixed[c[0]]) { fixed[c[0]] = 1; let ok = false; try { ok = await fixRow(tbl, op, c[0], err); } catch (e) { if (isNet(e)) throw e; } if (ok) { Q.unshift(c); continue; } }
+    BADS[tbl + ":" + c[0]] = errText(err); bad.push({ tbl, n: 1, e: err });
   }
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -887,18 +914,28 @@ async function healOrphanTasks() {
     return true;
   } catch (e) { return false; }
 }
+let failN = 0;   // сколько раз подряд отправка не удалась
 async function flush() {
   purgeBadIds();
   if (!sb || !S.user || flushing || !pendCount()) return;
-  flushing = true; flushSeq++; setSync("sync");
+  flushing = true; flushSeq++; setSync("sync"); const bad = [];
   try {
-    await pushGroup("lists", "u"); await pushGroup("tasks", "u"); await pushGroup("time_log", "u"); await pushGroup("time_log", "d"); if (NX) { for (const t of ["foods", "food_log", "weight_log", "user_settings"]) { await pushGroup(t, "u"); await pushGroup(t, "d"); } } await pushGroup("tasks", "d"); await pushGroup("lists", "d");
-    setSync("ok");
+    const G = [["lists", "u"], ["tasks", "u"], ["time_log", "u"], ["time_log", "d"]]; if (NX) ["foods", "food_log", "weight_log", "user_settings"].forEach(t => G.push([t, "u"], [t, "d"])); G.push(["tasks", "d"], ["lists", "d"]);
+    for (const g of G) await pushGroup(g[0], g[1], bad);
+    if (bad.length) throw Object.assign(new Error(bad[0].e && bad[0].e.message), { code: bad[0].e && bad[0].e.code, details: bad[0].e && bad[0].e.details });
+    failN = 0; setSync("ok");
   } catch (e) {
-    if (isListFk(e)) { healOrphanTasks().then(ok => { if (ok) scheduleFlush(); }); }
-    setSync("err", errText(e)); clearTimeout(retryTimer); retryTimer = setTimeout(flush, 15000);
+    failN++; setSync("err", errText(e)); clearTimeout(retryTimer); retryTimer = setTimeout(flush, [3000, 15000, 30000, 60000][Math.min(failN, 4) - 1]);   // первый повтор почти сразу: чаще всего это моргнула связь
+    if (failN === 2 && !isNet(e)) toast("Не отправляется: " + pendCount() + ". Причина: " + sync.msg, { ms: 9000, buttons: [["Подробнее", syncWhy]] });
   } finally { flushing = false; flushSeq++; }
   if (pendCount() && sync.state === "ok") scheduleFlush();
+}
+/* что не ушло и почему: по нажатию на плашку связи */
+const SYNN = { tasks: "дела", lists: "списки", time_log: "записи журнала", foods: "продукты", food_log: "питание", weight_log: "вес", user_settings: "настройки и итоги" };
+function syncWhy() {
+  const n = S.user ? pendCount() : 0, by = Object.keys(SYNN).map(t => [SYNN[t], Object.keys(P[t] || {}).length]).filter(x => x[1]).map(x => x[0] + " " + x[1]).join(", "), why = [...new Set(Object.values(BADS))].slice(0, 3).join("; ") || (sync.state === "err" || failN ? sync.msg : "");
+  if (!n) { toast("Всё отправлено, правки сохранены в базе"); return; }
+  toast("Ещё не отправлено: " + by + ". " + (why ? "Причина: " + why + ". " : "") + "Правки сохранены на этом устройстве и не пропадут", { ms: 20000, buttons: [["Отправить сейчас", () => { clearTimeout(retryTimer); if (!flushing) flush(); }]] });
 }
 const DL = new Set();   // выполненные задачи, подгруженные из архива по запросу
 // Выполненные дела плана: план прошлых недель считается по задачам, а старше 2 дней они раньше не загружались — «План ↔ факт» терял всё, что сделано
@@ -999,7 +1036,7 @@ async function loadAll() {
     if (!isLite() && !TM.at && !TM.busy) setTimeout(teamLoad, 600);
     if (!ls.length && !ts.length && !Object.keys(S.lists).length && !pendCount()) seedLists();
     lastLoad = Date.now(); try { Object.values(S.tasks).forEach(t => { if (/^⏰/.test(t.title || "") && !t.remind_at) upd(t.id, { title: t.title.replace(/^⏰\s*/, "") }); }); } catch (e) {} persistSoon(); shareMaybe(); setTimeout(videoCatchup, 3000);
-    setSync(pendCount() ? "err" : "ok", pendCount() ? "есть неотправленное" : "");
+    if (failN && pendCount()) setSync("err", sync.msg || "есть неотправленное"); else { setSync("ok"); if (pendCount()) scheduleFlush(); }
     renderSoon(); checkReminders(); if (pushOn()) syncPush(); if (RP && PLC === null) loadPlaces();
   } catch (e) { setSync("err", errText(e)); }
   finally { loading = false; }
@@ -7836,7 +7873,7 @@ async function checkBuild() {
     location.reload();
   } catch (e) {}
 }
-if (CFG0.TEST) window.__t = { setSb: v => { sb = v; }, TM, mvOpen, themeFx, TRK, trkMetroPath, trkMetroGraph, trkMetro, trkBuild, trkPack, trkUnpack, trkRuns, trkSimplify, localParse, TM, S, getP: () => P, flush, loadAll, getView: () => view, todayISO, addDays, addTask, toggleDone, nextDue, acts, render, ui, PR, goView, setMyDay, upd, checkReminders, sortItems, groupItems, matches, buildIcs, gcalUrl, parseTimeText, pushOn, addLogX: addLog, NG, ngTick, ngShow, ngBoxHTML, ngBadge, wkRows, wkLd, wkMon, wkCheck, wkBarHTML, wkLists };
+if (CFG0.TEST) window.__t = { setSb: v => { sb = v; }, TM, mvOpen, themeFx, TRK, trkMetroPath, trkMetroGraph, trkMetro, trkBuild, trkPack, trkUnpack, trkRuns, trkSimplify, localParse, TM, S, getP: () => P, flush, loadAll, getView: () => view, todayISO, addDays, addTask, toggleDone, nextDue, acts, render, ui, PR, goView, setMyDay, upd, checkReminders, sortItems, groupItems, matches, buildIcs, gcalUrl, parseTimeText, pushOn, addLogX: addLog, updLog, mark, NG, ngTick, ngShow, ngBoxHTML, ngBadge, wkRows, wkLd, wkMon, wkCheck, wkBarHTML, wkLists };
 let ASRM = null, asrLoading = false;   // «Расшифровка» (asr.js): тоже лениво
 function loadAsr() {
   if (asrLoading || ASRM) return; asrLoading = true;
@@ -7959,7 +7996,7 @@ let WKPM = null, wkpLoading = false;   // «План недели» — лени
 acts.wzpers = () => { if (WKPM) { WKPM.openPers(); return; } loadWkplan(); let n = 0; const iv = setInterval(() => { if (WKPM) { clearInterval(iv); WKPM.openPers(); } else if (++n > 60) clearInterval(iv); }, 100); };   // меню → «Личный план»: личное на сетке недели
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ persOk, plm: () => PLM, loadPers, goView, savePrefs, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ persOk, plm: () => PLM, loadPers, goView, savePrefs, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, bad: failN > 1, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }
