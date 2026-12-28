@@ -67,7 +67,7 @@ window.APP_CONFIG = {
 <script src="notes.js"></script>
 <script>(function () {
 "use strict";
-const BUILD = "28.12 09:01";
+const BUILD = "28.12 11:44";
 /* ===== p1: утилиты, конфиг, состояние, темы, иконки ===== */
 const LSK = { cfg: "mytasks_cfg_v1", theme: "mytasks_theme_v1", cache: "mytasks_cache_v1", pending: "mytasks_pending_v1", view: "mytasks_view_v1", prefs: "mytasks_prefs_v1", notified: "mytasks_notified_v1" };
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -2462,7 +2462,8 @@ function catDict() { try { const o = JSON.parse(localStorage.getItem("mytasks_ca
 function catdSave(g) { try { localStorage.setItem("mytasks_catd", JSON.stringify({ g, at: Date.now() })); } catch (e) {} }
 function catGroup(name) { const n = String(name || "").trim().toLowerCase(), g = catDict(); for (const k in g) if (g[k].some(x => String(x).toLowerCase() === n)) return k; return ""; }
 function catCanon(name) { const n = String(name || "").trim().toLowerCase(), g = catDict(); for (const k in g) { const f = g[k].find(x => String(x).toLowerCase() === n); if (f) return f; } return String(name || "").trim(); }
-function catMain(t) { const cs = String(t && t.category || "").split(",").map(x => x.trim()).filter(Boolean); for (const c of cs) { const g = catGroup(c); if (g) return { name: catCanon(c), grp: g }; } return null; }   // категория из справочника (одна на задачу) и её тип
+function catOwn(title, cat) { if (cat && !/^совещание$/i.test(cat)) return ""; const nz = x => String(x || "").toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/g, " ").trim(), t = nz(title), g = catDict(); let best = "", len = 14; if (!t) return ""; for (const k in g) if (k === "Обязательные" || k === "Резервные") g[k].forEach(c => { const n = nz(c); if (n.length > len && (t + " ").startsWith(n + " ")) { best = c; len = n.length; } }); return best; }   // название записи — готовая категория из справочника: она главнее общего «Совещания»
+function catMain(t) { const cs = String(t && t.category || "").split(",").map(x => x.trim()).filter(Boolean); const own = catOwn(t && t.title, cs.find(c => catGroup(c)) || ""); if (own) return { name: own, grp: catGroup(own) }; for (const c of cs) { const g = catGroup(c); if (g) return { name: catCanon(c), grp: g }; } return null; }   // категория из справочника (одна на задачу) и её тип
 function catSet(id, name) { const t = S.tasks[id]; if (!t) return; const cs = String(t.category || "").split(",").map(x => x.trim()).filter(x => x && !catGroup(x)); if (name) cs.unshift(catCanon(name)); upd(id, { category: cs.join(", ") || null }); }
 const CAT_BASE = { "Обязательные": [205, 40], "Резервные": [18, 28], "Обед": [140, 10], "Отсутствие": [220, 4] };   // тон по умолчанию: обязательные — синие, резервные — оранжевые
 function catColor(name) {
@@ -7996,7 +7997,7 @@ let WKPM = null, wkpLoading = false;   // «План недели» — лени
 acts.wzpers = () => { if (WKPM) { WKPM.openPers(); return; } loadWkplan(); let n = 0; const iv = setInterval(() => { if (WKPM) { clearInterval(iv); WKPM.openPers(); } else if (++n > 60) clearInterval(iv); }, 100); };   // меню → «Личный план»: личное на сетке недели
 function loadWkplan() {
   if (wkpLoading || WKPM) return; wkpLoading = true;
-  const ok = () => { try { WKPM = window.WKP_INIT({ persOk, plm: () => PLM, loadPers, goView, savePrefs, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, bad: failN > 1, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
+  const ok = () => { try { WKPM = window.WKP_INIT({ persOk, plm: () => PLM, loadPers, goView, savePrefs, build: () => BUILD, S, ic, esc, render, toast, mtopHTML, upd, addTask, toggleDone, PR, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, sortForList, ARCH, catDict, catCol, hsl2hex, catGroup, catMain, catOwn, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask, mark, uid, nowISO, jvSet, planReady, pushOn, syncInfo: () => ({ state: sync.state, bad: failN > 1, n: Object.keys(P).reduce((q, k) => q + (P[k] && typeof P[k] === "object" && k !== "uid" ? Object.keys(P[k]).length : 0), 0) }), sb: () => sb, view: () => view }); } catch (e) { console.error(e); toast("Не удалось открыть «План недели»"); } wkpLoading = false; render(); };
   if (window.WKP_INIT) return ok();
   const sc = document.createElement("script"); sc.src = "weekplan.js?v=" + encodeURIComponent(BUILD); sc.onload = ok; sc.onerror = () => { wkpLoading = false; toast("Нет связи: «План недели» не загрузился"); }; document.head.appendChild(sc);
 }

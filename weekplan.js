@@ -1,7 +1,7 @@
 /* «План недели» — сетка Пн–Пт: плитки = задачи с plan_start/est_minutes (те же поля, что у «Дня по часам»), рядом полоска факта из журнала.
    Грузится лениво (как «Здоровье»). Отдельного хранилища нет: сдвиг плитки меняет саму задачу. Черновик v1. */
 window.WKP_INIT = function (X) {
-  const { S, PR, ic, esc, mtopHTML, upd: upd0, addTask: addTask0, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast: toast0, render, sortForList, ARCH, catDict, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask: deleteTask0, mark: dbMark, uid: newId, nowISO: nowStr, sb } = X;
+  const { S, PR, ic, esc, mtopHTML, upd: upd0, addTask: addTask0, toggleDone, isoAt, dayOf, minOf, wkMon, todayISO, addDays, parseISO, pad2, acts, toast: toast0, render, sortForList, ARCH, catDict, catOwn, catGroup, catMain, catSet, catdSave, catMenu, addLog, updLog, delLog, bulkLog, deleteTask: deleteTask0, mark: dbMark, uid: newId, nowISO: nowStr, sb } = X;
   /* сообщения видны и в окне виджета: сайт в это время обычно закрыт другими окнами */
   const toast = (t, o) => { toast0(t, o); setTimeout(() => { try { if (!wgOpened() || document.hasFocus()) return; const d = WGW.document; let e = d.getElementById("wg-toast"); if (e) e.remove(); e = d.createElement("div"); e.id = "wg-toast"; e.setAttribute("role", "status"); e.style.cssText = "position:fixed;left:10px;right:10px;bottom:10px;z-index:60;background:#22272e;color:#fff;border-radius:10px;padding:8px 12px;font:12.5px/1.35 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35);cursor:pointer"; e.textContent = String(t); e.onclick = () => e.remove(); d.body.appendChild(e); setTimeout(() => e.remove(), 3500); } catch (x) {} }, 80); };
   /* отмена/повтор правок плана (Ctrl+Z / Ctrl+Y): записываем обратные действия при каждом изменении плановых полей; правки одного жеста склеиваются в один шаг */
@@ -213,7 +213,9 @@ window.WKP_INIT = function (X) {
     if (!W.off && W.xl && W.xl.by && W.xl.mtime) return [];
     const r = [], src = (TLX ? (TLX[day] || []) : Object.values(S.time_log).filter(l => l.start_at && dayOf(l.start_at) === day)).filter(wkLog); for (const l of src) { const s = minOf(l.start_at), d = Math.max(5, Math.round((Date.parse(l.end_at) - Date.parse(l.start_at)) / 60000) || 5); r.push({ l, cat: l.wcat || "", grp: l.wcat ? catGroup(l.wcat) : "", s, e: Math.min(s + d, 1440), d }); } return r.sort((a, b) => a.s - b.s); }
   const edSig = (day, x) => day + "|" + x.s + "|" + x.e + "|" + String((x.l && x.l.title) || "").slice(0, 40);
-  function factOf(day) {   // + правки поверх Excel/истории/журнала: скрытые строки, свои и исправленные записи (W.ed)
+  const ownFact = x => { const c = catOwn(x.l && x.l.title, x.cat); return c ? Object.assign({}, x, { cat: c, grp: catGroup(c) }) : x; };
+  function factOf(day) { return factSrc(day).map(ownFact); }
+  function factSrc(day) {   // + правки поверх Excel/истории/журнала: скрытые строки, свои и исправленные записи (W.ed)
     if (W.off) return factRaw(day).map(x => { x._lid = x.l && x.l.id; return x; });   // история уже в базе: факт = журнал, правки идут прямо в него
     const r = factRaw(day), E = W.ed;
     const o = []; r.forEach(x => { const sg = edSig(day, x); if (E.m[sg]) return; x._sg = sg; o.push(x); });
@@ -537,7 +539,7 @@ window.WKP_INIT = function (X) {
           const w = parseISO(d).getDay(); if (w === 0 || w === 6) continue;
           const fr = factOf(d).filter(anWk).filter(noLunch); fr.forEach(r => { gcr(r.cat || "Без категории").f += r.d; });
           rv.slots.filter(x => x.day === d).sort((x, y) => x.s - y.s).forEach(x => {
-            if (d === today && x.s + x.m > nowM) return; if (/^отсутств/i.test(x.cat || "")) return; const k = wnrm(x.cat || "?"); n++; gcr(x.cat || "Без категории").p += x.m;
+            if (d === today && x.s + x.m > nowM) return; if (/^отсутств/i.test(x.cat || "")) return; const xc = catOwn(x.t, x.cat) || x.cat, k = wnrm(xc || "?"); n++; gcr(xc || "Без категории").p += x.m;
             TT += x.m; fr.forEach(r => { if (wnrm(r.cat || "?") === k) T += Math.max(0, Math.min(r.e, x.s + x.m) - Math.max(r.s, x.s)); });
           });
         }
@@ -1919,10 +1921,11 @@ window.WKP_INIT = function (X) {
   const MT = { snz: {}, on: null, shown: null };
   const mtLead = () => { try { const v = +localStorage.getItem("mytasks_mtlead"); return v > 0 ? v : 10; } catch (e) { return 10; } };
   const mtOnCfg = () => { try { return localStorage.getItem("mytasks_mtoff") !== "1"; } catch (e) { return true; } };
-  function mtList() { const td = todayISO(), n = wgNow(), a = []; for (const id in S.tasks) { const t = S.tasks[id]; if (t.done || !t.plan_start || dayOf(t.plan_start) !== td) continue; const cm = catMain(t); if (!cm || !/совещан|отсутств/i.test(cm.name)) continue; const s = minOf(t.plan_start), e = Math.min(s + (t.est_minutes || 30), 1440); if (n < e) a.push({ t, s, e, k: t.id + "@" + t.plan_start }); } return a.sort((x, y) => x.s - y.s); }
+  const isMeet = t => /совещан|отсутств/i.test(t.category || "");   // встреча — по сохранённой категории дела, даже если в аналитике она идёт под своей
+  function mtList() { const td = todayISO(), n = wgNow(), a = []; for (const id in S.tasks) { const t = S.tasks[id]; if (t.done || !t.plan_start || dayOf(t.plan_start) !== td) continue; if (!isMeet(t)) continue; const s = minOf(t.plan_start), e = Math.min(s + (t.est_minutes || 30), 1440); if (n < e) a.push({ t, s, e, k: t.id + "@" + t.plan_start }); } return a.sort((x, y) => x.s - y.s); }
   /* крупное окно «переход»: за N мин до конца текущей плановой задачи (и начала следующей); совещания/отсутствие — своей плашкой */
   function mtTr(n) {
-    const lead = +WG.trm; if (!lead) return null; const st = wgState(), c = st.cur, x = st.nxt, isM = t => { const cm = catMain(t); return !!(cm && /совещан|отсутств/i.test(cm.name)); }, cc = c && !isM(c.t) ? c : null, xx = x && !isM(x.t) ? x : null;
+    const lead = +WG.trm; if (!lead) return null; const st = wgState(), c = st.cur, x = st.nxt, isM = isMeet, cc = c && !isM(c.t) ? c : null, xx = x && !isM(x.t) ? x : null;
     if (cc && x && isM(x.t) && x.s - cc.e <= 15 && mtLead() >= lead) return null;   // дальше совещание — о нём отдельное окно, второй сигнал не нужен
     if (cc && cc.e - n <= lead && cc.e - cc.s > lead) { const nx = xx && xx.s - cc.e <= 15 ? xx : null; return { k: "tr" + cc.t.id + ">" + (nx ? nx.t.id : "") + "@" + cc.e, s: cc.e, a: tName(cc.t), b: nx ? tName(nx.t) : "", bs: nx ? nx.s : 0, left: cc.e - n, tr: 1 }; }
     if (!cc && xx && xx.s - n <= lead && xx.s >= n) return { k: "tr>" + xx.t.id + "@" + xx.s, s: xx.s, a: "", b: tName(xx.t), bs: xx.s, left: xx.s - n, tr: 1 };
@@ -2898,7 +2901,7 @@ window.WKP_INIT = function (X) {
   /* долг: план прошедших дней (по последней ревизии) минус рабочий факт тех же дней, по категориям */
   function wzDebt() {
     const from = wzFrom(), ds = days(), rv = revGet(W.mon).revs, pr = rv[rv.length - 1]; if (!pr || from <= ds[0]) return [];
-    const plan = {}; pr.slots.filter(x => x.day < from && !x.ev).forEach(x => { const c = x.cat || x.t; plan[c] = (plan[c] || 0) + x.m; });
+    const plan = {}; pr.slots.filter(x => x.day < from && !x.ev).forEach(x => { const c = catOwn(x.t, x.cat) || x.cat || x.t; plan[c] = (plan[c] || 0) + x.m; });
     const ws = AN.ws; AN.ws = "w"; let rows = []; try { rows = anRows(ds[0], addDays(from, -1)); } finally { AN.ws = ws; }
     const fact = {}; rows.forEach(r => { if (r.cat) fact[r.cat] = (fact[r.cat] || 0) + r.d; });
     return Object.keys(plan).map(c => ({ c, plan: plan[c], fact: fact[c] || 0, owe: plan[c] - (fact[c] || 0) })).filter(x => x.owe >= 15).sort((a, b) => b.owe - a.owe);
