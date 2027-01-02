@@ -272,7 +272,7 @@ table.hm td{background-color:transparent}
 #main.noscr{overflow-y:hidden;overscroll-behavior:none}html,body{overscroll-behavior:none}
 #main .mrow{position:sticky;top:var(--h1,48px);z-index:5;background:var(--bg)}
 #main .brow.stk{position:sticky;top:var(--h2,86px);z-index:4;background:var(--bg);margin:0 -14px;padding:6px 18px 8px}
-.cs{margin:12px 6px 0;width:calc(100% - 12px);box-sizing:border-box}.cs+.cgrid{padding-top:12px}.crare{grid-column:1/-1;height:auto!important;min-height:38px!important;font-size:13px!important;color:var(--sub)}
+.fcat.srch .dtb,.fcat.srch .dchips{display:none}.fcat.srch .amtbox{height:44px;margin-top:8px}.fcat.srch .amtbox *{max-height:44px}.cs{margin:12px 6px 0;width:calc(100% - 12px);box-sizing:border-box}.cs+.cgrid{padding-top:12px}.crare{grid-column:1/-1;height:auto!important;min-height:38px!important;font-size:13px!important;color:var(--sub)}
 .ac{padding:0}.ach{display:flex;align-items:center;gap:8px;width:100%;padding:14px;text-align:left}.ach .ai{font-size:1.15em;flex:none}.ach .at{font-weight:700;flex:none}.ach .as{flex:1;min-width:0;text-align:right;color:var(--sub);font-size:.8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chv{width:8px;height:8px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg);transition:transform .2s;margin:-3px 4px 0 4px;flex:none}.ac.open .chv{transform:rotate(-135deg);margin-top:3px}.acb{padding:0 14px 14px}
 .brwx{display:flex;align-items:center;gap:4px;border-top:1px solid var(--ln)}.brwx:first-of-type{border-top:0}.brwx .brw{border-top:0;flex:1;min-width:0}.bsl{max-height:42vh;overflow-y:auto}.lk{flex:none;width:40px;height:40px;font-size:18px;border-radius:10px;opacity:.55}.lk.on{opacity:1;background:var(--card2)}
@@ -1473,7 +1473,7 @@ function moreHTML() {
     '<button class="set" data-a="fullsync"><span>🔄</span><span style="flex:1">Полная синхронизация</span></button>' +
     '<a class="set" href="https://moi-dela-app.pages.dev/" style="color:inherit;text-decoration:none"><span>✅</span><span style="flex:1">Мои дела</span></a>' +
     '<button class="set" data-a="logout"><span>🚪</span><span style="flex:1">Выйти</span></button>' +
-    '<div class="empty" style="font-size:.8em">Версия 74 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
+    '<div class="empty" style="font-size:.8em">Версия 75 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
 }
 /* ---- справочник цен ---- */
 const rub = n => { n = +n || 0; return (n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; };
@@ -1620,7 +1620,7 @@ function cgridInner(s) {
   const btn = x => '<button data-a="cpick" data-id="' + x.id + '"' + (x.id === s.cat ? ' class="on"' : "") + ">" + ic(x.icon, x.color, 34) + "<span>" + esc(x.name) + "</span>" + bl(x) + "</button>";
   const sc = x => { const o = u[x.id] || { n: 0, n90: 0 }; return o.n90 * 1000 + o.n; };
   let all = catsOf(s.kind).slice().sort((a, b) => sc(b) - sc(a) || a.name.localeCompare(b.name, "ru"));
-  if (q) { const r = all.filter(x => x.name.toLowerCase().replace(/ё/g, "е").includes(q)); return r.length ? r.map(btn).join("") : '<div class="empty" style="grid-column:1/-1">Такой категории нет</div>'; }
+  if (q) { const rank = x => { const n = x.name.toLowerCase().replace(/ё/g, "е"), w = n.split(/[^a-zа-я0-9]+/).filter(Boolean), ini = w.map(v => v[0]).join(""); return n === q ? 0 : n.startsWith(q) ? 1 : w.some(v => v.startsWith(q)) || (q.length > 1 && w.length > 1 && ini.startsWith(q)) ? 2 : n.includes(q) ? 3 : 9; }; const r = all.filter(x => rank(x) < 9).sort((a, b) => rank(a) - rank(b)); return r.length ? r.map(btn).join("") : '<div class="empty" style="grid-column:1/-1">Такой категории нет</div>'; }
   const dorm = x => { const o = u[x.id]; return o && o.last && now - o.last > 365 * 864e5 && x.id !== s.cat; };
   const act = all.filter(x => !dorm(x)), rare = all.filter(dorm);
   return act.map(btn).join("") + (rare.length ? (s.rare ? rare.map(btn).join("") : "") + '<button class="crare" data-a="crare">' + (s.rare ? "Скрыть редкие" : "Редкие и разовые (" + rare.length + ") — показать") + "</button>" : "");
@@ -1748,7 +1748,7 @@ function sheetHTML() {
     const date = '<div class="dtb"><button class="da" data-a="dshift" data-v="-1" aria-label="На день раньше">‹</button><label class="dt' + (s.date !== dayKey(new Date()) ? " far" : "") + '">' + UI.cal + "<span>" + esc(dl.charAt(0).toUpperCase() + dl.slice(1)) + '</span><input type="date" id="s-date" value="' + esc(s.date) + '" onchange="dateChange(this.value)"></label><button class="da" data-a="dshift" data-v="1" aria-label="На день позже">›</button></div>' + dChips(s);
     const amt = '<div class="amtbox"><div class="cur">' + UI.cash + "<small>RUB</small></div><div class=\"amt\">" + esc(s.expr || "0") + '</div><button class="bs" data-a="key" data-v="⌫">' + UI.bks + "</button></div>";
     if (s.step === "cat") {
-      return '<div class="full fcat">' + head + date + amt + '<input class="in cs" id="cs" autocomplete="off" placeholder="🔍 Найти категорию" value="' + esc(s.cq || "") + '"><div class="cgrid" id="cg">' + cgridInner(s) + "</div></div>";
+      return '<div class="full fcat' + (s.srch || s.cq ? " srch" : "") + '">' + head + date + amt + '<input class="in cs" id="cs" autocomplete="off" placeholder="🔍 Найти категорию" value="' + esc(s.cq || "") + '"><div class="cgrid" id="cg">' + cgridInner(s) + "</div></div>";
     }
     const keys = ["1", "2", "3", "+", "4", "5", "6", "−", "7", "8", "9", "×", ".", "0", "=", "÷"];
     return '<div class="full' + (an ? " roll" : "") + '" style="--ox:' + (s.kind === "inc" ? "75%" : "25%") + '">' + head + date + (s.id ? "" : tplRow(s.kind)) + amt + '<label class="note">' + UI.pen + '<span class="nl">Заметка</span><input id="s-note" enterkeyhint="done" autocomplete="off" value="' + esc(s.note || "") + '"></label><div class="sgs" id="s-sug">' + sugHTML(s.note || "") + '</div>' + unitRow(s) + '<div style="flex:1"></div><div class="kp4">' + keys.map(k => '<button data-a="key" data-v="' + k + '">' + k + "</button>").join("") + "</div>" +
@@ -2207,6 +2207,9 @@ document.addEventListener("keydown", e => {
   if (id === "d-amt" && ui.sheet.type === "due") { e.preventDefault(); e.target.blur(); A.duego(); }
 });
 document.addEventListener("keydown", e => { if (e.key !== "Escape" || !user) return; const s = ui.sheet; if (s) { if (s.type === "imp" && s.busy) return; if (s.type === "tx") A.txback(); else if (s.type === "rcpc") A.rcpcback(); else if (s.type === "rcp" || s.type === "rcpt") return; else { ui.sheet = null; render(); } } else if (ui.tab === "more" && ui.set !== "main") { ui.set = "main"; render(); } else if (ui.tab !== "home") A.tab({ dataset: { v: "home" } }); });
+/* пока ищешь категорию, дата и кнопки дней убираются — найденное видно над клавиатурой */
+document.addEventListener("focusin", e => { if (e.target.id !== "cs" || !ui.sheet) return; ui.sheet.srch = 1; const f = e.target.closest(".fcat"); if (f) f.classList.add("srch"); });
+document.addEventListener("focusout", e => { if (e.target.id !== "cs") return; setTimeout(() => { const i = $("cs"), s = ui.sheet; if (!i || !s || i.value || document.activeElement === i) return; s.srch = 0; const f = i.closest(".fcat"); if (f) f.classList.remove("srch"); }, 350); });
 document.addEventListener("keydown", e => { if (e.target.id === "cs" && e.key === "Enter") { const b = document.querySelector("#cg [data-a=cpick]"); if (b) b.click(); } });
 /* ---- удаление долгим тапом + «Вернуть»; «печать» чека ---- */
 (function () { let css = ""; for (let i = 1; i <= 40; i++) css += ".rcp.prt .rl>:nth-child(" + i + "){animation-delay:" + (0.35 + i * 0.07).toFixed(2) + "s}"; const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st); })();
