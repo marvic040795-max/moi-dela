@@ -177,6 +177,8 @@ small,.crow small,.pill small{font-size:.72em;font-weight:400;opacity:1;display:
 .full{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;max-width:720px;margin:0 auto;overflow-y:auto}
 .full .hdr{margin:0;flex:none}
 .dt{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;padding:22px 0 20px;font-size:19px;flex:none}.dt input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.dtb{display:flex;align-items:center;flex:none;padding:0 6px}.dtb .dt{flex:1;min-width:0}.dtb .dt.far{color:#e8a33d;font-weight:700}.dtb .da{width:52px;height:46px;border:0;background:none;color:var(--sub);font:inherit;font-size:30px;line-height:1;flex:none;cursor:pointer}
+.dchips{display:flex;gap:6px;padding:0 14px 2px;flex:none}.dchips button{flex:1 1 0;min-width:0;height:36px;border:0;border-radius:999px;background:var(--card);color:var(--tx);font:inherit;font-size:13.5px;white-space:nowrap;padding:0 4px;cursor:pointer}.dchips button.on{background:var(--acc);color:var(--ona);font-weight:700}.dchips button.on.far{background:#e8a33d;color:#231a08}
 .amtbox{--cashbg:var(--acc);display:flex;align-items:center;background:var(--acc);margin:8px 14px 0;border-radius:4px;height:68px;color:var(--ona);box-shadow:0 2px 4px rgba(0,0,0,.3);flex:none}
 .amtbox .cur{width:56px;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1.5px solid color-mix(in srgb,currentColor 55%,transparent);margin:4px 0;color:var(--ona)}.amtbox .cur svg{width:30px;height:26px}.amtbox .cur small{font-size:13px;opacity:.9;line-height:1}
 .amt{flex:1;text-align:center;font-size:3em;font-weight:300;padding:0;min-height:0;letter-spacing:0;overflow:hidden;white-space:nowrap}
@@ -221,13 +223,13 @@ small,.crow small,.pill small{font-size:.72em;font-weight:400;opacity:1;display:
 [data-a=edit].lp::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--exp) 38%,transparent);transform-origin:left;animation:lpf 1s linear forwards;pointer-events:none}@keyframes lpf{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .toast .tu{margin-left:12px;border:0;background:rgba(255,255,255,.18);color:inherit;font:inherit;font-weight:700;padding:3px 12px;border-radius:10px}
 @media (prefers-reduced-motion:reduce){.full.roll,.rcp.prt,.rcp.prt .rl>*,[data-a=edit].lp::after{animation-duration:.01s!important}}
-.dt:has(.nmc){justify-content:flex-start;padding:0 0 0 14px}.dt>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nmc{position:relative;margin-left:auto;flex:none;white-space:nowrap;z-index:2;border:0;background:var(--card2);color:var(--sub);font:inherit;font-size:.7em;padding:5px 10px;border-radius:999px;cursor:pointer}.nmc.on{background:var(--acc);color:var(--ona)}
-.amtbox{height:66px;margin:45px 14px 0}
+.dt>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amtbox{height:66px;margin:14px 14px 0}
 .amtbox .cur{width:39px;align-items:flex-start;justify-content:space-between;padding:6px 0 4px 4px;margin:4px 0}
 .amtbox .cur svg{width:30px;height:24px}.amtbox .cur small{font-size:13px}
 .amt{font-size:38px}
 .bs svg{width:27px;height:21px}.bs{width:56px}
-.note{margin:40px 14px 0;gap:8px;padding-bottom:3px}
+.note{margin:24px 14px 0;gap:8px;padding-bottom:3px}
 .note .nl{font-size:12.5px;left:32px;top:-17px}.note input{font-size:17px}
 .kp4{gap:5px;padding:0 4px}.kp4 button{height:66px;font-size:31px}
 .cbtn{margin:5px 4px 4px;height:67px;font-size:15px;letter-spacing:.05em}.cbtn.sv{margin:6px 4px 0}
@@ -1471,7 +1473,7 @@ function moreHTML() {
     '<button class="set" data-a="fullsync"><span>🔄</span><span style="flex:1">Полная синхронизация</span></button>' +
     '<a class="set" href="https://moi-dela-app.pages.dev/" style="color:inherit;text-decoration:none"><span>✅</span><span style="flex:1">Мои дела</span></a>' +
     '<button class="set" data-a="logout"><span>🚪</span><span style="flex:1">Выйти</span></button>' +
-    '<div class="empty" style="font-size:.8em">Версия 73 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
+    '<div class="empty" style="font-size:.8em">Версия 74 · операций: ' + txs.length + " · категорий: " + cats.length + (pend.length ? " · не отправлено: " + pend.length : "") + "</div>";
 }
 /* ---- справочник цен ---- */
 const rub = n => { n = +n || 0; return (n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; };
@@ -1743,14 +1745,14 @@ function sheetHTML() {
     const an = s.anim; if (an && !s._at) s._at = setTimeout(() => { s.anim = false; }, 1800);
     const c = s.cat ? catOf(s.cat) : null, d = new Date((s.date || dayKey(new Date())) + "T12:00"), dl = d.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" }), title = s.id ? "Правка" : s.kind === "exp" ? "Новый расход" : "Новый доход";
     const head = '<div class="hdr"><button class="hb" data-a="txback">' + UI.back + '</button><div class="ttl"><div class="sa" style="color:var(--tx);font-size:1.35em;margin:0">' + title + "</div></div>" + (s.id ? '<button class="hb" data-a="qsimilar" title="Найти все такие">' + UI.search + '</button><button class="hb" data-a="txdel" style="color:var(--expc)">' + UI.trash + "</button>" : s.kind === "exp" ? '<button class="hb" data-a="rcptxt" title="Чек из письма" style="font-size:22px">✉️</button>' : "") + "</div>";
-    const date = '<label class="dt">' + UI.cal + "<span>" + esc(dl.charAt(0).toUpperCase() + dl.slice(1)) + '</span><input type="date" id="s-date" value="' + esc(s.date) + '" onchange="dateChange(this.value)">' + nmChip(s) + "</label>";
+    const date = '<div class="dtb"><button class="da" data-a="dshift" data-v="-1" aria-label="На день раньше">‹</button><label class="dt' + (s.date !== dayKey(new Date()) ? " far" : "") + '">' + UI.cal + "<span>" + esc(dl.charAt(0).toUpperCase() + dl.slice(1)) + '</span><input type="date" id="s-date" value="' + esc(s.date) + '" onchange="dateChange(this.value)"></label><button class="da" data-a="dshift" data-v="1" aria-label="На день позже">›</button></div>' + dChips(s);
     const amt = '<div class="amtbox"><div class="cur">' + UI.cash + "<small>RUB</small></div><div class=\"amt\">" + esc(s.expr || "0") + '</div><button class="bs" data-a="key" data-v="⌫">' + UI.bks + "</button></div>";
     if (s.step === "cat") {
       return '<div class="full fcat">' + head + date + amt + '<input class="in cs" id="cs" autocomplete="off" placeholder="🔍 Найти категорию" value="' + esc(s.cq || "") + '"><div class="cgrid" id="cg">' + cgridInner(s) + "</div></div>";
     }
     const keys = ["1", "2", "3", "+", "4", "5", "6", "−", "7", "8", "9", "×", ".", "0", "=", "÷"];
     return '<div class="full' + (an ? " roll" : "") + '" style="--ox:' + (s.kind === "inc" ? "75%" : "25%") + '">' + head + date + (s.id ? "" : tplRow(s.kind)) + amt + '<label class="note">' + UI.pen + '<span class="nl">Заметка</span><input id="s-note" enterkeyhint="done" autocomplete="off" value="' + esc(s.note || "") + '"></label><div class="sgs" id="s-sug">' + sugHTML(s.note || "") + '</div>' + unitRow(s) + '<div style="flex:1"></div><div class="kp4">' + keys.map(k => '<button data-a="key" data-v="' + k + '">' + k + "</button>").join("") + "</div>" +
-      (c ? '<button class="cbtn sv" data-a="txsave">Сохранить · ' + esc(c.name) + "</button>" : "") + '<button class="cbtn" data-a="cstep">Выбор категории</button></div>';
+      (c ? '<button class="cbtn sv" data-a="txsave">Сохранить · ' + esc(c.name) + (s.date !== dayKey(new Date()) ? " · " + dayShort(s.date) : "") + "</button>" : "") + '<button class="cbtn" data-a="cstep">Выбор категории</button></div>';
   }
   if (s.type === "cat") {
     return '<div class="ov" data-a="shclose"><div class="sheet" data-a="nop"><h2>' + (s.id ? "Категория" : "Новая категория") + '</h2><input class="in" id="c-name" placeholder="Название" value="' + esc(s.name) + '">' + (s.kind === "exp" ? '<input class="in" id="c-lim" inputmode="decimal" placeholder="Лимит в месяц, ₽ (необязательно)" value="' + (s.lim || "") + '">' : "") +
@@ -1944,8 +1946,9 @@ function evalExpr(e) {
   if (!x || !/^[\d.+\-*/]+$/.test(x)) return 0;
   try { const v = Function('"use strict";return (' + x.replace(/^[+*/]+/, "") + ")")(); return isFinite(v) ? v : 0; } catch (err) { return 0; }
 }
-const nextM1 = () => { const n = new Date(); return dayKey(new Date(n.getFullYear(), n.getMonth() + 1, 1)); };
-function nmChip(s) { if (s.id) return ""; const fut = (s.date || "") >= nextM1(), nm = new Date(nextM1() + "T12:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" }); return '<button class="nmc' + (fut ? " on" : "") + '" data-a="nextm">' + (fut ? "↩ сегодня" : "→ " + nm) + "</button>"; }
+const dayPlus = (n, from) => { const d = from ? new Date(from + "T12:00") : new Date(); d.setDate(d.getDate() + n); return dayKey(d); };
+const dayShort = k => new Date(k + "T12:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" }).replace(".", "");
+function dChips(s) { const n = new Date(), m1 = dayKey(new Date(n.getFullYear(), n.getMonth() + 1, 1)), t = dayPlus(0), l = [[dayPlus(-2), dayShort(dayPlus(-2))], [dayPlus(-1), "Вчера"], [t, "Сегодня"], [dayPlus(1), "Завтра"]]; if (m1 !== dayPlus(1)) l.push([m1, dayShort(m1)]); return '<div class="dchips">' + l.map(x => '<button data-a="setd" data-v="' + x[0] + '" class="' + (s.date === x[0] ? (x[0] === t ? "on" : "on far") : "") + '">' + x[1] + "</button>").join("") + "</div>"; }
 function dateChange(v) { const s = ui.sheet; if (!s || !v) return; uread(); s.note = ($("s-note") || {}).value || s.note || ""; s.date = v; render(); }
 function rread() { const s = ui.sheet; if (!s || s.type !== "rcp" || !s.items) return; s.items.forEach((x, i) => { const n = $("r-n-" + i), a = $("r-a-" + i), c = $("r-c-" + i), q = $("r-q-" + i); if (n) x.name = n.value; if (a) x.amount = a.value; if (q) { const qv = parseFloat(String(q.value).replace(",", ".")); x.q = qv > 0 ? qv : 1; } if (c) x.cat = c.value; }); if ($("r-date") && $("r-date").value) s.date = $("r-date").value; if ($("r-merge")) s.merge = $("r-merge").checked; }
 function xread() { const s = ui.sheet; if (!s) return; const g = i => ($(i) || {}).value; if ($("x-cat")) s.cat = g("x-cat"); if ($("x-amt")) s.amt = g("x-amt"); if ($("x-note")) s.note = g("x-note"); if ($("x-day")) s.day = g("x-day"); }
@@ -1989,7 +1992,10 @@ function saveTx() {
   } catch (e) {}
   const bm = s.kind === "exp" ? budgetMsg(s.cat, d.toISOString()) : null, L1 = L0 ? limState(cm) : null;
   if (L0 && L1.over && !L0.over) { ui.sheet = { type: "ovr", m: cm, L: L1 }; render(); return; }
-  ui.sheet = null; render(); toast("Записано: " + fm(amt) + (bm ? "\n" + bm.t : ""), bm ? bm.cls : "", bm ? 3600 : 1400);
+  ui.sheet = null; render();
+  const day = s.date, msg = "Записано: " + fm(amt) + (day !== dayKey(new Date()) ? " на " + dayShort(day) : "") + (bm && (old || day === dayKey(new Date())) ? "\n" + bm.t : "");
+  if (!old && day !== dayKey(new Date())) toastU(msg, () => openTx({ kind: s.kind, date: day }), "Ещё на этот день");
+  else toast(msg, bm ? bm.cls : "", bm ? 3600 : 1400);
 }
 
 /* ============ импорт Monefy CSV ============ */
@@ -2077,7 +2083,8 @@ const A = {
   cltog(a) { const am = anchorMonth(), id = a.dataset.id; PR.cl = PR.cl || {}; PR.cl[am] = PR.cl[am] || {}; if (PR.cl[am][id]) delete PR.cl[am][id]; else PR.cl[am][id] = true; savePR(); render(); toast(PR.cl[am][id] ? "Закрыто: остаток освобождён для других категорий" : "Категория снова открыта"); },
   fixtog(a) { const am = anchorMonth(), id = a.dataset.id; PR.fixm = PR.fixm || {}; const f = PR.fixm[am] = Object.assign({}, fixM(am)); if (f[id]) delete f[id]; else f[id] = true; savePR(); render(); },
   bmode(a) { PR.bm = a.dataset.v; PR.normOn = PR.bm !== "off"; savePR(); render(); },
-  nextm() { const s = ui.sheet; if (!s) return; uread(); s.note = ($("s-note") || {}).value || s.note || ""; s.date = (s.date || "") >= nextM1() ? dayKey(new Date()) : nextM1(); render(); },
+  setd(a) { dateChange(a.dataset.v); },
+  dshift(a) { const s = ui.sheet; if (s) dateChange(dayPlus(+a.dataset.v, s.date)); },
   ovrset() { const v = parseFloat((($("ov-v") || {}).value || "").replace(",", ".")); if (!(v > 0)) { toast("Введи сумму"); return; } PR.bm = "cap"; PR.normOn = true; PR.cap = Math.round(v); savePR(); ui.sheet = null; render(); toast("Потолок " + fm(PR.cap) + " · группы пересчитаны", "ok", 2600); },
   capset() { const v = parseFloat((($("cap-v") || {}).value || "").replace(",", ".")); PR.cap = v > 0 ? Math.round(v) : 0; savePR(); render(); },
   capfill(a) { PR.cap = +a.dataset.v; savePR(); render(); },
@@ -2203,7 +2210,7 @@ document.addEventListener("keydown", e => { if (e.key !== "Escape" || !user) ret
 document.addEventListener("keydown", e => { if (e.target.id === "cs" && e.key === "Enter") { const b = document.querySelector("#cg [data-a=cpick]"); if (b) b.click(); } });
 /* ---- удаление долгим тапом + «Вернуть»; «печать» чека ---- */
 (function () { let css = ""; for (let i = 1; i <= 40; i++) css += ".rcp.prt .rl>:nth-child(" + i + "){animation-delay:" + (0.35 + i * 0.07).toFixed(2) + "s}"; const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st); })();
-function toastU(t, fn) { document.querySelectorAll(".toast").forEach(x => x.remove()); const e = document.createElement("div"); e.className = "toast"; e.style.pointerEvents = "auto"; e.dataset.t = Date.now(); const sp = document.createElement("span"); sp.textContent = t; const b = document.createElement("button"); b.className = "tu"; b.textContent = "Вернуть"; b.onclick = ev => { ev.stopPropagation(); e.remove(); fn(); }; e.append(sp, b); e.onclick = () => e.remove(); document.body.appendChild(e); setTimeout(() => e.remove(), 4500); }
+function toastU(t, fn, label) { document.querySelectorAll(".toast").forEach(x => x.remove()); const e = document.createElement("div"); e.className = "toast"; e.style.pointerEvents = "auto"; e.dataset.t = Date.now(); const sp = document.createElement("span"); sp.textContent = t; const b = document.createElement("button"); b.className = "tu"; b.textContent = label || "Вернуть"; b.onclick = ev => { ev.stopPropagation(); e.remove(); fn(); }; e.append(sp, b); e.onclick = () => e.remove(); document.body.appendChild(e); setTimeout(() => e.remove(), 4500); }
 function delUndo(id) { const t = txs.find(x => x.id === id); if (!t) return; const pr = PRICES.filter(r => r.tx_id === id).map(r => Object.assign({}, r)); delTx(id); render(); toastU("Удалено · " + fm(t.amount), () => { upTx(t); pr.forEach(r => upPrice(r)); render(); }); }
 document.addEventListener("selectstart", e => { const n = e.target && (e.target.nodeType === 1 ? e.target : e.target.parentElement); if (n && n.closest && n.closest("[data-a=edit]")) e.preventDefault(); });
 document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-a=edit]")) e.preventDefault(); });
